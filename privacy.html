@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy — Attention</title>
+<meta name="description" content="Privacy policy for the Attention Chrome extension.">
+<style>
+  :root{
+    --pink:#EF476F; --yellow:#FFD166; --green:#06D6A0; --blue:#118AB2; --navy:#073B4C;
+    --ink:#1d2b33; --muted:#5b6b73; --line:#e3e8eb; --bg:#fbfcfc;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+       color:var(--ink);background:var(--bg);line-height:1.65;font-size:16.5px}
+  a{color:var(--blue)}
+  .wrap{max-width:760px;margin:0 auto;padding:0 24px}
+  .stripe{height:6px;background:linear-gradient(90deg,var(--pink) 0 20%,var(--yellow) 20% 40%,var(--green) 40% 60%,var(--blue) 60% 80%,var(--navy) 80% 100%)}
+  nav{padding:22px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  nav a{text-decoration:none;color:var(--navy);font-weight:600;display:flex;align-items:center;gap:10px}
+  .logo{width:30px;height:30px;border-radius:8px;background:var(--navy);display:grid;place-items:center}
+  .logo span{width:10px;height:10px;border-radius:50%;background:var(--pink)}
+  h1{font-size:34px;color:var(--navy);margin:40px 0 6px;letter-spacing:-.3px}
+  .date{color:var(--muted);font-size:14.5px;margin:0 0 28px}
+  h2{font-size:20px;color:var(--navy);margin:36px 0 10px;padding-top:4px}
+  p,li{margin:0 0 12px}
+  ul{padding-left:22px}
+  .summary{background:#fff;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:8px;padding:16px 20px}
+  .summary p:last-child{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0 12px;background:#fff}
+  th,td{text-align:left;vertical-align:top;padding:10px 12px;border:1px solid var(--line)}
+  th{background:#f2f5f6;color:var(--navy);font-weight:600}
+  td code{font-size:14px;background:#f2f5f6;padding:1px 5px;border-radius:4px}
+  footer{margin-top:48px;padding:24px 0 48px;border-top:1px solid var(--line);font-size:14px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+</style>
+</head>
+<body>
+<div class="stripe"></div>
+<div class="wrap">
+  <nav><a href="index.html"><span class="logo"><span></span></span>Attention</a></nav>
+
+  <h1>Privacy Policy</h1>
+  <p class="date">Effective date: 20 November 2026 &nbsp;·&nbsp; Applies to Attention version 1.0.0 and later</p>
+
+  <div class="summary">
+    <p><strong>In short:</strong> Attention does not collect, store on any server, sell or share your personal data. Screenshots and recordings are created and kept on your own device. The extension has no account system, no analytics and no tracking.</p>
+  </div>
+
+  <h2>1. Who we are</h2>
+  <p>Attention is a Chrome extension for taking screenshots and screen recordings. It is developed and maintained by S M Tanvir Hassan Shovon ("we", "us"). This policy explains what information the extension handles and how.</p>
+
+  <h2>2. Information we collect</h2>
+  <p>We do not collect any personal information. Attention does not send data to us or to any third party. Specifically, the extension does not collect:</p>
+  <ul>
+    <li>your name, email address or any account details;</li>
+    <li>your browsing history or the web addresses you visit;</li>
+    <li>the content of web pages, except as part of a capture you start yourself;</li>
+    <li>usage statistics, crash reports or analytics;</li>
+    <li>location, device identifiers or advertising IDs.</li>
+  </ul>
+
+  <h2>3. How your captures are handled</h2>
+  <p>When you take a screenshot or recording, Attention processes it locally in your browser:</p>
+  <ul>
+    <li><strong>Screenshots</strong> are copied to your clipboard and, if you choose, opened in the extension's built-in editor.</li>
+    <li><strong>Recordings and saved images</strong> are written to your computer through Chrome's normal download feature, in the folder you choose.</li>
+    <li>Captures are not uploaded anywhere. Once you close the editor, the extension does not keep a copy beyond what is needed for that editing session.</li>
+  </ul>
+  <p>Attention only captures a page or your screen when you ask it to. It does not take screenshots or recordings in the background.</p>
+
+  <h2>4. Settings stored on your device</h2>
+  <p>Attention may save your preferences (for example, your preferred capture mode) using Chrome's extension storage. These settings stay in your browser. If you have Chrome Sync turned on, Chrome may sync them between your own devices; this is handled by Google under Google's privacy policy, not by us.</p>
+
+  <h2>5. Browser permissions</h2>
+  <p>Chrome asks you to approve certain permissions when you install Attention. They are used only for the features described below.</p>
+  <table>
+    <tr><th>Permission</th><th>Why it is needed</th></tr>
+    <tr><td><code>activeTab</code></td><td>To capture the tab you are viewing when you click the extension.</td></tr>
+    <tr><td><code>scripting</code></td><td>To scroll the page during a full-page capture and stitch the parts into one image.</td></tr>
+    <tr><td><code>tabs</code></td><td>To open the built-in editor in a new tab and to know which tab to capture.</td></tr>
+    <tr><td><code>clipboardWrite</code></td><td>To copy your screenshot to the clipboard automatically.</td></tr>
+    <tr><td><code>downloads</code></td><td>To save images and recordings to your computer when you choose to.</td></tr>
+    <tr><td><code>storage</code></td><td>To remember your settings.</td></tr>
+    <tr><td><code>tabCapture</code> / <code>desktopCapture</code> / <code>offscreen</code></td><td>To record a tab or your screen when you start a recording. Chrome shows its own prompt asking what to share.</td></tr>
+  </table>
+  <p>None of these permissions are used to read, collect or transmit your data.</p>
+
+  <h2>6. Sharing and selling data</h2>
+  <p>We do not sell, rent, trade or share any user data. Because we do not collect data, there is nothing for us to share. Attention contains no advertising and no third-party tracking code.</p>
+
+  <h2>7. Chrome Web Store user data policy</h2>
+  <p>The use of information by Attention complies with the <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use" rel="noopener">Chrome Web Store User Data Policy</a>, including the Limited Use requirements.</p>
+
+  <h2>8. Children</h2>
+  <p>Attention is a general-purpose tool and is not directed at children. We do not knowingly collect information from anyone, including children under 13.</p>
+
+  <h2>9. Your control</h2>
+  <p>You can remove all data related to Attention at any time by uninstalling the extension from <code>chrome://extensions</code>. Images and videos you have already saved to your computer remain in your files until you delete them.</p>
+
+  <h2>10. Changes to this policy</h2>
+  <p>If this policy changes, the updated version will be posted on this page with a new effective date. If a future version of Attention ever needs to handle data differently, the policy will be updated before that version is released.</p>
+
+  <h2>11. Contact</h2>
+  <p>Questions about this policy can be sent to <a href="mailto:thshovon@aiub.edu">thshovon@aiub.edu</a>.</p>
+
+  <footer>
+    <span>&copy; 2026 S M Tanvir Hassan Shovon</span>
+    <span><a href="index.html">Attention home</a></span>
+  </footer>
+</div>
+</body>
+</html>
