@@ -1,11 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Attention settings</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Attention settings</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="theme.css">
 <style>
 body{font-size:14px}
-.top{background:var(--teal);border-bottom:1px solid rgba(255,255,255,.06)}
+.top{background:var(--teal);border-bottom:1px solid var(--chrome-line)}
 .top div{max-width:680px;margin:0 auto;padding:18px 24px;display:flex;align-items:center;gap:12px}
-.top img{border-radius:8px}.top h1{font-size:17px;font-weight:650;margin:0;letter-spacing:-.01em}.top small{color:#9DC1CD;margin-left:auto;font-variant-numeric:tabular-nums}
+.top img{border-radius:8px}.top h1{font-size:17px;font-weight:650;margin:0;letter-spacing:-.01em}.top small{color:var(--on-chrome-soft);margin-left:auto;font-variant-numeric:tabular-nums}
 main{max-width:680px;margin:0 auto;padding:26px 24px 80px}
 section{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px 22px;margin-bottom:16px}
 h2{font-size:15px;font-weight:600;margin:0 0 3px}
@@ -19,11 +19,27 @@ code{background:var(--raise);border:1px solid var(--line);padding:1px 6px;border
 .facts{margin:0;padding:0;list-style:none}.facts li{display:flex;gap:10px;align-items:flex-start;padding:5px 0;color:var(--soft)}
 .facts li::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--emerald);margin-top:8px;flex:none}
 #keys{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center;margin-bottom:14px}#keys span{color:var(--soft)}#keys b{font:600 12px var(--font);color:var(--text);background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:4px 8px;justify-self:end}
-#keys b.none{color:var(--gold);border-color:rgba(255,209,102,.35)}
+#keys b.none{color:var(--gold);border-color:oklch(from var(--warn) l c h / .35)}
 .status{color:var(--mute);font-size:12.5px}.status.ok{color:var(--emerald)}
+.seg3{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px;background:var(--raise);border:1px solid var(--line);border-radius:var(--r)}
+.seg3 button{font:500 13px var(--font);color:var(--soft);background:none;border:0;border-radius:var(--r-sm);padding:7px 16px;cursor:pointer;transition:background .15s,color .15s}
+.seg3 button:hover{color:var(--text)}.seg3 button[aria-pressed=true]{background:var(--panel);color:var(--text);box-shadow:0 1px 2px var(--sh-color),0 0 0 1px var(--line)}
+.accents{display:flex;flex-wrap:wrap;gap:10px}
+.accents button{--c:oklch(59.5% .115 var(--ah));width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;background:var(--c);box-shadow:inset 0 0 0 1px oklch(0% 0 0 / .12);transition:transform .25s var(--spring),box-shadow .2s}
+.accents button:hover{transform:scale(1.12)}
+.accents button[aria-pressed=true]{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c)}
 </style></head><body>
 <div class="top"><div><img src="/icons/48.png" width="32" height="32" alt=""><h1>Attention settings</h1><small id="ver"></small></div></div>
 <main>
+<section>
+  <h2>Appearance</h2>
+  <p>Applies to every Attention page at once.</p>
+  <label class="l">Theme</label>
+  <div class="seg3" id="theme" role="group" aria-label="Theme"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  <p class="help">Auto follows your system setting.</p>
+  <label class="l">Accent</label>
+  <div class="accents" id="accents" role="group" aria-label="Accent colour"></div>
+</section>
 <section>
   <h2>Screenshots</h2>
   <p>How a capture behaves.</p>

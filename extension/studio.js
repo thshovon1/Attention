@@ -1,3 +1,4 @@
+import { cssColor } from './theme.js';
 import { DB, makeThumb } from './db.js';
 import { LOOK } from './look.js';
 import { WALL } from './wallpapers.js';
@@ -29,15 +30,15 @@ function draw() {
   const ctx = cv.getContext('2d'), lw = Math.max(2, L.W / 500), hs = handleSize();
   ctx.save(); ctx.setTransform(L.fs, 0, 0, L.fs, 0, 0);
   if (S.sel && S.sel._cb) {
-    const c = S.sel._cb; ctx.strokeStyle = '#118AB2'; ctx.lineWidth = lw; ctx.setLineDash([lw * 3, lw * 2]);
+    const c = S.sel._cb; ctx.strokeStyle = cssColor('--acc'); ctx.lineWidth = lw; ctx.setLineDash([lw * 3, lw * 2]);
     ctx.strokeRect(c[0] - 6, c[1] - 6, c[2] - c[0] + 12, c[3] - c[1] + 12); ctx.setLineDash([]);
-    for (const [, p] of handles(S.sel)) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#118AB2'; ctx.lineWidth = lw * .8; ctx.beginPath(); ctx.rect(p[0] - hs / 2, p[1] - hs / 2, hs, hs); ctx.fill(); ctx.stroke(); }
+    for (const [, p] of handles(S.sel)) { ctx.fillStyle = '#fff'; ctx.strokeStyle = cssColor('--acc'); ctx.lineWidth = lw * .8; ctx.beginPath(); ctx.rect(p[0] - hs / 2, p[1] - hs / 2, hs, hs); ctx.fill(); ctx.stroke(); }
   }
   if (S.drag && S.drag.crop) {
     const a = S.drag.a, d = S.drag.b; ctx.fillStyle = 'rgba(3,24,31,.55)';
     const rx = Math.min(a.x, d.x), ry = Math.min(a.y, d.y), rw = Math.abs(a.x - d.x), rh = Math.abs(a.y - d.y);
     ctx.fillRect(0, 0, L.W, ry); ctx.fillRect(0, ry + rh, L.W, L.H - ry - rh); ctx.fillRect(0, ry, rx, rh); ctx.fillRect(rx + rw, ry, L.W - rx - rw, rh);
-    ctx.strokeStyle = '#FFD166'; ctx.lineWidth = lw; ctx.strokeRect(rx, ry, rw, rh);
+    ctx.strokeStyle = cssColor('--warn'); ctx.lineWidth = lw; ctx.strokeRect(rx, ry, rw, rh);
   }
   ctx.restore();
   cv.classList.toggle('draw', S.tab === 'crop' || (S.tab === 'annotate' && S.tool !== 'select'));

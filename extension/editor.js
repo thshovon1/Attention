@@ -1,3 +1,4 @@
+import { cssColor } from './theme.js';
 import { REC } from './db.js';
 import { WALL } from './wallpapers.js';
 import { makeZip } from './zip.js';
@@ -220,14 +221,14 @@ function drawFrame(cv, t, maxSide, ui, al = 2, img = vid, src = null) {
     x._cb = [px - w / 2 - fz * .5, py - fz * .75, px + w / 2 + fz * .5, py + fz * .75];
   }
   if (ui) {
-    const lw = Math.max(2, L.W / 500); c.save(); c.strokeStyle = '#118AB2'; c.lineWidth = lw; c.setLineDash([lw * 3, lw * 2]);
+    const lw = Math.max(2, L.W / 500); c.save(); c.strokeStyle = cssColor('--acc'); c.lineWidth = lw; c.setLineDash([lw * 3, lw * 2]);
     const sx = S.sel && S.sel.k === 'text' && S.texts[S.sel.i], sm = S.sel && S.sel.k === 'mark' && S.marks[S.sel.i];
     if (sx && sx._cb && t >= sx.t0 && t <= sx.t1) { const b = sx._cb; c.strokeRect(b[0] - 4, b[1] - 4, b[2] - b[0] + 8, b[3] - b[1] + 8); }
     if (sm && sm._cb && t >= sm.t0 && t <= sm.t1 && !loc.card) { const b = sm._cb; c.strokeRect(b[0] - 6, b[1] - 6, b[2] - b[0] + 12, b[3] - b[1] + 12); }
     if (S.tab === 'zoom' && S.sel && S.sel.k === 'zoom' && S.zooms[S.sel.i] && !loc.card) {
       const z = S.zooms[S.sel.i], f = focusOf(z, clamp(t, z.t0, z.t1)), x = L.cx + f[0] * L.cw, y = L.cy + f[1] * L.ch, w = L.cw / z.scale, h = L.ch / z.scale;
       c.strokeRect(clamp(x - w / 2, L.cx, L.cx + L.cw - w), clamp(y - h / 2, L.cy, L.cy + L.ch - h), w, h);
-      c.setLineDash([]); c.fillStyle = '#118AB2'; c.beginPath(); c.arc(x, y, lw * 3, 0, 7); c.fill();
+      c.setLineDash([]); c.fillStyle = cssColor('--acc'); c.beginPath(); c.arc(x, y, lw * 3, 0, 7); c.fill();
     }
     c.restore();
   }

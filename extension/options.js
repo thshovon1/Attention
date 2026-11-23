@@ -1,3 +1,4 @@
+import { ACCENTS, getUI, setUI } from './theme.js';
 import { RecStore, makeName } from './db.js';
 const $ = s => document.querySelector(s);
 $('#ver').textContent = 'Version ' + chrome.runtime.getManifest().version;
@@ -26,3 +27,14 @@ $('#clr').onclick = async () => {
   const keys = Object.keys(await chrome.storage.local.get(null)).filter(k => k.startsWith('edit_')); if (keys.length) await chrome.storage.local.remove(keys);
   $('#use').textContent = 'Cleared.'; $('#use').className = 'status ok'; setTimeout(() => { $('#use').className = 'status'; usage(); }, 1500);
 };
+
+// Appearance
+const paintUI = u => {
+  document.querySelectorAll('#theme button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === u.theme));
+  document.querySelectorAll('#accents button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.h === u.accent));
+};
+document.querySelector('#accents').append(...ACCENTS.map(a => Object.assign(document.createElement('button'), { title: a.name, ariaLabel: a.name, style: `--ah:${a.h}`, onclick: () => setUI({ accent: a.h }) })));
+document.querySelectorAll('#accents button').forEach((b, i) => b.dataset.h = ACCENTS[i].h);
+document.querySelectorAll('#theme button').forEach(b => b.onclick = () => setUI({ theme: b.dataset.v }));
+addEventListener('attn-ui', e => paintUI(e.detail));
+getUI().then(paintUI);

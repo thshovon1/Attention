@@ -1,3 +1,4 @@
+import './theme.js';
 import { DB, REC } from './db.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const st = { tab: 'shot', delay: 0, source: 'tab', audio: true, mic: false, cam: false, privacy: false };

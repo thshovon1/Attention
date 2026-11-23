@@ -1,3 +1,4 @@
+import { currentScheme, toggleTheme } from './theme.js';
 import { RecStore, makeName } from './db.js';
 import { Engine } from './engine.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -8,24 +9,26 @@ const { CORES, MEM, AUTOQ, QUAL } = Engine;
 const SZ = { s: .18, m: .25, l: .34 }, COLORS = ['#ffffff', '#64748b', '#1e1e24', '#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#ff4565', '#a855f7'], DOTS = [3, 5, 7, 10, 13];
 const R = { mode: H.get('mode') || 'tab', tabId: +H.get('tab') || 0, sid: H.get('sid') || '', stream: null, label: '', area: null, tabInfo: null,
   micOn: false, camOn: false, sound: true, mic: null, cam: null, devs: { mic: '', cam: '' }, bubble: { x: .12, y: .8, size: 'm' }, self: false,
-  quality: 'auto', fps: 0, speed: 'off', color: '#ff4565', pen: 1, theme: '', privacy: false, state: 'idle', eng: null, cancel: false, W: 0, H: 0 };
+  quality: 'auto', fps: 0, speed: 'off', color: '#ff4565', pen: 1, privacy: false, state: 'idle', eng: null, cancel: false, W: 0, H: 0 };
 const A = {}, frame = $('#frame'), pv = $('#pv'), cvid = $('#cvid'), bubble = $('#bubble');
 const gUM = c => navigator.mediaDevices.getUserMedia(c);
 
 /* ---------- settings, theme, hotkey chips ---------- */
 async function loadSettings() {
   const s = (await chrome.storage.local.get('rs')).rs || {};
-  for (const k of ['sound', 'devs', 'bubble', 'self', 'quality', 'fps', 'speed', 'color', 'pen', 'theme']) if (s[k] !== undefined) R[k] = s[k];
+  for (const k of ['sound', 'devs', 'bubble', 'self', 'quality', 'fps', 'speed', 'color', 'pen']) if (s[k] !== undefined) R[k] = s[k];
   R.micWant = s.mic; R.camWant = s.cam;
   R.privacy = !!(await chrome.storage.local.get('privacy')).privacy;
 }
-const saveSettings = () => chrome.storage.local.set({ rs: { sound: R.sound, devs: R.devs, bubble: R.bubble, self: R.self, quality: R.quality, fps: R.fps, speed: R.speed, color: R.color, pen: R.pen, theme: R.theme, mic: R.micOn, cam: R.camOn } });
+const saveSettings = () => chrome.storage.local.set({ rs: { sound: R.sound, devs: R.devs, bubble: R.bubble, self: R.self, quality: R.quality, fps: R.fps, speed: R.speed, color: R.color, pen: R.pen, mic: R.micOn, cam: R.camOn } });
+// The theme button flips the app-wide theme (Settings → Appearance); the label shows what a press switches to.
 function applyTheme() {
-  const t = R.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-  document.documentElement.dataset.theme = t;
+  const t = currentScheme();
   $('#theme span').textContent = t === 'dark' ? 'Light' : 'Dark'; $('#theme use').setAttribute('href', t === 'dark' ? '#i-sun' : '#i-moon');
 }
-$('#theme').onclick = () => { R.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; applyTheme(); saveSettings(); };
+$('#theme').onclick = () => toggleTheme();
+addEventListener('attn-ui', applyTheme);
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
 $$('.keys').forEach(k => { k.innerHTML = `<kbd>${MAC ? '⌥' : 'Alt'}</kbd><kbd>${MAC ? '⇧' : 'Shift'}</kbd><kbd>${k.dataset.k}</kbd>`; });
 let tt; function toast(m, ms = 3200) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); }
 

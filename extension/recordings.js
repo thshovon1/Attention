@@ -1,3 +1,4 @@
+import './theme.js';
 import { REC, RecStore } from './db.js';
 import { saveBlob } from './save.js';
 import { GIFEncoder, quantize, applyPalette } from './gifenc.esm.js';
