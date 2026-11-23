@@ -51,6 +51,12 @@
       },
       "description": "Capture the full page"
     },
+    "capture-element": {
+      "description": "Capture one element (pick it on the page)"
+    },
+    "capture-responsive": {
+      "description": "Capture the page on a phone, a tablet and a desktop"
+    },
     "stop-recording": {
       "suggested_key": {
         "default": "Alt+Shift+Q"

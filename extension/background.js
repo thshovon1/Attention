@@ -174,7 +174,7 @@ async function attnCard(o) {
   const c = mk('div', 'c'), top = mk('div', 'top'), th = mk('canvas'), m = mk('div', 'm'), title = mk('div', 't'), sub = mk('div', 's'), x = mk('button', 'x', '×'), row = mk('div', 'row');
   c.setAttribute('role', 'status'); x.title = 'Close'; x.setAttribute('aria-label', 'Close');
   th.width = 120; th.height = 80; title.append(mk('i'), mk('span', '', 'Copying…'));
-  const extra = (o.count > 1 ? ` · ${o.count} tabs saved` : '') + (o.cut ? ' · cut at 80,000 px' : o.scaled ? ' · scaled to fit' : '');
+  const extra = (o.mode === 'responsive' ? ' · phone, tablet, desktop' : o.count > 1 ? ` · ${o.count} tabs saved` : '') + (o.cut ? ' · cut at 80,000 px' : o.scaled ? ' · scaled to fit' : '');
   sub.textContent = `${o.w} × ${o.h}${extra}`; sub.title = o.name; m.append(title, sub); top.append(th, m, x);
   const btn = (txt, act, cls) => { const b = mk('button', cls || '', txt); b.onclick = () => act(b); row.append(b); return b; };
   const send = act => { try { chrome.runtime.sendMessage({ type: 'card', act, id: o.id }); } catch { } };
@@ -287,7 +287,9 @@ async function nativeCapture(tab, rect) {
       x = 0; y = 0; w = lv.clientWidth; h = Math.ceil(cs.height);
     }
     const cut = h > MAX_CSS_H; h = Math.min(h, MAX_CSS_H); w = Math.max(1, Math.floor(w)); h = Math.max(1, Math.floor(h));
-    const scale = fitScale(w, h, dpr), k = dpr * scale, outW = Math.max(1, Math.round(w * k)), outH = Math.max(1, Math.round(h * k));
+    // rect.minK: at least this many output pixels per CSS pixel (elements are captured at 2× even on 1× screens), within the size limits
+    const m = Math.max(1, (rect.minK || 0) / dpr), scale = fitScale(w * m, h * m, dpr) * m, k = dpr * scale, outW = Math.max(1, Math.round(w * k)), outH = Math.max(1, Math.round(h * k));
+    if (rect.transparent) await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
     const shotAt = async (yy, hh) => b64blob((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, fromSurface: true,
       clip: { x, y: yy, width: w, height: hh, scale } })).data);
     if (outH <= TILE) { // one piece: the PNG Chrome made is the result, pixel for pixel
@@ -301,7 +303,116 @@ async function nativeCapture(tab, rect) {
       ctx.drawImage(bmp, 0, 0, bmp.width, bmp.height, 0, dy, outW, dh); bmp.close();
     }
     return { blob: await c.convertToBlob({ type: 'image/png' }), bmp: c, w: outW, h: outH, eff: k, scaled: scale < 1, cut };
-  } finally { await chrome.debugger.detach(T).catch(() => { }); }
+  } finally { if (rect.transparent) await send('Emulation.setDefaultBackgroundColorOverride', {}).catch(() => { }); await chrome.debugger.detach(T).catch(() => { }); }
+}
+
+/* ---------- one element ---------- */
+// Runs in the page: hover highlights an element, ↑/↓ walk to its parent or back down, click or Enter takes it, Esc cancels.
+// The chosen element is marked data-attn-pick; returns its box in page coordinates (or null).
+function pickElement() {
+  return new Promise(res => {
+    const TOP = '2147483647', A = '#3d7eff', mk = css => { const e = document.createElement('div'); e.dataset.attn = '1'; e.style.cssText = 'all:initial;position:fixed;pointer-events:none;z-index:' + TOP + ';' + css; return e; };
+    const box = mk(`border:2px solid ${A};background:rgba(61,126,255,.1);border-radius:4px;box-shadow:0 0 0 100000px rgba(8,12,20,.32);display:none;transition:left .08s,top .08s,width .08s,height .08s`);
+    const tag = mk(`font:600 11.5px/1 system-ui,sans-serif;color:#fff;background:${A};padding:5px 8px;border-radius:6px;white-space:nowrap;display:none;box-shadow:0 4px 12px rgba(0,0,0,.25)`);
+    const tip = mk('left:50%;top:14px;transform:translateX(-50%);font:500 13px system-ui,sans-serif;color:#fff;background:rgba(20,24,32,.92);padding:9px 14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.3)');
+    tip.textContent = 'Click an element to capture it · ↑ parent · ↓ child · Esc cancel';
+    let cur = null, down = [];
+    const name = el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.classList.length ? '.' + [...el.classList].slice(0, 2).join('.') : '');
+    const ok = el => el && el.nodeType === 1 && el !== document.documentElement && el !== document.body && !el.closest('[data-attn]');
+    const show = el => {
+      cur = el; const r = el.getBoundingClientRect();
+      Object.assign(box.style, { display: 'block', left: r.left - 2 + 'px', top: r.top - 2 + 'px', width: r.width + 'px', height: r.height + 'px' });
+      tag.textContent = `${name(el)}   ${Math.round(r.width)} × ${Math.round(r.height)}`; tag.style.display = 'block';
+      const above = r.top > 30; Object.assign(tag.style, { left: Math.max(4, Math.min(innerWidth - tag.offsetWidth - 4, r.left)) + 'px', top: (above ? r.top - 28 : Math.min(innerHeight - 26, r.bottom + 6)) + 'px' });
+    };
+    const stop = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+    const move = e => { const el = document.elementFromPoint(e.clientX, e.clientY); if (ok(el) && el !== cur && !down.length) show(el); else if (ok(el) && !cur) show(el); };
+    const pick = () => { if (!cur) return; const r = cur.getBoundingClientRect(); cur.setAttribute('data-attn-pick', '');
+      done({ x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, vx: r.left, vy: r.top, vh: innerHeight, dpr: devicePixelRatio, label: name(cur) }); };
+    const key = e => {
+      if (e.key === 'Escape') { stop(e); done(null); }
+      else if (e.key === 'Enter') { stop(e); pick(); }
+      else if (e.key === 'ArrowUp' && cur && ok(cur.parentElement)) { stop(e); down.push(cur); show(cur.parentElement); }
+      else if (e.key === 'ArrowDown' && cur) { stop(e); const c = down.pop() || [...cur.children].find(ok); if (c) show(c); }
+    };
+    const click = e => { stop(e); if (e.type === 'click') pick(); };
+    const evs = [['mousemove', move], ['click', click], ['mousedown', stop], ['mouseup', stop], ['pointerdown', stop], ['pointerup', stop], ['keydown', key], ['scroll', () => cur && show(cur)]];
+    const done = v => { for (const [t, f] of evs) removeEventListener(t, f, true); box.remove(); tag.remove(); tip.remove(); res(v); };
+    for (const [t, f] of evs) addEventListener(t, f, true);
+    document.documentElement.append(box, tag, tip);
+  });
+}
+// Runs in the page: shows only the picked element over a transparent page (layout untouched: visibility, not display).
+// An element with no background of its own borrows the nearest one behind it, so white text doesn't vanish.
+function isolateEl(on) {
+  document.getElementById('attn-isolate')?.remove();
+  const el = document.querySelector('[data-attn-pick]');
+  if (!on) { el?.removeAttribute('data-attn-pick'); return; }
+  let bg = '';
+  const clear = c => !c || c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c);
+  if (el && clear(getComputedStyle(el).backgroundColor) && getComputedStyle(el).backgroundImage === 'none')
+    for (let a = el.parentElement; a; a = a.parentElement) { const c = getComputedStyle(a).backgroundColor; if (!clear(c)) { bg = c; break; } }
+  const st = document.createElement('style'); st.id = 'attn-isolate'; st.dataset.attn = '1';
+  st.textContent = 'html,body{background:transparent!important}body *{visibility:hidden!important}[data-attn-pick],[data-attn-pick] *{visibility:visible!important}'
+    + (bg ? `[data-attn-pick]{background-color:${bg}!important}` : '');
+  document.documentElement.append(st);
+}
+async function capElement(tab) {
+  const r = await run(tab.id, pickElement);
+  if (!r) return null;
+  try {
+    await run(tab.id, isolateEl, [true]);
+    const n = await nativeCapture(tab, { x: r.x, y: r.y, w: r.w, h: r.h, vh: r.vh, minK: 2, transparent: true });
+    return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, { element: r.label, ...(n.scaled ? { scaled: true } : {}) });
+  } catch (e) {
+    console.warn('Native capture unavailable: cropping the visible area instead', e);
+    await run(tab.id, isolateEl, [false]).catch(() => { });
+    const { bmp } = await shot(tab.windowId), k = bmp.width / (await run(tab.id, () => innerWidth));
+    const x = Math.max(0, r.vx * k), y = Math.max(0, r.vy * k), w = Math.min(bmp.width - x, r.w * k), h = Math.min(bmp.height - y, r.h * k);
+    const c = new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); c.getContext('2d').drawImage(bmp, x, y, w, h, 0, 0, c.width, c.height);
+    return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, k, tab, c, { element: r.label });
+  } finally { await run(tab.id, isolateEl, [false]).catch(() => { }); }
+}
+
+/* ---------- the same page on a phone, a tablet and a desktop ---------- */
+const DEVICES = [{ name: 'Phone', w: 390, h: 844, dpr: 3, mobile: true }, { name: 'Tablet', w: 820, h: 1180, dpr: 2, mobile: true }, { name: 'Desktop', w: 1440, h: 900, dpr: 1, mobile: false }];
+// Each size is rendered by Chrome's device emulation (layout, media queries, touch), from the top of the page; the tab is put back afterwards.
+// Saves one shot per size and a side-by-side picture of all three (the one that is copied).
+async function capResponsive(tab) {
+  const T = { tabId: tab.id }, send = (m, p) => chrome.debugger.sendCommand(T, m, p), shots = [];
+  const was = await run(tab.id, () => scrollY).catch(() => 0);
+  await chrome.debugger.attach(T, '1.3');
+  try {
+    await sleep(350); // the "started debugging" bar resizes the page once
+    for (const d of DEVICES) {
+      await send('Emulation.setDeviceMetricsOverride', { width: d.w, height: d.h, deviceScaleFactor: d.dpr, mobile: d.mobile, screenWidth: d.w, screenHeight: d.h });
+      await send('Emulation.setTouchEmulationEnabled', { enabled: d.mobile, maxTouchPoints: d.mobile ? 5 : 1 });
+      await send('Runtime.evaluate', { expression: 'scrollTo(0, 0)' });
+      await run(tab.id, () => window.__srTools && window.__srTools.privacyNow(true)).catch(() => { }); // covers follow the new layout
+      await send('Runtime.evaluate', { expression: 'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 450))))', awaitPromise: true });
+      const blob = await b64blob((await send('Page.captureScreenshot', { format: 'png', fromSurface: true })).data);
+      shots.push({ ...d, blob, bmp: await createImageBitmap(blob) });
+    }
+  } finally {
+    await send('Emulation.clearDeviceMetricsOverride').catch(() => { }); await send('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => { });
+    await chrome.debugger.detach(T).catch(() => { });
+    await run(tab.id, y => scrollTo(0, y), [was]).catch(() => { });
+  }
+  for (const d of shots) await store(d.blob, d.bmp.width, d.bmp.height, d.dpr, tab, d.bmp, { device: `${d.name} ${d.w} × ${d.h}` });
+  // side by side at 2× CSS size, bottoms aligned, rounded screens with a soft shadow, the size under each; transparent around them
+  const K = 2, G = 56, M = 56, LH = 44, maxH = Math.max(...shots.map(d => d.h));
+  const W = (M * 2 + shots.reduce((a, d) => a + d.w, 0) + G * (shots.length - 1)) * K, H = (M * 2 + maxH + LH) * K;
+  const c = new OffscreenCanvas(W, H), g = c.getContext('2d'); let x = M;
+  for (const d of shots) {
+    const y = M + maxH - d.h, rad = d.name === 'Phone' ? 28 : d.name === 'Tablet' ? 18 : 10;
+    g.save(); g.scale(K, K);
+    g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 28; g.shadowOffsetY = 10; g.fillStyle = '#000'; g.beginPath(); g.roundRect(x, y, d.w, d.h, rad); g.fill();
+    g.shadowColor = 'transparent'; g.clip(); g.drawImage(d.bmp, x, y, d.w, d.h); g.restore();
+    g.save(); g.scale(K, K); g.font = '600 15px system-ui,sans-serif'; g.textAlign = 'center'; g.fillStyle = '#8a8f98';
+    g.fillText(`${d.name} · ${d.w} × ${d.h}`, x + d.w / 2, M + maxH + 30); g.restore();
+    x += d.w + G; d.bmp.close();
+  }
+  return store(await c.convertToBlob({ type: 'image/png' }), W, H, K, tab, c, { device: 'Phone, tablet and desktop' });
 }
 
 /* ---------- scroll-and-stitch, for scrolling panels and when the native path isn't available ---------- */
@@ -452,7 +563,7 @@ async function go(mode) {
     if (delay) await sleep(delay * 1000);
     let id, count = 1;
     if (mode === 'tabs') { const r = await capTabs(tab); if (!r) throw new Error('No tab in this window can be captured'); ({ id, count } = r); }
-    else id = await withPrivacy(tab, () => ({ visible: capVisible, region: capRegion, full: capFull })[mode](tab));
+    else id = await withPrivacy(tab, () => ({ visible: capVisible, region: capRegion, full: capFull, element: capElement, responsive: capResponsive })[mode](tab));
     if (!id) return; // selection cancelled
     const f = await DB.get(id);
     // The captured pixels themselves go to the clipboard: no padding, frame or other styling is ever added here.

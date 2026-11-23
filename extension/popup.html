@@ -13,7 +13,7 @@
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 16v5M8 3h8l-1 6 3 4H6l3-4z"/></symbol>
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></symbol>
 <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></symbol>
-<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol></defs></svg>
+<symbol id="i-element" viewBox="0 0 24 24"><rect x="4" y="4" width="12" height="10" rx="1.5" stroke-dasharray="2.5 2"/><path d="M13 11l7 3-3 1.2-1.2 3z"/></symbol><symbol id="i-devices" viewBox="0 0 24 24"><rect x="2" y="5" width="13" height="10" rx="1.5"/><path d="M5 18h7"/><rect x="16" y="8" width="6" height="12" rx="1.5"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol></defs></svg>
 <header>
   <img src="/icons/48.png" width="28" height="28" alt="">
   <div class="id"><b>Attention</b><small id="ver"></small></div>
@@ -28,6 +28,8 @@
     <button class="tile" data-m="visible"><span class="ic"><svg class="i"><use href="#i-monitor"/></svg></span><b>Visible area</b><kbd data-c="capture-visible">Alt+Shift+V</kbd></button>
     <button class="tile" data-m="full"><span class="ic"><svg class="i"><use href="#i-page"/></svg></span><b>Full page</b><kbd data-c="capture-full">Alt+Shift+F</kbd></button>
     <button class="tile" data-m="region" title="Drag to select. Scroll while selecting to capture more than the screen."><span class="ic"><svg class="i"><use href="#i-region"/></svg></span><b>Select &amp; scroll</b><kbd data-c="capture-region">Alt+Shift+R</kbd></button>
+    <button class="tile" data-m="element" title="Hover and click any part of the page. ↑ and ↓ pick the parent or child. Captured at 2× with a transparent background."><span class="ic"><svg class="i"><use href="#i-element"/></svg></span><b>Element</b><kbd data-c="capture-element">Pick one</kbd></button>
+    <button class="tile" data-m="responsive" title="The page on a phone, a tablet and a desktop, side by side, plus each on its own."><span class="ic"><svg class="i"><use href="#i-devices"/></svg></span><b>Responsive</b><kbd data-c="capture-responsive">3 sizes</kbd></button>
     <button class="tile" data-m="tabs"><span class="ic"><svg class="i"><use href="#i-tabs"/></svg></span><b>All tabs</b><kbd>This window</kbd></button>
   </div>
   <p class="hint">Captured as is, copied to your clipboard. Add padding or frames later in the editor.</p>

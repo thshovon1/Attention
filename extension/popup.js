@@ -38,7 +38,7 @@ chrome.storage.session.get('lastShot').then(({ lastShot: l }) => {
   chrome.action.setBadgeText({ text: '' });
 });
 // Show the keys Chrome really assigned (another extension may have taken one).
-chrome.commands.getAll().then(cs => $$('kbd[data-c]').forEach(k => { const c = cs.find(x => x.name === k.dataset.c); k.textContent = c && c.shortcut ? c.shortcut : 'No shortcut'; })).catch(() => { });
+chrome.commands.getAll().then(cs => $$('kbd[data-c]').forEach(k => { const c = cs.find(x => x.name === k.dataset.c); k.textContent = c && c.shortcut ? c.shortcut : (k.dataset.c === 'capture-element' ? 'Pick one' : k.dataset.c === 'capture-responsive' ? '3 sizes' : 'No shortcut'); })).catch(() => { });
 $('[data-l=rec]').onclick = () => open('recordings.html');
 const granted = async n => { try { return (await navigator.permissions.query({ name: n })).state === 'granted'; } catch { return false; } };
 async function launch(auto) {
@@ -92,6 +92,8 @@ initPalette({
       cap('visible', 'Capture visible area', 'monitor', 'capture-visible', 'screen'),
       cap('full', 'Capture full page', 'page', 'capture-full', 'whole long scrolling'),
       cap('region', 'Select an area and scroll', 'region', 'capture-region', 'region crop part'),
+      cap('element', 'Capture one element', 'region', 'capture-element', 'component part node pick isolate transparent'),
+      cap('responsive', 'Capture on phone, tablet and desktop', 'monitor', 'capture-responsive', 'responsive mobile device sizes breakpoints'),
       cap('tabs', 'Capture all tabs in this window', 'tabs', null, 'every'),
       rec('tab', 'Record this tab', 'record', 'with sound'), rec('screen', 'Record the screen or a window', 'monitor', 'desktop'), rec('area', 'Record part of this tab', 'region', 'area region'),
       { id: 'priv', title: st.privacy ? 'Stop hiding private info' : 'Hide private info', sub: 'Blur emails, card numbers, keys and passwords', group: 'Capture', icon: 'shield', kw: 'privacy blur redact',
