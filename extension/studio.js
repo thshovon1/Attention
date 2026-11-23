@@ -1,5 +1,5 @@
 import { cssColor } from './theme.js';
-import { initPalette, MOD } from './palette.js';
+import { initPalette, openPalette, MOD } from './palette.js';
 import { transition } from './motion.js';
 import { DB, makeThumb } from './db.js';
 import { LOOK } from './look.js';
@@ -56,6 +56,25 @@ let drawQ = 0; const drawSoon = () => { drawQ = drawQ || requestAnimationFrame((
 const stageEl = $('#stage');
 new ResizeObserver(() => S.cur && drawSoon()).observe(stageEl);
 const handleSize = () => 10 / V.z; // handles stay 10 CSS px at any zoom
+
+/* ---------- before / after ---------- */
+// Marks what changed in the current screenshot since `before`: a new frame with the current pixels untouched, everything that stayed
+// the same dimmed (spotlights) and each change outlined (boxes). They are ordinary marks, so they can be moved, recoloured or deleted.
+async function compareWith(before) {
+  const after = S.cur; if (!after || !before || before === after) return;
+  toast('Comparing…', 60000);
+  await ensure(before); await ensure(after);
+  const { findChanges } = await import('./diff.js');
+  const { regions, grown } = await findChanges(S.bmp[before.id], S.bmp[after.id]);
+  if (!regions.length) { toast('No differences found'); return; }
+  const u = after.dpr || 1, pad = 6 * u, R = r => ({ x1: Math.max(0, r.x - pad), y1: Math.max(0, r.y - pad), x2: Math.min(after.w, r.x + r.w + pad), y2: Math.min(after.h, r.y + r.h + pad) });
+  const f = { id: uid(), name: `${after.name} · changes`, src: after.src, thumb: after.thumb, w: after.w, h: after.h, dpr: after.dpr, title: after.title, url: after.url,
+    created: Date.now(), settings: null, annotations: [], diff: { before: before.id, after: after.id, regions: regions.length, grown } };
+  for (const r of regions) f.annotations.push({ id: uid(), t: 'spot', ...R(r), dim: 45 });
+  for (const r of regions) f.annotations.push({ id: uid(), t: 'rect', ...R(r), color: '#ff3b5c', w: 3, fill: false, shadow: false });
+  await DB.put(f); S.frames.push(f); await select(f);
+  toast(`${regions.length} change${regions.length > 1 ? 's' : ''} marked${grown ? ', including new content at the bottom' : ''}`);
+}
 
 /* ---------- floating toolbar for the selected mark ---------- */
 const selbar = $('#selbar'), SWATCH = ['#ff3b5c', '#ff9f0a', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#111111', '#ffffff'];
@@ -381,7 +400,8 @@ function buildStrip() {
     return el('div', { class: 'th' + (S.cur === f ? ' on' : ''), onclick: () => select(f) }, el('img', { src: u }), el('b', {}, String(i + 1)),
       el('u', { textContent: '✕', onclick: e => { e.stopPropagation(); removeFrame(f); } }));
   });
-  $('#strip').replaceChildren(...th, el('button', { class: 'add', textContent: '+ Add', onclick: () => $('#file').click() }));
+  $('#strip').replaceChildren(...th, el('button', { class: 'add', textContent: '+ Add', onclick: () => $('#file').click() }),
+    ...(S.frames.length > 1 && S.cur ? [el('button', { class: 'add cmp', textContent: 'Compare…', title: 'Mark what changed since another screenshot', onclick: () => openPalette('Compare with ') })] : []));
 }
 async function removeFrame(f) {
   if (!confirm('Delete this frame?')) return;
@@ -539,7 +559,7 @@ chrome.runtime.sendMessage({ type: 'studio-open' }).catch(() => { });
 chrome.storage.local.get('shotFmt').then(({ shotFmt }) => { if (shotFmt && FMT[shotFmt]) $('#fmt').value = shotFmt; load(); });
 
 // Hooks for the end-to-end tests (module scope is not global).
-Object.assign(globalThis, { S, LOOK, draw, V });
+Object.assign(globalThis, { S, LOOK, draw, V, compareWith });
 
 /* ---------- command palette ---------- */
 const clickable = sel => { const b = $(sel); return b && !b.disabled && !b.hidden; };
@@ -551,6 +571,8 @@ initPalette({
     ...[['#copy', 'Copy picture', 'copy', [MOD, 'C']], ['#dl', 'Download', 'download', [MOD, 'S']], ['#pin', S.cur?.pinned ? 'Unpin screenshot' : 'Pin screenshot', 'pin'],
       ['#share', 'Share', 'share'], ['#zip', 'Export all as ZIP', 'zip'], ['#undo', 'Undo', 'undo', [MOD, 'Z']], ['#redo', 'Redo', 'redo', [MOD, 'Y']], ['#imp', 'Import a picture', 'import']]
       .map(([sel, title, ic, keys]) => ({ id: 'studio' + sel, title, group: 'Studio', icon: ic, keys, hidden: !clickable(sel) || (!S.cur && sel !== '#imp'), run: () => $(sel).click() })),
+    ...(S.cur ? S.frames.filter(f => f !== S.cur).map(f => ({ id: 'cmp-' + f.id, title: `Compare with “${f.name}”`, sub: `${f.w} × ${f.h} · marks what changed in this screenshot since that one`,
+      group: 'Compare', icon: 'image', thumb: f.thumb || f.src, kw: 'diff difference before after changes compare', transient: true, run: () => compareWith(f) })) : []),
     ...[['fit', 'Zoom to fit', [MOD, '0']], ['width', 'Zoom to fill the width', [MOD, '2']], ['actual', 'Zoom to actual pixels', [MOD, '1']]].map(([m, title, keys]) =>
       ({ id: 'zoom-' + m, title, group: 'View', icon: 'search', keys, kw: 'zoom view 100% fit scale', hidden: !S.cur, run: () => viewTo(m) })),
     { id: 'zoom-in', title: 'Zoom in', group: 'View', icon: 'search', keys: [MOD, '+'], hidden: !S.cur, run: () => zoomBy(1.25) },
