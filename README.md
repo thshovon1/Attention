@@ -36,6 +36,8 @@ extension/            source (Vite root)
   theme.css           design tokens and shared base styles
   theme.js            appearance runtime: theme + accent, synced across pages
   palette.js          command palette entry (tiny); cmdk.js + cmdk.css hold the UI and load when idle
+  shell.css           shared look for Studio and the video editor (header, rail, panel, sliders, view transitions)
+  motion.js           transition() for view transitions; keeps slider fills current
   db.js look.js wallpapers.js engine.js zip.js save.js   shared modules
 tests/                Playwright end-to-end tests, benchmarks, test pages
 ```
@@ -74,3 +76,7 @@ initPalette({
 ## Export frame merging
 
 `frameKey(t, sourceFrameTimestamp)` in `editor.js` describes everything an exported frame depends on that changes over time: the source frame, zoom, click ripples, cursor, key badge, marks and texts. While the key stays the same, the exporter makes the previous frame last longer instead of drawing and encoding a new one, refreshing at least once a second (`HOLD_MAX`). If you add anything to `drawFrame` that changes over time, add it to `frameKey` too. `tests/merge.mjs` renders every frame losslessly and fails if two frames with the same key differ.
+
+## Studio viewport
+
+Studio draws through a viewport `V` (`studio.js`): `V.z` is CSS pixels per picture pixel and `(V.x, V.y)` the picture point at the stage's top-left. `LOOK.render(..., { view })` draws only the visible part; `LOOK.size()` gives the picture's size without drawing. Pointer positions go through `pt()`, so new tools work at any zoom without extra code. `tests/viewport.mjs` checks zoom anchoring, exact annotation placement, the minimap and the keys.

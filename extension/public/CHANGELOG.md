@@ -1,3 +1,20 @@
+# Attention 1.3.0
+
+## Studio
+- **Zoom and pan.** Ctrl/⌘ + scroll or a trackpad pinch zooms around the pointer; scroll moves around; hold Space (or the middle button) and drag to pan, or just drag in Looks, Layout, Frame and Brand. A floating control at the bottom offers − / + and Fit, Width and 1:1. Keys: Ctrl+0 fit, Ctrl+1 actual pixels, Ctrl+2 fill the width, Ctrl+= and Ctrl+− zoom.
+- **Tall pages open readable.** A full-page capture now opens filling the width at the top, instead of as a thin strip, with a **minimap** down the side: the whole page with your view framed. Click or drag it to jump.
+- Annotations land exactly where you draw at any zoom, and only what is on screen is drawn, so a 30,000 px page zooms as smoothly as a small one.
+- **Floating toolbar** beside the selected mark: colour swatches and any colour, thickness (or size for text and steps), fill, duplicate (Ctrl+D), bring to front and send to back (Ctrl+] / Ctrl+[), delete.
+
+## Everywhere
+- Studio and the video editor share one refreshed shell: frosted header, lit primary buttons, a rail whose highlight slides to the panel you pick, panels that cross-fade, sliders that fill with your accent, a panel that widens with the window.
+- The popup cross-fades between Screenshot and Record.
+- **New capture card:** follows your theme and accent, springs in, shows a countdown line (paused while you point at it), and a visible-area shot flies from the screen into it.
+- All motion is skipped when your system asks for reduced motion.
+
+## Fixed
+- Frame merging in exports now compares exact values, so a cursor still settling by a fraction of a pixel can never be merged into a frame where it sits elsewhere.
+
 # Attention 1.2.0
 
 ## Faster
