@@ -1,5 +1,5 @@
 // Workflow audit: card buttons, all-tabs, privacy, Studio copy/download, video export, GIF, migration of old settings.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'fs';
 const ext = process.argv[2], dl = '/tmp/attn-dl'; fs.rmSync(dl, { recursive: true, force: true }); fs.mkdirSync(dl);
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null, acceptDownloads: true, downloadsPath: dl,

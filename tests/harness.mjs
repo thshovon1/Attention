@@ -1,5 +1,5 @@
 // E2E harness: loads the extension into Chromium, opens a test page, runs a capture and saves the result.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'fs';
 const [,, ext, url, mode = 'full', out = '/tmp/out.png', vw = '1280', vh = '800', dpr = '1', preScroll = '0'] = process.argv;
 const ctx = await chromium.launchPersistentContext('', {

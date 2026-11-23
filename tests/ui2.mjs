@@ -1,5 +1,5 @@
 // Video side: makes a short real recording from a canvas, then opens Recordings and the video editor; dark recorder too.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 const ext = process.argv[2], out = '/tmp/ui';
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null, colorScheme: 'dark',
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1400,900'] });

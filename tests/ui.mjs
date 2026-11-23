@@ -1,5 +1,5 @@
 // Opens every extension page, records console errors and screenshots them.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 const ext = process.argv[2], out = process.argv[3] || '/tmp/ui';
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null,
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1400,900'], permissions: ['clipboard-read', 'clipboard-write'] });
