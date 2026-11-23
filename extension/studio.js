@@ -57,6 +57,53 @@ const stageEl = $('#stage');
 new ResizeObserver(() => S.cur && drawSoon()).observe(stageEl);
 const handleSize = () => 10 / V.z; // handles stay 10 CSS px at any zoom
 
+/* ---------- colours ---------- */
+// Click the picture to pick a colour (the exact pixel of the original, not the scaled preview); a loupe shows the pixels under the
+// pointer. Picked colours are kept (12) across sessions; the two newest are checked for WCAG contrast.
+const hex2 = n => n.toString(16).padStart(2, '0'), toHex = ([r, g, b]) => '#' + hex2(r) + hex2(g) + hex2(b);
+const fromHex = h => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+const lin = c => { c /= 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; };
+const lum = rgb => { const [r, g, b] = rgb.map(lin); return .2126 * r + .7152 * g + .0722 * b; };
+export const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+function formats(rgb) {
+  const [r, g, b] = rgb.map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let h = 0, sat = 0; if (d) { sat = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = Math.round(h * 60 + 360) % 360; }
+  const [R, G, B] = rgb.map(lin), L_ = Math.cbrt(.4122214708 * R + .5363325363 * G + .0514459929 * B), M_ = Math.cbrt(.2119034982 * R + .6806995451 * G + .1073969566 * B), S_ = Math.cbrt(.0883024619 * R + .2817188376 * G + .6299787005 * B);
+  const OL = .2104542553 * L_ + .793617785 * M_ - .0040720468 * S_, OA = 1.9779984951 * L_ - 2.428592205 * M_ + .4505937099 * S_, OB = .0259040371 * L_ + .7827717662 * M_ - .808675766 * S_;
+  const C = Math.hypot(OA, OB), H = C < 1e-4 ? 0 : (Math.atan2(OB, OA) * 180 / Math.PI + 360) % 360;
+  return { HEX: toHex(rgb), RGB: `rgb(${rgb.join(', ')})`, HSL: `hsl(${h} ${Math.round(sat * 100)}% ${Math.round(l * 100)}%)`, OKLCH: `oklch(${(OL * 100).toFixed(1)}% ${C.toFixed(3)} ${H.toFixed(0)})` };
+}
+let swatches = []; chrome.storage.local.get('swatches').then(o => { swatches = o.swatches || []; if (S.tab === 'colors') buildPanel(); });
+const keepSwatches = () => chrome.storage.local.set({ swatches });
+function addSwatch(rgb) { const h = toHex(rgb); swatches = [h, ...swatches.filter(x => x !== h)].slice(0, 12); keepSwatches(); buildPanel(); toast(`Picked ${h}`); }
+// The colour under a client point: the original picture's pixel where there is one, otherwise what the stage shows there.
+const probe = new OffscreenCanvas(11, 11), pg = probe.getContext('2d', { willReadFrequently: true });
+function pixelsAt(e, n = 1) {
+  const f = S.cur; if (!f || !cv._L) return null;
+  const p = toImg(pt(e)), img = S.bmp[f.id], x = Math.floor(p.x), y = Math.floor(p.y), h = n >> 1;
+  pg.clearRect(0, 0, 11, 11); pg.imageSmoothingEnabled = false;
+  if (x >= 0 && y >= 0 && x < img.width && y < img.height) pg.drawImage(img, x - h, y - h, n, n, 0, 0, n, n);
+  else { const r = cv.getBoundingClientRect(), k = cv.width / r.width; pg.drawImage(cv, Math.round((e.clientX - r.left) * k) - h, Math.round((e.clientY - r.top) * k) - h, n, n, 0, 0, n, n); }
+  return pg.getImageData(0, 0, n, n).data;
+}
+cv.addEventListener('click', e => { if (S.tab !== 'colors' || space) return; const d = pixelsAt(e); if (d) addSwatch([d[0], d[1], d[2]]); });
+const loupe = $('#loupe'), lc = loupe.querySelector('canvas'), lg = lc.getContext('2d');
+stageEl.addEventListener('mousemove', e => {
+  if (S.tab !== 'colors' || !S.cur || pan || e.target !== cv) { loupe.hidden = true; return; }
+  const d = pixelsAt(e, 11); if (!d) return; loupe.hidden = false;
+  const id = new ImageData(new Uint8ClampedArray(d), 11, 11); pg.putImageData(id, 0, 0); lg.imageSmoothingEnabled = false; lg.clearRect(0, 0, 110, 110); lg.drawImage(probe, 0, 0, 11, 11, 0, 0, 110, 110);
+  lg.strokeStyle = '#fff'; lg.lineWidth = 2; lg.strokeRect(50, 50, 10, 10); lg.strokeStyle = '#000'; lg.lineWidth = 1; lg.strokeRect(48.5, 48.5, 13, 13);
+  const c = d.subarray(60 * 4, 60 * 4 + 3); loupe.querySelector('b').textContent = toHex([...c]);
+  const r = stageEl.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  loupe.style.transform = `translate(${Math.round(x + 140 > r.width ? x - 136 : x + 18)}px, ${Math.round(y + 150 > r.height ? y - 146 : y + 18)}px)`;
+});
+stageEl.addEventListener('mouseleave', () => { loupe.hidden = true; });
+async function pickFromScreen() {
+  if (!window.EyeDropper) return toast('This browser can’t pick from the screen');
+  try { const r = await new EyeDropper().open(); addSwatch(fromHex(r.sRGBHex)); } catch { }
+}
+const copyText = async (t, what = t) => { try { await navigator.clipboard.writeText(t); toast(`Copied ${what}`); } catch { toast('Couldn’t copy'); } };
+
 /* ---------- before / after ---------- */
 // Marks what changed in the current screenshot since `before`: a new frame with the current pixels untouched, everything that stayed
 // the same dimmed (spotlights) and each change outlined (boxes). They are ordinary marks, so they can be moved, recoloured or deleted.
@@ -183,7 +230,7 @@ stageEl.addEventListener('wheel', e => {
 }, { passive: false });
 // pan: hold Space, or the middle button, or drag in a panel where dragging draws nothing
 let pan = null, space = false;
-const panning = e => e.button === 1 || space || (e.button === 0 && S.tab !== 'annotate' && S.tab !== 'crop');
+const panning = e => e.button === 1 || space || (e.button === 0 && S.tab !== 'annotate' && S.tab !== 'crop' && S.tab !== 'colors');
 stageEl.addEventListener('mousedown', e => {
   if (!S.cur || !panning(e) || e.target.closest('.hud, #mini')) return;
   e.preventDefault(); e.stopPropagation(); pan = { cx: e.clientX, cy: e.clientY, x: V.x, y: V.y }; stageEl.classList.add('panning');
@@ -383,7 +430,28 @@ const PANELS = {
 };
 const TABS = [['backdrop', 'Looks', 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 0 0 4-4c0-4.5-4-8.5-9-8.5zM7.5 11.5h0M10 7.5h0M14.5 7.5h0'],
   ['layout', 'Layout', 'M4 4h16v16H4zM8 8h8v8H8z'], ['mockup', 'Frame', 'M3 5h18v14H3zM3 9h18M6 7h0M8.5 7h0'], ['annotate', 'Annotate', 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3'],
-  ['crop', 'Crop', 'M6 2v16h16M2 6h16v16'], ['brand', 'Brand', 'M4 4h8l8 8-8 8-8-8zM8.5 8.5h0']];
+  ['crop', 'Crop', 'M6 2v16h16M2 6h16v16'], ['colors', 'Colours', 'M15 4l5 5-9.5 9.5H5.5v-5zM13 6l5 5M3 21h4'], ['brand', 'Brand', 'M4 4h8l8 8-8 8-8-8zM8.5 8.5h0']];
+PANELS.colors = () => {
+  const n = [el('h2', {}, 'Colours'), el('div', { class: 'desc' }, 'Click the picture to pick a colour. The two newest are checked for contrast.')];
+  if (window.EyeDropper) n.push(el('button', { class: 'wide', textContent: 'Pick from anywhere on screen', onclick: pickFromScreen }));
+  if (swatches.length >= 2) {
+    const fg = fromHex(swatches[0]), bg = fromHex(swatches[1]), r = contrast(fg, bg), pass = (v, t) => el('span', { class: 'wc ' + (v >= t ? 'ok' : 'no') }, (v >= t ? '✓ ' : '✕ '));
+    const row = (label, t) => el('div', { class: 'wcr' }, pass(r, t), label, el('small', {}, `${t}:1`));
+    n.push(el('div', { class: 'contrast' },
+      el('div', { class: 'cprev', style: `color:${swatches[0]};background:${swatches[1]}` }, el('b', {}, 'Aa'), el('span', {}, 'The quick brown fox')),
+      el('div', { class: 'cratio' }, el('b', { id: 'cratio' }, r.toFixed(2) + ' : 1'), el('button', { class: 'cswap', title: 'Swap text and background', textContent: '⇅', onclick: () => { [swatches[0], swatches[1]] = [swatches[1], swatches[0]]; keepSwatches(); buildPanel(); } })),
+      row('Text (AA)', 4.5), row('Large text (AA)', 3), row('Text (AAA)', 7), row('Large text (AAA)', 4.5), row('Buttons, icons, borders', 3)));
+  }
+  n.push(el('h3', {}, swatches.length ? 'Picked' : 'Nothing picked yet'));
+  for (const h of swatches) {
+    const f = formats(fromHex(h));
+    n.push(el('div', { class: 'swrow' }, el('i', { style: `background:${h}` }),
+      el('div', { class: 'fmts' }, ...Object.entries(f).map(([k, v]) => el('button', { title: `Copy ${v}`, onclick: () => copyText(v) }, el('small', {}, k), ' ', v))),
+      el('button', { class: 'x', title: 'Remove', textContent: '×', onclick: () => { swatches = swatches.filter(x => x !== h); keepSwatches(); buildPanel(); } })));
+  }
+  if (swatches.length) n.push(el('button', { class: 'wide', textContent: 'Clear all', onclick: () => { swatches = []; keepSwatches(); buildPanel(); } }));
+  return n;
+};
 function buildPanel() { $('#panel').replaceChildren(...(S.cur ? PANELS[S.tab]() : [])); }
 const railIcon = d => { const i = el('i'); i.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`; return i; };
 function buildRail() {
@@ -559,7 +627,7 @@ chrome.runtime.sendMessage({ type: 'studio-open' }).catch(() => { });
 chrome.storage.local.get('shotFmt').then(({ shotFmt }) => { if (shotFmt && FMT[shotFmt]) $('#fmt').value = shotFmt; load(); });
 
 // Hooks for the end-to-end tests (module scope is not global).
-Object.assign(globalThis, { S, LOOK, draw, V, compareWith });
+Object.assign(globalThis, { S, LOOK, draw, V, compareWith, contrast });
 
 /* ---------- command palette ---------- */
 const clickable = sel => { const b = $(sel); return b && !b.disabled && !b.hidden; };
@@ -575,6 +643,8 @@ initPalette({
       group: 'Compare', icon: 'image', thumb: f.thumb || f.src, kw: 'diff difference before after changes compare', transient: true, run: () => compareWith(f) })) : []),
     ...[['fit', 'Zoom to fit', [MOD, '0']], ['width', 'Zoom to fill the width', [MOD, '2']], ['actual', 'Zoom to actual pixels', [MOD, '1']]].map(([m, title, keys]) =>
       ({ id: 'zoom-' + m, title, group: 'View', icon: 'search', keys, kw: 'zoom view 100% fit scale', hidden: !S.cur, run: () => viewTo(m) })),
+    { id: 'col-pick', title: 'Pick a colour from the picture', group: 'Colours', icon: 'look', kw: 'eyedropper color colour contrast wcag hex', hidden: !S.cur, run: () => { S.tab = 'colors'; buildRail(); buildPanel(); draw(); } },
+    { id: 'col-screen', title: 'Pick a colour from anywhere on screen', group: 'Colours', icon: 'look', kw: 'eyedropper color colour', hidden: !window.EyeDropper, run: pickFromScreen },
     { id: 'zoom-in', title: 'Zoom in', group: 'View', icon: 'search', keys: [MOD, '+'], hidden: !S.cur, run: () => zoomBy(1.25) },
     { id: 'zoom-out', title: 'Zoom out', group: 'View', icon: 'search', keys: [MOD, '−'], hidden: !S.cur, run: () => zoomBy(1 / 1.25) },
     ...TABS.map(([k, t]) => ({ id: 'panel-' + k, title: `Show ${t} panel`, group: 'Panels', icon: 'panel', hidden: !S.cur, run: () => { S.tab = k; S.sel = null; buildRail(); buildPanel(); draw(); } })),
