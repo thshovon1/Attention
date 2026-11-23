@@ -48,13 +48,60 @@ function draw() {
   }
   ctx.restore();
   cv.classList.toggle('draw', S.tab === 'crop' || (S.tab === 'annotate' && S.tool !== 'select'));
-  paintZoom(); paintMini();
+  paintZoom(); paintMini(); paintSelbar();
 }
 // Pointer moves can arrive several times per frame; draw once per frame instead.
 let drawQ = 0; const drawSoon = () => { drawQ = drawQ || requestAnimationFrame(() => { drawQ = 0; draw(); }); };
 const stageEl = $('#stage');
 new ResizeObserver(() => S.cur && drawSoon()).observe(stageEl);
 const handleSize = () => 10 / V.z; // handles stay 10 CSS px at any zoom
+
+/* ---------- floating toolbar for the selected mark ---------- */
+const selbar = $('#selbar'), SWATCH = ['#ff3b5c', '#ff9f0a', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#111111', '#ffffff'];
+const SVG = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const IC = { dup: 'M9 9h11v11H9zM5 15H4V4h11v1', front: 'M4 14h6v6H4zM9 4h11v11H9z', back: 'M14 4h6v6h-6zM4 9h11v11H4z', del: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14', fill: 'M4 4h16v16H4z' };
+let barFor = null;
+function editSel(fn) { const a = S.sel; if (!a) return; fn(a); commit(); buildPanel(); draw(); }
+function dupSel() {
+  const a = S.sel; if (!a) return; const L = cv._L, d = 16 / (L ? L.k * V.z : 1); // 16 screen px down and right
+  const b = JSON.parse(JSON.stringify(a, (k, v) => k[0] === '_' ? undefined : v)); b.id = uid();
+  for (const k of ['x1', 'x2', 'cx']) if (b[k] != null) b[k] += d; for (const k of ['y1', 'y2', 'cy']) if (b[k] != null) b[k] += d;
+  if (b.pts) b.pts = b.pts.map(q => [q[0] + d, q[1] + d]);
+  S.cur.annotations.push(b); S.sel = b; commit(); buildPanel(); draw();
+}
+function orderSel(front) { editSel(a => { const list = S.cur.annotations.filter(x => x !== a); front ? list.push(a) : list.unshift(a); S.cur.annotations = list; }); }
+function buildSelbar(a) {
+  const sized = a.t === 'text' || a.t === 'step', fillable = a.t === 'rect' || a.t === 'ellipse';
+  selbar.innerHTML = `<div class="sw">${SWATCH.map(c => `<button data-c="${c}" style="--c:${c}" title="${c}" aria-label="Colour ${c}"></button>`).join('')}<label class="cpick" title="Any colour"><input type="color" aria-label="Any colour"></label></div><span class="sep"></span>`
+    + (sized ? `<button data-s="-1" title="Smaller">A−</button><button data-s="1" title="Bigger">A+</button>` : `<button data-w="2" title="Thin">S</button><button data-w="4" title="Medium">M</button><button data-w="8" title="Thick">L</button>`)
+    + (fillable ? `<button data-a="fill" title="Fill" aria-label="Fill">${SVG(IC.fill)}</button>` : '')
+    + `<span class="sep"></span><button data-a="dup" title="Duplicate (Ctrl+D)" aria-label="Duplicate">${SVG(IC.dup)}</button><button data-a="front" title="Bring to front (Ctrl+])" aria-label="Bring to front">${SVG(IC.front)}</button><button data-a="back" title="Send to back (Ctrl+[)" aria-label="Send to back">${SVG(IC.back)}</button><button data-a="del" class="danger" title="Delete (Del)" aria-label="Delete">${SVG(IC.del)}</button>`;
+  selbar.querySelector('input[type=color]').oninput = e => editSel(x => { x.color = e.target.value; });
+}
+selbar.addEventListener('mousedown', e => e.stopPropagation()); // clicks here never reach the canvas
+selbar.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.c) editSel(a => { a.color = d.c; });
+  else if (d.w) editSel(a => { a.w = +d.w; });
+  else if (d.s) editSel(a => { a.size = Math.max(8, Math.min(400, Math.round((a.size || 28) * (+d.s > 0 ? 1.2 : 1 / 1.2)))); });
+  else ({ fill: () => editSel(a => { a.fill = !a.fill; }), dup: dupSel, front: () => orderSel(true), back: () => orderSel(false), del: delSel })[d.a]?.();
+});
+function paintSelbar() {
+  const a = S.sel, show = !!(a && a._cb && S.tab === 'annotate' && !S.drag && !pan);
+  if (!show) { selbar.hidden = true; barFor = null; return; }
+  if (barFor !== a) { barFor = a; buildSelbar(a); }
+  selbar.hidden = false;
+  for (const b of selbar.querySelectorAll('[data-c]')) b.setAttribute('aria-pressed', b.dataset.c.toLowerCase() === String(a.color).toLowerCase());
+  for (const b of selbar.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', +b.dataset.w === +a.w);
+  selbar.querySelector('[data-a=fill]')?.setAttribute('aria-pressed', !!a.fill);
+  selbar.querySelector('input[type=color]').value = /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : '#ff3b5c';
+  // above the mark, or below it when there's no room; always inside the stage
+  const st = box(), w = selbar.offsetWidth, h = selbar.offsetHeight, c = a._cb, gap = 14;
+  const sx = v => (v - V.x) * V.z, sy = v => (v - V.y) * V.z;
+  let top = sy(c[1]) - h - gap; if (top < 8) top = sy(c[3]) + gap; if (top + h > st.h - 60) top = Math.max(8, Math.min(st.h - h - 60, sy(c[1]) + 8));
+  const left = clamp((sx(c[0]) + sx(c[2])) / 2 - w / 2, 8, st.w - w - 8);
+  selbar.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+}
 
 /* ---------- viewport: zoom and pan ---------- */
 // V.z: CSS pixels per picture pixel. (V.x, V.y): the picture point under the stage's top-left corner.
@@ -458,6 +505,8 @@ document.addEventListener('keydown', e => {
   else if (mod && k === 'y') { e.preventDefault(); restore(S.hi + 1); }
   else if (mod && k === 'c' && !String(getSelection())) { e.preventDefault(); copy(); }
   else if (mod && k === 's') { e.preventDefault(); $('#dl').click(); }
+  else if (mod && k === 'd' && S.sel) { e.preventDefault(); dupSel(); }
+  else if (mod && (e.key === ']' || e.key === '[') && S.sel) { e.preventDefault(); orderSel(e.key === ']'); }
   else if (e.key === 'Delete' || e.key === 'Backspace') delSel();
   else if (e.key === 'Escape') { if (S.cur) setTool('select'); }
   else if (!mod && !e.altKey && S.cur) { const t = TOOLS.find(x => x[2].toLowerCase() === k); if (t) { e.preventDefault(); setTool(t[0]); } }
