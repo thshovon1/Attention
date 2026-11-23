@@ -1,5 +1,6 @@
+import { WALL } from './wallpapers.js';
 /* Attention screenshot renderer, shared by Studio and the background page (quick copy uses your saved look). */
-var LOOK = (() => {
+export const LOOK = (() => {
   const DEF = () => ({
     // Plain by default: the screenshot exactly as captured. The colors below only matter once you pick a backdrop in Studio.
     pad: [0, 0, 0, 0], link: true, ratio: 'auto', size: 100, radius: 0, bdRadius: 0, shadow: 0, shadowKind: 'none', shadowColor: '#000000',

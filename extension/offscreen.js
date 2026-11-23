@@ -1,3 +1,4 @@
+import { Engine } from './engine.js';
 // Hidden page that records a tab for one-click recording, so no recorder tab has to open.
 let S = null; // { tab: MediaStream, mic, cam }
 const release = () => { if (S) [S.tab, S.mic, S.cam].forEach(m => m && m.getTracks().forEach(t => t.stop())); S = null; };

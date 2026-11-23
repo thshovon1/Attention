@@ -1,6 +1,7 @@
+import { CHUNKS, LIVE, RecStore } from './db.js';
 /* Attention recording engine. Used by the recorder page and by the offscreen document (one-click recording).
    Pieces of the video are saved to disk every second, so a crash or a closed tab loses at most a second. */
-var Engine = (() => {
+export const Engine = (() => {
   const QUAL = { light: { fps: 24, bpp: .055, cap: 1280 }, balanced: { fps: 30, bpp: .085, cap: 1920 }, high: { fps: 60, bpp: .11, cap: 2560 } };
   const CORES = navigator.hardwareConcurrency || 4, MEM = navigator.deviceMemory || 4, AUTOQ = (CORES <= 4 || MEM <= 4) ? 'light' : 'balanced';
   const MIMES = ['video/mp4;codecs=avc1,opus', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=avc1,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm'];

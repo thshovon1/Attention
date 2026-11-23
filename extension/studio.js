@@ -1,3 +1,8 @@
+import { DB, makeThumb } from './db.js';
+import { LOOK } from './look.js';
+import { WALL } from './wallpapers.js';
+import { makeZip } from './zip.js';
+import { saveBlob } from './save.js';
 const $ = s => document.querySelector(s);
 const cv = $('#cv');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -357,3 +362,6 @@ $('#imp').onclick = () => $('#file').click();
 new ResizeObserver(() => draw()).observe($('#stage'));
 chrome.runtime.sendMessage({ type: 'studio-open' }).catch(() => { });
 chrome.storage.local.get('shotFmt').then(({ shotFmt }) => { if (shotFmt && FMT[shotFmt]) $('#fmt').value = shotFmt; load(); });
+
+// Hooks for the end-to-end tests (module scope is not global).
+Object.assign(globalThis, { S, LOOK });

@@ -1,5 +1,5 @@
 // Saving files from Attention pages: optional folder inside Downloads, and "Ask where to save each file".
-async function saveBlob(blob, name) {
+export async function saveBlob(blob, name) {
   const { save = {} } = await chrome.storage.local.get('save');
   const clean = s => String(s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 180) || 'file';
   const dot = name.lastIndexOf('.'), base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';

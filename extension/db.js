@@ -1,4 +1,4 @@
-var DB, REC, CHUNKS, LIVE, RecStore;
+let DB, REC, CHUNKS, LIVE, RecStore;
 (() => {
   let p;
   // v3 adds 'chunks' (recording pieces saved while recording) and 'live' (unfinished recording info) for crash recovery.
@@ -70,3 +70,5 @@ function makeName(pattern, o = {}) {
   const s = String(pattern || '{site} {date} {time}').replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
   return s || v.kind;
 }
+
+export { DB, REC, CHUNKS, LIVE, RecStore, makeThumb, makeName };

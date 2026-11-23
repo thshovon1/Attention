@@ -1,3 +1,5 @@
+import { REC, RecStore } from './db.js';
+import { saveBlob } from './save.js';
 import { GIFEncoder, quantize, applyPalette } from './gifenc.esm.js';
 const g = document.getElementById('g'), fmt = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const mk = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); c.forEach(x => e.append(x)); return e; };
@@ -57,3 +59,6 @@ async function load() {
   }));
 }
 load();
+
+// Hooks for the end-to-end tests (module scope is not global).
+Object.assign(globalThis, { REC });

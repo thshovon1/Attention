@@ -1,3 +1,4 @@
+import { RecStore, makeName } from './db.js';
 const $ = s => document.querySelector(s);
 $('#ver').textContent = 'Version ' + chrome.runtime.getManifest().version;
 async function usage() { try { const e = await navigator.storage.estimate(); $('#use').textContent = 'Using ' + (e.usage / 1048576).toFixed(1) + ' MB'; } catch { $('#use').textContent = ''; } }

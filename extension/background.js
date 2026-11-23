@@ -1,4 +1,5 @@
-importScripts('db.js', 'wallpapers.js', 'look.js');
+import { DB, REC, RecStore, makeName, makeThumb } from './db.js';
+import { LOOK } from './look.js';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const okUrl = u => /^(https?|file):/.test(u || '');
@@ -584,3 +585,6 @@ async function migrate() {
 }
 chrome.runtime.onInstalled.addListener(async () => { await migrate().catch(e => console.warn(e)); boot(false); });
 chrome.alarms.onAlarm.addListener(a => a.name === 'purge' && purge());
+
+// Module workers have no implicit globals; expose the entry points the end-to-end tests drive.
+Object.assign(globalThis, { go, run, DB, migrate });

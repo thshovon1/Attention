@@ -24,3 +24,5 @@ function makeZip(files) {
   end.setUint32(12, cs, true); end.setUint32(16, off, true);
   return new Blob([...parts, ...cen, end], { type: 'application/zip' });
 }
+
+export { makeZip, crc32 };
