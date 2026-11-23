@@ -27,30 +27,147 @@ const S = { frames: [], cur: null, bmp: {}, bgi: {}, tab: 'backdrop', tool: 'arr
 /* ---------- rendering ---------- */
 function draw() {
   const f = S.cur; if (!f || !S.bmp[f.id]) return;
-  const L = LOOK.render(f, cv, S.bmp[f.id], S.bgi[f.id], { full: S.tab === 'crop', fit: stageFit() });
-  const ctx = cv.getContext('2d'), lw = Math.max(2, L.W / 500), hs = handleSize();
-  ctx.save(); ctx.setTransform(L.fs, 0, 0, L.fs, 0, 0);
+  layoutView(f);
+  const b = box(), d = devicePixelRatio || 1;
+  const view = { w: b.w * d, h: b.h * d, s: V.z * d, ox: -V.x * V.z * d, oy: -V.y * V.z * d };
+  const L = LOOK.render(f, cv, S.bmp[f.id], S.bgi[f.id], { full: S.tab === 'crop', view });
+  const ctx = cv.getContext('2d'), px = 1 / V.z, lw = 1.5 * px, hs = handleSize();
+  ctx.save(); ctx.setTransform(L.fs, 0, 0, L.fs, L.ox, L.oy);
+  // a hairline around the picture, so its edge reads on any backdrop
+  ctx.strokeStyle = cssColor('--canvas-ring'); ctx.lineWidth = px; ctx.strokeRect(-px / 2, -px / 2, L.W + px, L.H + px);
   if (S.sel && S.sel._cb) {
-    const c = S.sel._cb; ctx.strokeStyle = cssColor('--acc'); ctx.lineWidth = lw; ctx.setLineDash([lw * 3, lw * 2]);
-    ctx.strokeRect(c[0] - 6, c[1] - 6, c[2] - c[0] + 12, c[3] - c[1] + 12); ctx.setLineDash([]);
-    for (const [, p] of handles(S.sel)) { ctx.fillStyle = '#fff'; ctx.strokeStyle = cssColor('--acc'); ctx.lineWidth = lw * .8; ctx.beginPath(); ctx.rect(p[0] - hs / 2, p[1] - hs / 2, hs, hs); ctx.fill(); ctx.stroke(); }
+    const c = S.sel._cb, m = 6 * px; ctx.strokeStyle = cssColor('--acc'); ctx.lineWidth = lw; ctx.setLineDash([lw * 3, lw * 2]);
+    ctx.strokeRect(c[0] - m, c[1] - m, c[2] - c[0] + 2 * m, c[3] - c[1] + 2 * m); ctx.setLineDash([]);
+    for (const [, p] of handles(S.sel)) { ctx.fillStyle = '#fff'; ctx.strokeStyle = cssColor('--acc'); ctx.lineWidth = lw; ctx.beginPath(); ctx.roundRect(p[0] - hs / 2, p[1] - hs / 2, hs, hs, hs * .25); ctx.fill(); ctx.stroke(); }
   }
   if (S.drag && S.drag.crop) {
-    const a = S.drag.a, d = S.drag.b; ctx.fillStyle = 'rgba(3,24,31,.55)';
-    const rx = Math.min(a.x, d.x), ry = Math.min(a.y, d.y), rw = Math.abs(a.x - d.x), rh = Math.abs(a.y - d.y);
+    const a = S.drag.a, e = S.drag.b; ctx.fillStyle = 'rgba(3,24,31,.55)';
+    const rx = Math.min(a.x, e.x), ry = Math.min(a.y, e.y), rw = Math.abs(a.x - e.x), rh = Math.abs(a.y - e.y);
     ctx.fillRect(0, 0, L.W, ry); ctx.fillRect(0, ry + rh, L.W, L.H - ry - rh); ctx.fillRect(0, ry, rx, rh); ctx.fillRect(rx + rw, ry, L.W - rx - rw, rh);
     ctx.strokeStyle = cssColor('--warn'); ctx.lineWidth = lw; ctx.strokeRect(rx, ry, rw, rh);
   }
   ctx.restore();
   cv.classList.toggle('draw', S.tab === 'crop' || (S.tab === 'annotate' && S.tool !== 'select'));
+  paintZoom(); paintMini();
 }
-// The stage's drawable area in device pixels: the preview canvas never needs more (see LOOK.render's fit).
-const stageEl = $('#stage');
-function stageFit() { const cs = getComputedStyle(stageEl), d = devicePixelRatio || 1; return { w: Math.max(64, (stageEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * d), h: Math.max(64, (stageEl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) * d) }; }
 // Pointer moves can arrive several times per frame; draw once per frame instead.
 let drawQ = 0; const drawSoon = () => { drawQ = drawQ || requestAnimationFrame(() => { drawQ = 0; draw(); }); };
+const stageEl = $('#stage');
 new ResizeObserver(() => S.cur && drawSoon()).observe(stageEl);
-const handleSize = () => { const L = cv._L, r = cv.getBoundingClientRect(); return L && r.width ? 10 * L.W / r.width : 10; };
+const handleSize = () => 10 / V.z; // handles stay 10 CSS px at any zoom
+
+/* ---------- viewport: zoom and pan ---------- */
+// V.z: CSS pixels per picture pixel. (V.x, V.y): the picture point under the stage's top-left corner.
+// mode 'fit' shows the whole picture, 'width' fills the width (tall pages scroll), 'free' is wherever you zoomed or panned.
+const V = { mode: 'fit', z: 1, x: 0, y: 0, W: 1, H: 1, id: null };
+const GAP = 28, ZMIN = .01, ZMAX = 16;
+const box = () => ({ w: Math.max(1, stageEl.clientWidth), h: Math.max(1, stageEl.clientHeight) });
+const actual = () => 1 / (devicePixelRatio || 1); // 100%: one picture pixel per screen pixel
+function fitZ(mode, W = V.W, H = V.H) {
+  const b = box(), zw = (b.w - 2 * GAP) / W;
+  return Math.max(ZMIN, Math.min(actual(), mode === 'width' ? zw : Math.min(zw, (b.h - 2 * GAP) / H)));
+}
+// Keeps the picture reachable: centred along an axis where it fits, otherwise scrollable until its edge meets the stage edge.
+function clampView() {
+  const b = box(), vw = b.w / V.z, vh = b.h / V.z, g = GAP / V.z;
+  V.x = V.W + 2 * g <= vw ? (V.W - vw) / 2 : clamp(V.x, -g, V.W + g - vw);
+  V.y = V.H + 2 * g <= vh ? (V.H - vh) / 2 : clamp(V.y, -g, V.H + g - vh);
+}
+function layoutView(f) {
+  const p = LOOK.size(f, S.bmp[f.id], { full: S.tab === 'crop' });
+  if (V.id !== f.id) { // a new picture: tall pages open filling the width, at the top; everything else fits
+    V.id = f.id; V.W = p.W; V.H = p.H; V.mode = fitZ('fit') * p.W < (box().w - 2 * GAP) * .45 ? 'width' : 'fit'; V.y = -Infinity;
+  }
+  V.W = p.W; V.H = p.H;
+  if (V.mode !== 'free') V.z = fitZ(V.mode);
+  clampView();
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// Zoom by factor k keeping the picture point under (cx, cy) (client coordinates) still.
+function zoomBy(k, cx, cy) {
+  if (!S.cur) return; const r = stageEl.getBoundingClientRect(); cx ??= r.left + r.width / 2; cy ??= r.top + r.height / 2;
+  const px = V.x + (cx - r.left) / V.z, py = V.y + (cy - r.top) / V.z;
+  V.z = clamp(V.z * k, ZMIN, ZMAX); V.x = px - (cx - r.left) / V.z; V.y = py - (cy - r.top) / V.z; V.mode = 'free'; clampView(); drawSoon();
+}
+// Animated change of view (buttons and keys); the wheel and pinches move directly.
+let anim = 0;
+function viewTo(mode) {
+  const f = S.cur; if (!f) return; cancelAnimationFrame(anim);
+  const from = { z: V.z, x: V.x, y: V.y }, save = { ...V };
+  if (mode === 'actual') { const r = stageEl.getBoundingClientRect(), cx = V.x + r.width / 2 / V.z, cy = V.y + r.height / 2 / V.z; V.mode = 'free'; V.z = actual(); V.x = cx - r.width / 2 / V.z; V.y = cy - r.height / 2 / V.z; }
+  else { V.mode = mode; V.z = fitZ(mode); if (mode === 'width') V.y = save.mode === 'width' ? V.y : -Infinity; }
+  clampView(); const to = { z: V.z, x: V.x, y: V.y }, endMode = V.mode;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { drawSoon(); return; }
+  V.mode = 'free'; const t0 = performance.now(), D = 240;
+  const step = now => {
+    const u = Math.min(1, (now - t0) / D), e = 1 - (1 - u) ** 3;
+    V.z = from.z * (to.z / from.z) ** e; V.x = from.x + (to.x - from.x) * e; V.y = from.y + (to.y - from.y) * e;
+    if (u < 1) { draw(); anim = requestAnimationFrame(step); } else { V.mode = endMode; Object.assign(V, to); draw(); }
+  };
+  anim = requestAnimationFrame(step);
+}
+// wheel: scroll; with Ctrl/⌘ (and trackpad pinches, which arrive that way): zoom around the pointer
+stageEl.addEventListener('wheel', e => {
+  if (!S.cur) return; e.preventDefault();
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? box().h : 1;
+  if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-e.deltaY * unit * .0022), e.clientX, e.clientY);
+  else { const dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * unit, dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY * unit;
+    V.x += dx / V.z; V.y += dy / V.z; if (V.mode === 'fit') V.mode = 'free'; clampView(); drawSoon(); }
+}, { passive: false });
+// pan: hold Space, or the middle button, or drag in a panel where dragging draws nothing
+let pan = null, space = false;
+const panning = e => e.button === 1 || space || (e.button === 0 && S.tab !== 'annotate' && S.tab !== 'crop');
+stageEl.addEventListener('mousedown', e => {
+  if (!S.cur || !panning(e) || e.target.closest('.hud, #mini')) return;
+  e.preventDefault(); e.stopPropagation(); pan = { cx: e.clientX, cy: e.clientY, x: V.x, y: V.y }; stageEl.classList.add('panning');
+}, true);
+window.addEventListener('mousemove', e => { if (!pan) return; V.x = pan.x - (e.clientX - pan.cx) / V.z; V.y = pan.y - (e.clientY - pan.cy) / V.z; if (V.mode === 'fit') V.mode = 'free'; clampView(); drawSoon(); });
+window.addEventListener('mouseup', () => { if (pan) { pan = null; stageEl.classList.remove('panning'); } });
+const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !/range|checkbox|color/.test(document.activeElement.type);
+addEventListener('keydown', e => {
+  if (e.code === 'Space' && !typing() && !e.repeat && S.cur) { e.preventDefault(); space = true; stageEl.classList.add('can-pan'); }
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || !S.cur || typing()) return;
+  const k = { '0': 'fit', '1': 'actual', '2': 'width' }[e.key];
+  if (k) { e.preventDefault(); viewTo(k); }
+  else if (e.key === '=' || e.key === '+') { e.preventDefault(); zoomBy(1.25); }
+  else if (e.key === '-') { e.preventDefault(); zoomBy(1 / 1.25); }
+});
+addEventListener('keyup', e => { if (e.code === 'Space') { space = false; stageEl.classList.remove('can-pan'); } });
+addEventListener('blur', () => { space = false; stageEl.classList.remove('can-pan'); });
+
+// zoom controls
+const zoomHud = $('#zoom');
+zoomHud.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  ({ out: () => zoomBy(1 / 1.25), in: () => zoomBy(1.25), fit: () => viewTo('fit'), width: () => viewTo('width'), actual: () => viewTo('actual') })[b.dataset.z]?.();
+});
+function paintZoom() {
+  zoomHud.hidden = !S.cur;
+  $('#zpct').textContent = Math.round(V.z / actual() * 100) + '%';
+  for (const b of zoomHud.querySelectorAll('[data-z=fit],[data-z=width]')) b.setAttribute('aria-pressed', V.mode === b.dataset.z);
+}
+
+// minimap: the whole picture with the visible part framed, for pictures bigger than the stage. Drag it to move around.
+const mini = $('#mini'), miniCv = mini.querySelector('canvas'), miniVp = mini.querySelector('i');
+let miniKey = '', miniT = 0, M = null;
+function paintMini() {
+  const b = box(), show = V.W * V.z > b.w + 1 || V.H * V.z > b.h + 1;
+  mini.hidden = !show; if (!show) return;
+  const maxW = 120, maxH = b.h - 32, s = Math.min(maxW / V.W, maxH / V.H), w = Math.max(8, Math.round(V.W * s)), h = Math.max(8, Math.round(V.H * s));
+  M = { s, w, h }; mini.style.width = w + 'px'; mini.style.height = h + 'px';
+  // the frame for what is visible
+  const x0 = clamp(V.x, 0, V.W), y0 = clamp(V.y, 0, V.H), x1 = clamp(V.x + b.w / V.z, 0, V.W), y1 = clamp(V.y + b.h / V.z, 0, V.H);
+  Object.assign(miniVp.style, { left: x0 * s + 'px', top: y0 * s + 'px', width: Math.max(4, (x1 - x0) * s) + 'px', height: Math.max(4, (y1 - y0) * s) + 'px' });
+  // the picture itself is redrawn only when it changes, and not while you drag
+  const f = S.cur, key = f.id + '|' + w + 'x' + h + '|' + S.hi + '|' + S.tab + '|' + JSON.stringify(f.settings).length + '|' + (f.annotations || []).length;
+  if (key === miniKey) return; clearTimeout(miniT);
+  miniT = setTimeout(() => { if (S.drag) { miniKey = ''; return; } miniKey = key; const d = devicePixelRatio || 1;
+    LOOK.render(f, miniCv, S.bmp[f.id], S.bgi[f.id], { full: S.tab === 'crop', fit: { w: w * d, h: h * d } }); }, miniKey ? 150 : 0);
+}
+const miniGo = e => { const r = mini.getBoundingClientRect(), b = box(); V.x = (e.clientX - r.left) / M.s - b.w / V.z / 2; V.y = (e.clientY - r.top) / M.s - b.h / V.z / 2; if (V.mode === 'fit') V.mode = 'free'; clampView(); drawSoon(); };
+mini.addEventListener('pointerdown', e => { if (!M) return; e.preventDefault(); mini.setPointerCapture(e.pointerId); miniGo(e); mini.onpointermove = miniGo; });
+mini.addEventListener('pointerup', () => { mini.onpointermove = null; });
+
 // Grab points for resizing: corners for boxes, ends and a bend point for lines and arrows, the rim for the magnifier, a corner for text.
 function handles(a) {
   if (!a || !a._cb) return [];
@@ -231,7 +348,7 @@ function applyAll() {
 function delSel() { if (!S.sel) return; S.cur.annotations = S.cur.annotations.filter(a => a !== S.sel); S.sel = null; commit(); buildPanel(); draw(); }
 
 /* ---------- canvas interaction ---------- */
-const pt = e => { const r = cv.getBoundingClientRect(), L = cv._L; return { x: (e.clientX - r.left) * L.W / r.width, y: (e.clientY - r.top) * L.H / r.height }; };
+const pt = e => { const r = cv.getBoundingClientRect(); return { x: V.x + (e.clientX - r.left) / V.z, y: V.y + (e.clientY - r.top) / V.z }; }; // client → picture pixels
 const toImg = p => { const L = cv._L; return { x: (p.x - L.ix) / L.k + L.cr.x, y: (p.y - L.iy) / L.k + L.cr.y }; };
 const hitAt = p => [...S.cur.annotations].reverse().find(a => a._cb && p.x >= a._cb[0] - 8 && p.x <= a._cb[2] + 8 && p.y >= a._cb[1] - 8 && p.y <= a._cb[3] + 8);
 const handleAt = p => { const hs = handleSize() * 1.2; return handles(S.sel).find(([, q]) => Math.abs(p.x - q[0]) <= hs && Math.abs(p.y - q[1]) <= hs); };
@@ -372,7 +489,7 @@ chrome.runtime.sendMessage({ type: 'studio-open' }).catch(() => { });
 chrome.storage.local.get('shotFmt').then(({ shotFmt }) => { if (shotFmt && FMT[shotFmt]) $('#fmt').value = shotFmt; load(); });
 
 // Hooks for the end-to-end tests (module scope is not global).
-Object.assign(globalThis, { S, LOOK, draw });
+Object.assign(globalThis, { S, LOOK, draw, V });
 
 /* ---------- command palette ---------- */
 const clickable = sel => { const b = $(sel); return b && !b.disabled && !b.hidden; };
@@ -384,6 +501,10 @@ initPalette({
     ...[['#copy', 'Copy picture', 'copy', [MOD, 'C']], ['#dl', 'Download', 'download', [MOD, 'S']], ['#pin', S.cur?.pinned ? 'Unpin screenshot' : 'Pin screenshot', 'pin'],
       ['#share', 'Share', 'share'], ['#zip', 'Export all as ZIP', 'zip'], ['#undo', 'Undo', 'undo', [MOD, 'Z']], ['#redo', 'Redo', 'redo', [MOD, 'Y']], ['#imp', 'Import a picture', 'import']]
       .map(([sel, title, ic, keys]) => ({ id: 'studio' + sel, title, group: 'Studio', icon: ic, keys, hidden: !clickable(sel) || (!S.cur && sel !== '#imp'), run: () => $(sel).click() })),
+    ...[['fit', 'Zoom to fit', [MOD, '0']], ['width', 'Zoom to fill the width', [MOD, '2']], ['actual', 'Zoom to actual pixels', [MOD, '1']]].map(([m, title, keys]) =>
+      ({ id: 'zoom-' + m, title, group: 'View', icon: 'search', keys, kw: 'zoom view 100% fit scale', hidden: !S.cur, run: () => viewTo(m) })),
+    { id: 'zoom-in', title: 'Zoom in', group: 'View', icon: 'search', keys: [MOD, '+'], hidden: !S.cur, run: () => zoomBy(1.25) },
+    { id: 'zoom-out', title: 'Zoom out', group: 'View', icon: 'search', keys: [MOD, '−'], hidden: !S.cur, run: () => zoomBy(1 / 1.25) },
     ...TABS.map(([k, t]) => ({ id: 'panel-' + k, title: `Show ${t} panel`, group: 'Panels', icon: 'panel', hidden: !S.cur, run: () => { S.tab = k; S.sel = null; buildRail(); buildPanel(); draw(); } })),
   ],
 });

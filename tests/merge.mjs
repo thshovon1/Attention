@@ -61,30 +61,32 @@ const plain = await exportMp4();
 
 // Compare: draw the same moment of both files at 640 px and find the worst 8×8 block (catches a missing cursor, not just averages).
 const cmp = await page.evaluate(async () => {
-  const load = async b => { const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(b); await new Promise(r => v.onloadeddata = r); return v; };
-  const [a, b] = await Promise.all(window.__out.map(load)), W = 640, H = Math.round(640 * a.videoHeight / a.videoWidth);
-  const grab = async (v, t) => { v.currentTime = t; await new Promise(r => v.addEventListener('seeked', r, { once: true }));
-    const c = new OffscreenCanvas(W, H), g = c.getContext('2d'); g.drawImage(v, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
+  // frames decoded exactly with the editor's own decoder (a <video> element can show a stale frame right after seeking)
+  const M = await ATTN.loadMB(), tracks = await Promise.all(window.__out.map(b => new M.Input({ formats: [M.MP4], source: new M.BlobSource(b) }).getPrimaryVideoTrack()));
+  const sinks = tracks.map(t => new M.VideoSampleSink(t)), dur = await Promise.all(tracks.map(t => t.computeDuration()));
+  const W = 640, H = Math.round(640 * tracks[0].displayHeight / tracks[0].displayWidth), a = 0, b = 1;
+  const grab = async (i, t) => { const smp = await sinks[i].getSample(t); const c = new OffscreenCanvas(W, H), g = c.getContext('2d'); g.drawImage(smp.toCanvasImageSource(), 0, 0, W, H); smp.close(); return g.getImageData(0, 0, W, H).data; };
   const worst = (p, q) => { let m = 0; for (let by = 0; by < H - 8; by += 8) for (let bx = 0; bx < W - 8; bx += 8) { let s = 0;
     for (let y = by; y < by + 8; y++) for (let x = bx; x < bx + 8; x++) { const i = (y * W + x) * 4; s += Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]); }
     m = Math.max(m, s / 192); } return m; };
-  const T = Math.min(a.duration, b.duration), diffs = [];
+  const T = Math.min(...dur), diffs = [];
   for (let k = 0; k < 60; k++) { const t = (k + .5) / 60 * T; diffs.push([+t.toFixed(2), +worst(await grab(a, t), await grab(b, t)).toFixed(1)]); }
-  // For scale: how different two neighbouring frames are while the cursor moves (what a frozen frame would look like).
+// For scale: how different two neighbouring frames are while the cursor moves (what a frozen frame would look like).
   const motion = worst(await grab(b, 1.0), await grab(b, 1.1));
-  return { over4: diffs.filter(d => d[1] > 4), worst: Math.max(...diffs.map(d => d[1])), at: diffs.reduce((x, y) => y[1] > x[1] ? y : x), motion: +motion.toFixed(1), duration: [a.duration, b.duration] };
+  return { over4: diffs.filter(d => d[1] > 4), worst: Math.max(...diffs.map(d => d[1])), at: diffs.reduce((x, y) => y[1] > x[1] ? y : x), motion: +motion.toFixed(1), duration: dur };
 });
 // The exact check, with no encoder in the way: render every output frame losslessly and confirm that frames sharing a key
 // are pixel-identical. If the key ever missed something that moves (cursor, ripple, fade), this finds it.
 const inv = await page.evaluate(async () => {
-  const { S, locate, drawFrame, frameKey, vid } = ATTN; ATTN.noMerge = false;
+  const { S, locate, drawFrame, frameKey } = ATTN; ATTN.noMerge = false;
   const fps = 30, n = Math.round(ATTN.total() * fps), c = document.createElement('canvas'), seen = new Map(); let same = 0, bad = [];
-  const shown = () => new Promise(r => vid.requestVideoFrameCallback((_, m) => r(m.mediaTime)));
-  let lastSrc = null, ts = 0;
+  // source frames decoded exactly as the exporter does (a <video> element can lag behind a seek)
+  const M = await ATTN.loadMB(), sink = new M.VideoSampleSink(await new M.Input({ formats: [M.MP4, M.WEBM, M.MATROSKA], source: new M.BlobSource(S.rec.blob) }).getPrimaryVideoTrack());
+  let smp = null;
   for (let i = 0; i < n; i++) {
     const t = i / fps, l = locate(t);
-    if (!l.card && l.src !== lastSrc) { const p = shown(); vid.currentTime = l.src; await new Promise(r => vid.addEventListener('seeked', r, { once: true })); ts = await Promise.race([p, new Promise(r => setTimeout(() => r(ts), 300))]); lastSrc = l.src; }
-    const key = frameKey(t, ts); drawFrame(c, t, 640, false, 2, vid, l.src);
+    if (!l.card) { smp?.close(); smp = await sink.getSample(l.src + 1e-3); }
+    const key = frameKey(t, smp ? smp.timestamp : -1); drawFrame(c, t, 640, false, 2, smp ? smp.toCanvasImageSource() : null, l.src);
     const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, prev = seen.get(key);
     if (!prev) { seen.set(key, px); continue; }
     same++; let m = 0; for (let j = 0; j < px.length; j++) { const d = Math.abs(px[j] - prev[j]); if (d > m) m = d; }

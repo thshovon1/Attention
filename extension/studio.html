@@ -11,7 +11,9 @@
   <button id="dl" class="primary">Download</button>
 </header>
 <main>
-  <section id="stage"><canvas id="cv"></canvas><div id="empty" hidden>Nothing here yet.<br>Capture a page, or paste, drop, or add an image.<br><button id="imp" style="margin-top:12px">Import an image</button></div></section>
+  <section id="stage"><canvas id="cv"></canvas>
+    <div id="zoom" class="hud" role="toolbar" aria-label="Zoom" hidden><button data-z="out" title="Zoom out (Ctrl −)" aria-label="Zoom out">−</button><b id="zpct">100%</b><button data-z="in" title="Zoom in (Ctrl +)" aria-label="Zoom in">+</button><span class="sep"></span><button data-z="fit" title="Fit the whole picture (Ctrl 0)">Fit</button><button data-z="width" title="Fill the width, scroll down (Ctrl 2)">Width</button><button data-z="actual" title="Actual pixels (Ctrl 1)">1:1</button></div>
+    <div id="mini" hidden title="Drag to move around"><canvas></canvas><i></i></div><div id="empty" hidden>Nothing here yet.<br>Capture a page, or paste, drop, or add an image.<br><button id="imp" style="margin-top:12px">Import an image</button></div></section>
   <aside id="panel"></aside>
   <nav id="rail"></nav>
 </main>

@@ -18,7 +18,7 @@ await page.goto('http://127.0.0.1:8765/long.html?n=10'); await sw.evaluate(() =>
 
 // Popup page: capture commands, fuzzy ranking, Escape
 await page.goto(`chrome-extension://${id}/popup.html`); await page.setViewportSize({ width: 360, height: 620 });
-R.lazy = await page.evaluate(() => !document.querySelector('dialog.cmdk')); // UI not loaded before first use
+R.lazy = await page.evaluate(async () => !/cmdk/.test(await (await fetch(location.href)).text())); // the palette UI is not part of the page's initial download (it loads when idle)
 await open(); R.popupOpened = true;
 await page.keyboard.type('full pg'); await page.waitForTimeout(100); R.fuzzyTop = await selected();
 await page.keyboard.press('Control+a');

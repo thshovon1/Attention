@@ -291,7 +291,8 @@ function syncMusic(force) {
 // changes over time (source frame, zoom, click ripples, cursor, key badge, marks, texts); the look and the edit are fixed during an export.
 function frameKey(t, srcTs) {
   if (window.ATTN?.noMerge) return Math.random(); // tests compare against an export without merging
-  const loc = locate(t), q = v => Math.round(v * 1e4), qa = v => Math.round(v * 255), k = [loc.card ? 'card' + loc.i : 'v' + srcTs];
+  // Exact values, never rounded: a cursor still settling by a hundredth of a pixel changes antialiasing, so it must change the key.
+  const loc = locate(t), q = v => v, qa = v => v, k = [loc.card ? 'card' + loc.i : 'v' + srcTs];
   if (!loc.card) {
     const z = zoomAt(t), src = loc.src, fx = S.fx; k.push(q(z.z), q(z.fx), q(z.fy));
     if (fx.clicks) for (let i = lowerBound(EV.clicks, src - .6); i < EV.clicks.length && EV.clicks[i].t <= src; i++) k.push('c' + i + ':' + q(src - EV.clicks[i].t));
@@ -1020,7 +1021,7 @@ $('#exp').onclick = async () => {
   // clean up exports from earlier sessions
   try { const root = await navigator.storage.getDirectory(); for await (const [n] of root.entries()) if (n.startsWith('export-')) root.removeEntry(n).catch(() => { }); } catch { }
 })();
-window.ATTN = { S, total, seekTl, commit, renderAll, locate, drawFrame, frameKey, get mus() { return mus; }, get vid() { return vid; } }; // handle for automated tests
+window.ATTN = { S, total, seekTl, commit, renderAll, locate, drawFrame, frameKey, loadMB, get mus() { return mus; }, get vid() { return vid; } }; // handle for automated tests
 
 /* ---------- command palette ---------- */
 initPalette({

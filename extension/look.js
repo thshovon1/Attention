@@ -40,6 +40,16 @@ export const LOOK = (() => {
     else if (b.type === 'wall' && typeof WALL !== 'undefined') { const s = Math.min(1, 2400 / Math.max(W, H)); c.drawImage(WALL.render(b.wall, W * s, H * s), 0, 0, W, H); }
   }
   // Draws frame f (its settings and annotations) onto canvas cv. o.full ignores the crop (used while cropping), o.flat lays the image on white (JPEG).
+  // The finished picture's size in picture pixels, without drawing it (o.full: ignore the crop, as the Crop panel shows it).
+  function size(f, img, o = {}) {
+    const st = f.settings, dpr = f.dpr || 1, cr = o.full ? { w: img.width, h: img.height } : (st.crop || { w: img.width, h: img.height });
+    const k = st.size / 100, mk2 = st.mockup, bar = /^(browser|window)/.test(mk2), dev = mk2 === 'phone' || mk2 === 'tablet';
+    const iw = cr.w * k, ih = cr.h * k, bez = dev ? Math.round(Math.min(iw, ih) * (mk2 === 'phone' ? .035 : .045) + 8 * dpr * k) : 0;
+    let W = iw + 2 * bez + st.pad[1] + st.pad[3], H = ih + (bar ? Math.round(36 * dpr * k) : 0) + 2 * bez + st.pad[0] + st.pad[2];
+    const R = { auto: 0, '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:3': 4 / 3, '3:4': 3 / 4 }[st.ratio];
+    if (R) { if (W / H < R) W = H * R; else H = W / R; }
+    return { W: Math.round(W), H: Math.round(H) };
+  }
   function render(f, cv, img, bgi, o = {}) {
     const st = f.settings, dpr = f.dpr || 1;
     const full = { x: 0, y: 0, w: img.width, h: img.height }, cr = o.full ? full : (st.crop || full);
@@ -54,10 +64,14 @@ export const LOOK = (() => {
     const x = Math.round(pl + (W - pl - pr - cw) / 2), y = Math.round(pt + (H - pt - pb - ch) / 2);
     // o.fit {w, h}: the device pixels the preview is shown at. Rendering more than that is invisible work (a tall page can be 16000 px
     // drawn into a 900 px stage), so previews stop there; exports pass no fit and render at full size.
-    const fit = o.fit ? Math.min(o.fit.w / W, o.fit.h / H) : Infinity;
-    const fs = Math.min(1, 16000 / Math.max(W, H), Math.sqrt(2.6e8 / (W * H)), fit);
-    cv.width = Math.max(1, Math.round(W * fs)); cv.height = Math.max(1, Math.round(H * fs));
-    const ctx = cv.getContext('2d'); ctx.setTransform(fs, 0, 0, fs, 0, 0); ctx.clearRect(0, 0, W, H); ctx.imageSmoothingQuality = fs < .5 ? 'high' : 'low'; // big reductions alias text without it
+    // o.view {w, h, s, ox, oy}: a viewport. The canvas is w×h device pixels and shows the picture at s device pixels per picture pixel,
+    // its top-left corner at (ox, oy). Only what is visible gets drawn, so zooming into a 30,000 px page costs the same as fitting it.
+    const v = o.view, fit = o.fit ? Math.min(o.fit.w / W, o.fit.h / H) : Infinity;
+    const fs = v ? v.s : Math.min(1, 16000 / Math.max(W, H), Math.sqrt(2.6e8 / (W * H)), fit), ox = v ? v.ox : 0, oy = v ? v.oy : 0;
+    const cwPx = v ? Math.max(1, Math.round(v.w)) : Math.max(1, Math.round(W * fs)), chPx = v ? Math.max(1, Math.round(v.h)) : Math.max(1, Math.round(H * fs));
+    if (cv.width !== cwPx) cv.width = cwPx; if (cv.height !== chPx) cv.height = chPx;
+    const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cwPx, chPx);
+    ctx.setTransform(fs, 0, 0, fs, ox, oy); ctx.imageSmoothingQuality = fs < .5 ? 'high' : 'low'; // big reductions alias text without it
     if (o.flat) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
     ctx.save(); rr(ctx, 0, 0, W, H, st.bdRadius * dpr); ctx.clip(); backdrop(ctx, st, W, H, img, bgi, dpr); ctx.restore();
     // card (window bar, device body or bare picture) with its shadow
@@ -79,7 +93,7 @@ export const LOOK = (() => {
       ctx.fill(); ctx.restore();
     }
     if (st.border > 0) { ctx.strokeStyle = st.borderColor; ctx.lineWidth = st.border * dpr * k; rr(ctx, x, y, cw, ch, outR); ctx.stroke(); }
-    const L = { W, H, x, y, k, barH, bez, cr, u: dpr * k, fs, ix, iy, iw, ih };
+    const L = { W, H, x, y, k, barH, bez, cr, u: dpr * k, fs, ox, oy, ix, iy, iw, ih };
     cv._L = L;
     const M = (ax, ay) => [ix + (ax - cr.x) * k, iy + (ay - cr.y) * k];
     const anns = f.annotations || [];
@@ -178,5 +192,5 @@ export const LOOK = (() => {
     const c = new OffscreenCanvas(1, 1); render(f, c, img, bgi, { flat: type === 'image/jpeg' });
     return c.convertToBlob({ type, quality: .92 });
   }
-  return { DEF, PRESETS, preset, norm, merge, isPlain, render, finished, FONTS, midOf, rr };
+  return { DEF, PRESETS, preset, norm, merge, isPlain, size, render, finished, FONTS, midOf, rr };
 })();
