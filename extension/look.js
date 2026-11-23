@@ -52,9 +52,12 @@ export const LOOK = (() => {
     if (R) { if (W / H < R) W = H * R; else H = W / R; }
     W = Math.round(W); H = Math.round(H);
     const x = Math.round(pl + (W - pl - pr - cw) / 2), y = Math.round(pt + (H - pt - pb - ch) / 2);
-    const fs = Math.min(1, 16000 / Math.max(W, H), Math.sqrt(2.6e8 / (W * H)));
+    // o.fit {w, h}: the device pixels the preview is shown at. Rendering more than that is invisible work (a tall page can be 16000 px
+    // drawn into a 900 px stage), so previews stop there; exports pass no fit and render at full size.
+    const fit = o.fit ? Math.min(o.fit.w / W, o.fit.h / H) : Infinity;
+    const fs = Math.min(1, 16000 / Math.max(W, H), Math.sqrt(2.6e8 / (W * H)), fit);
     cv.width = Math.max(1, Math.round(W * fs)); cv.height = Math.max(1, Math.round(H * fs));
-    const ctx = cv.getContext('2d'); ctx.setTransform(fs, 0, 0, fs, 0, 0); ctx.clearRect(0, 0, W, H);
+    const ctx = cv.getContext('2d'); ctx.setTransform(fs, 0, 0, fs, 0, 0); ctx.clearRect(0, 0, W, H); ctx.imageSmoothingQuality = fs < .5 ? 'high' : 'low'; // big reductions alias text without it
     if (o.flat) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
     ctx.save(); rr(ctx, 0, 0, W, H, st.bdRadius * dpr); ctx.clip(); backdrop(ctx, st, W, H, img, bgi, dpr); ctx.restore();
     // card (window bar, device body or bare picture) with its shadow

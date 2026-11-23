@@ -27,7 +27,7 @@ const S = { frames: [], cur: null, bmp: {}, bgi: {}, tab: 'backdrop', tool: 'arr
 /* ---------- rendering ---------- */
 function draw() {
   const f = S.cur; if (!f || !S.bmp[f.id]) return;
-  const L = LOOK.render(f, cv, S.bmp[f.id], S.bgi[f.id], { full: S.tab === 'crop' });
+  const L = LOOK.render(f, cv, S.bmp[f.id], S.bgi[f.id], { full: S.tab === 'crop', fit: stageFit() });
   const ctx = cv.getContext('2d'), lw = Math.max(2, L.W / 500), hs = handleSize();
   ctx.save(); ctx.setTransform(L.fs, 0, 0, L.fs, 0, 0);
   if (S.sel && S.sel._cb) {
@@ -44,6 +44,12 @@ function draw() {
   ctx.restore();
   cv.classList.toggle('draw', S.tab === 'crop' || (S.tab === 'annotate' && S.tool !== 'select'));
 }
+// The stage's drawable area in device pixels: the preview canvas never needs more (see LOOK.render's fit).
+const stageEl = $('#stage');
+function stageFit() { const cs = getComputedStyle(stageEl), d = devicePixelRatio || 1; return { w: Math.max(64, (stageEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * d), h: Math.max(64, (stageEl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) * d) }; }
+// Pointer moves can arrive several times per frame; draw once per frame instead.
+let drawQ = 0; const drawSoon = () => { drawQ = drawQ || requestAnimationFrame(() => { drawQ = 0; draw(); }); };
+new ResizeObserver(() => S.cur && drawSoon()).observe(stageEl);
 const handleSize = () => { const L = cv._L, r = cv.getBoundingClientRect(); return L && r.width ? 10 * L.W / r.width : 10; };
 // Grab points for resizing: corners for boxes, ends and a bend point for lines and arrows, the rim for the magnifier, a corner for text.
 function handles(a) {
@@ -263,7 +269,7 @@ window.addEventListener('mousemove', e => {
     const dx = (p.x - d.last.x) / L.k, dy = (p.y - d.last.y) / L.k, a = S.sel; d.last = p; d.moved = true;
     a.x1 += dx; a.x2 += dx; a.y1 += dy; a.y2 += dy; if (a.cx != null) { a.cx += dx; a.cy += dy; } if (a.pts) a.pts = a.pts.map(q => [q[0] + dx, q[1] + dy]);
   } else if (d.crop) d.b = p;
-  draw();
+  drawSoon();
 });
 window.addEventListener('mouseup', () => {
   const d = S.drag; if (!d) return; S.drag = null; const f = S.cur;
@@ -366,7 +372,7 @@ chrome.runtime.sendMessage({ type: 'studio-open' }).catch(() => { });
 chrome.storage.local.get('shotFmt').then(({ shotFmt }) => { if (shotFmt && FMT[shotFmt]) $('#fmt').value = shotFmt; load(); });
 
 // Hooks for the end-to-end tests (module scope is not global).
-Object.assign(globalThis, { S, LOOK });
+Object.assign(globalThis, { S, LOOK, draw });
 
 /* ---------- command palette ---------- */
 const clickable = sel => { const b = $(sel); return b && !b.disabled && !b.hidden; };
