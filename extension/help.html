@@ -26,7 +26,12 @@ b{color:var(--text);font-weight:600}
 <li>Pages where only an inner panel scrolls (mail, chat) are captured by scrolling that panel. Very long pages are scaled down to fit; endless feeds stop at 80,000 pixels.</li>
 <li><b>Select &amp; scroll:</b> drag a box. While you hold the mouse, roll the wheel or move to the top or bottom edge and the box keeps growing past the screen.</li>
 <li><b>Hide private info</b> covers emails, card numbers, API keys and password fields before the shot is taken.</li>
-</ul></section>
+</ul><h3>Element and responsive</h3>
+<ul>
+<li><b>Element</b>: hover and click any part of a page. <kbd>↑</kbd> takes the parent, <kbd>↓</kbd> goes back in, <kbd>Enter</kbd> takes the highlighted one, <kbd>Esc</kbd> cancels. You get just that element at 2×, transparent around it.</li>
+<li><b>Responsive</b>: the page on a phone, a tablet and a desktop, each on its own plus all three side by side. The page briefly changes size while this happens.</li>
+</ul>
+</section>
 
 <section id="studio"><h2>Studio (screenshot editor)</h2>
 <h3>Looks</h3><p>Every screenshot opens plain, exactly as captured. One press styles the current picture: Plain, Clean, Gradient, Dark window, Wallpaper, Phone. Use <b>Apply this look to all frames</b> in Layout to style several at once.</p>
@@ -44,6 +49,10 @@ b{color:var(--text);font-weight:600}
 <h3>Selected marks</h3>
 <ul>
 <li>A toolbar appears next to the mark you select: colour, thickness or size, fill, duplicate (<kbd>Ctrl</kbd> <kbd>D</kbd>), bring to front (<kbd>Ctrl</kbd> <kbd>]</kbd>), send to back (<kbd>Ctrl</kbd> <kbd>[</kbd>) and delete.</li>
+</ul>
+<h3>Compare two screenshots</h3>
+<ul>
+<li>Open the newer one and press <b>Compare…</b> in the strip (or type “compare” in the command palette), then pick the older one. A new picture marks each change; what stayed the same is dimmed.</li>
 </ul>
 </section>
 
@@ -67,7 +76,13 @@ b{color:var(--text);font-weight:600}
 <li><b>Look:</b> wallpapers, gradients, padding, corners, shadow and canvas shapes (YouTube 16:9, TikTok 9:16, Instagram 1:1…).</li>
 <li>Blocks snap to the playhead, clip edges and each other; hold <kbd>Alt</kbd> to place freely. Press <kbd>?</kbd> for all shortcuts.</li>
 <li>Export MP4, WebM, GIF, or a PNG still of the frame under the playhead.</li>
-</ul></section>
+</ul><h3>Chapters, pauses and the interactive page</h3>
+<ul>
+<li>Each page you visited is a chapter, flagged on the ruler; click a flag to jump. <b>Split at page changes</b> (Clip panel) makes one clip per page.</li>
+<li><b>Remove pauses</b> (Clip panel or palette) cuts silences longer than 0.8 s. Everything you added moves with the video, and Undo restores the pauses.</li>
+<li>Export format <b>Interactive page (HTML)</b> makes one file to share: the video with a clickable list of chapters and steps.</li>
+</ul>
+</section>
 
 <section id="save"><h2>Saving and storage</h2>
 <ul>

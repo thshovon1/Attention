@@ -80,3 +80,9 @@ initPalette({
 ## Studio viewport
 
 Studio draws through a viewport `V` (`studio.js`): `V.z` is CSS pixels per picture pixel and `(V.x, V.y)` the picture point at the stage's top-left. `LOOK.render(..., { view })` draws only the visible part; `LOOK.size()` gives the picture's size without drawing. Pointer positions go through `pt()`, so new tools work at any zoom without extra code. `tests/viewport.mjs` checks zoom anchoring, exact annotation placement, the minimap and the keys.
+
+## Phase 4 features, where they live
+
+- Element and responsive capture: `pickElement`, `isolateEl`, `capElement`, `capResponsive` in `background.js`; tests in `tests/capture2.mjs` with `tests/pages/element.html` and `responsive.html`.
+- Compare: `extension/diff.js` (loaded on demand) and `compareWith` in `studio.js`; `tests/diff.mjs`.
+- Chapters, pauses and the interactive page: `chapters`, `findPauses`, `cutSource`, `exportInteractive` in `editor.js`, the page template in `extension/interactive.js` (loaded on demand); `tests/editor2.mjs`.

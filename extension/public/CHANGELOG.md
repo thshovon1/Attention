@@ -1,3 +1,17 @@
+# Attention 1.4.0
+
+## Capture
+- **Element.** Hover any part of a page and click it: a button, a card, a chart. ↑ and ↓ step out to the parent or back in to the child, Esc cancels. It is captured at 2× (or your screen's density, if higher) with everything around it removed, so rounded corners come out transparent. An element with no background of its own keeps the colour it sits on, so white text stays readable. From the popup, the command palette, or a shortcut you set in Chrome.
+- **Responsive.** One press captures the page as a phone (390 × 844), a tablet (820 × 1180) and a desktop (1440 × 900) would show it, using Chrome's device emulation: layout, media queries and touch. You get each size on its own and all three side by side. The tab is put back as it was. Sites that send different pages to phones based on the browser name are not emulated: this is the layout, not the user agent.
+
+## Studio
+- **Compare.** With two screenshots of the same page, Compare marks what changed: a new picture with everything that stayed the same dimmed and each change outlined. The marks are ordinary Studio marks, so you can move, recolour or delete them. New content at the bottom of a longer page counts as a change. From the Compare… button in the strip or "Compare with" in the command palette.
+
+## Video editor
+- **Chapters.** Every page you visited while recording becomes a chapter, flagged on the timeline ruler (click a flag to jump there). Redirects and quick hops are merged. "Split at page changes" cuts the video into one clip per page; the palette lists "Go to chapter".
+- **Remove pauses.** Cuts every silence longer than 0.8 s, keeping 0.2 s either side so speech doesn't sound clipped. The quiet level is worked out from each recording's own background noise. Texts, zooms and marks after each cut move with the video; Undo brings everything back.
+- **Interactive page.** A new export: one HTML file with the edited video, a contents list (a chapter per page with a picture, your guide's steps under each) that follows playback, Previous / Next and ← → between steps, and links to a moment (#t=42). Light and dark, in your accent colour; the video is inside the file, so it works offline and as an attachment.
+
 # Attention 1.3.0
 
 ## Studio
