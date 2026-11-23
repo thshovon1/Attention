@@ -1,5 +1,6 @@
 import './theme.js';
 import { initPalette } from './palette.js';
+import { transition } from './motion.js';
 import { DB, REC } from './db.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const st = { tab: 'shot', delay: 0, source: 'tab', audio: true, mic: false, cam: false, privacy: false };
@@ -15,7 +16,7 @@ function paint() {
 }
 const open = url => { chrome.tabs.create({ url: chrome.runtime.getURL(url) }); window.close(); };
 const studio = id => { chrome.runtime.sendMessage({ type: 'open', id }); window.close(); };
-$$('#tabs button').forEach(b => b.onclick = () => { st.tab = b.dataset.tab; paint(); persist(); });
+$$('#tabs button').forEach(b => b.onclick = () => { st.tab = b.dataset.tab; transition(paint); persist(); });
 $$('#delay button').forEach(b => b.onclick = () => { st.delay = +b.dataset.d; paint(); persist(); });
 $$('#source button').forEach(b => b.onclick = () => { st.source = b.dataset.s; paint(); persist(); });
 ['audio', 'mic', 'cam'].forEach(k => $('#' + k).onchange = e => { st[k] = e.target.checked; persist(); });

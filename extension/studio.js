@@ -1,5 +1,6 @@
 import { cssColor } from './theme.js';
 import { initPalette, MOD } from './palette.js';
+import { transition } from './motion.js';
 import { DB, makeThumb } from './db.js';
 import { LOOK } from './look.js';
 import { WALL } from './wallpapers.js';
@@ -367,7 +368,7 @@ const TABS = [['backdrop', 'Looks', 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1
 function buildPanel() { $('#panel').replaceChildren(...(S.cur ? PANELS[S.tab]() : [])); }
 const railIcon = d => { const i = el('i'); i.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`; return i; };
 function buildRail() {
-  $('#rail').replaceChildren(...TABS.map(([k, t, d]) => el('button', { class: S.tab === k ? 'on' : '', onclick: () => { S.tab = k; S.sel = null; buildRail(); buildPanel(); draw(); } }, railIcon(d), t)));
+  $('#rail').replaceChildren(...TABS.map(([k, t, d]) => el('button', { class: S.tab === k ? 'on' : '', onclick: () => transition(() => { S.tab = k; S.sel = null; buildRail(); buildPanel(); draw(); }) }, el('span', { class: 'pill' }), railIcon(d), t)));
 }
 function setTool(v) { S.tool = v; if (v !== 'select') S.sel = null; if (S.tab !== 'annotate') { S.tab = 'annotate'; buildRail(); } buildPanel(); draw(); }
 function applyPreset(id) {

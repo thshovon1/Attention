@@ -1,5 +1,6 @@
 import { cssColor } from './theme.js';
 import { initPalette, MOD } from './palette.js';
+import { transition } from './motion.js';
 import { REC } from './db.js';
 import { WALL } from './wallpapers.js';
 import { makeZip } from './zip.js';
@@ -632,7 +633,7 @@ const PANELS = {
 const TABS = [['clip', 'Clip'], ['zoom', 'Zoom'], ['text', 'Text'], ['marks', 'Marks'], ['fx', 'Effects'], ['audio', 'Audio'], ['guide', 'Guide'], ['look', 'Look']];
 const TAB_OF = { seg: 'clip', zoom: 'zoom', text: 'text', mark: 'marks' };
 const buildPanel = () => $('#panel').replaceChildren(...PANELS[S.tab]());
-function buildRail() { $('#rail').replaceChildren(...TABS.map(([k, t]) => el('button', { class: S.tab === k ? 'on' : '', onclick: () => { S.tab = k; if (k === 'clip' && (!S.sel || S.sel.k !== 'seg')) S.sel = { k: 'seg', i: S.ci }; buildRail(); buildPanel(); buildTL(); redraw(); } }, icon(k), t))); }
+function buildRail() { $('#rail').replaceChildren(...TABS.map(([k, t]) => el('button', { class: S.tab === k ? 'on' : '', onclick: () => transition(() => { S.tab = k; if (k === 'clip' && (!S.sel || S.sel.k !== 'seg')) S.sel = { k: 'seg', i: S.ci }; buildRail(); buildPanel(); buildTL(); redraw(); }) }, el('span', { class: 'pill' }), icon(k), t))); }
 function renderAll() { buildRail(); buildPanel(); buildTL(); syncUndo(); redraw(); }
 
 /* ---------- timeline ---------- */
