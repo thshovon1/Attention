@@ -127,30 +127,48 @@ function progressCard(cmd, pct, text) {
   h.style.display = 'flex'; h.children[0].textContent = text || 'Capturing…'; h.children[1].firstChild.style.width = Math.round(pct * 100) + '%';
   return !!window.__attnStop;
 }
-function clearCards() { document.querySelectorAll('[data-attn-card],[data-attn-prog]').forEach(e => e.remove()); }
+function clearCards() { document.querySelectorAll('[data-attn-card],[data-attn-prog],[data-attn-fly]').forEach(e => e.remove()); }
 // The result card: the shot is already on the clipboard; Open in Editor, Download and Pin are one press away. Nothing opens by itself.
 // Returns 'copied' when the clipboard write really succeeded, 'shown' when only the card could be shown.
 async function attnCard(o) {
-  document.querySelectorAll('[data-attn-card]').forEach(e => e.remove());
+  document.querySelectorAll('[data-attn-card],[data-attn-fly]').forEach(e => e.remove());
   const bin = atob(o.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   const blob = new Blob([u8], { type: 'image/png' });
   const copyNow = async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true; } catch { return false; } };
   const host = document.createElement('div'); host.dataset.attn = '1'; host.dataset.attnCard = '1';
   host.style.cssText = 'all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483647';
-  const root = host.attachShadow({ mode: 'closed' }), css = new CSSStyleSheet();
-  css.replaceSync(`*{box-sizing:border-box;margin:0;font-family:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif}
-  .c{width:312px;background:#073B4C;color:#F2F7F9;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:10px;box-shadow:0 12px 32px rgba(3,24,31,.38),0 2px 6px rgba(3,24,31,.25);animation:in .2s cubic-bezier(.2,.8,.2,1)}
-  @keyframes in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
-  .top{display:flex;gap:10px;align-items:center}canvas{width:60px;height:40px;border-radius:6px;background:#04252F;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
-  .m{flex:1;min-width:0}.t{font-size:13px;font-weight:600;line-height:1.3;display:flex;gap:7px;align-items:center}
-  .t i{width:7px;height:7px;border-radius:50%;background:#06D6A0;flex:none;box-shadow:0 0 0 3px rgba(6,214,160,.18)}.t.w i{background:#FFD166;box-shadow:0 0 0 3px rgba(255,209,102,.18)}
-  .s{font-size:11.5px;color:#9DBFCB;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-  .x{all:unset;cursor:pointer;color:#9DBFCB;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;align-self:flex-start;font-size:16px;line-height:1}
-  .x:hover{color:#fff;background:rgba(255,255,255,.08)}
-  .row{display:flex;gap:6px;margin-top:10px}
-  .row button{all:unset;box-sizing:border-box;cursor:pointer;font-size:12px;font-weight:600;padding:7px 10px;border-radius:7px;color:#DCEAEF;background:rgba(255,255,255,.07);transition:background .15s,color .15s;text-align:center}
-  .row button:hover{background:rgba(255,255,255,.13);color:#fff}.row button:focus-visible{outline:2px solid #FFD166;outline-offset:1px}
-  .row button.p{flex:1;background:#118AB2;color:#fff}.row button.p:hover{background:#1497C2}`);
+  const root = host.attachShadow({ mode: 'closed' }), css = new CSSStyleSheet(), ui = o.ui || {};
+  // Your Attention theme and accent, carried onto the page. light-dark() resolves against the card's color-scheme
+  // (set on .c: the host's inline all:initial resets color-scheme, though custom properties survive it).
+  const scheme = ui.theme === 'light' || ui.theme === 'dark' ? ui.theme : 'light dark', H = Number.isFinite(ui.accent) ? ui.accent : 228;
+  css.replaceSync(`:host{color-scheme:${scheme};--h:${H};--acc:light-dark(oklch(54% .125 var(--h)),oklch(62% .12 var(--h)));
+    --fg:light-dark(oklch(25% .04 var(--h)),oklch(96% .01 var(--h)));--mute:light-dark(oklch(50% .03 var(--h)),oklch(76% .03 var(--h)));
+    --glass:light-dark(oklch(99% .004 var(--h) / .84),oklch(22% .03 var(--h) / .82));--edge:light-dark(oklch(0% 0 0 / .08),oklch(100% 0 0 / .1));
+    --fill:light-dark(oklch(25% .04 var(--h) / .06),oklch(100% 0 0 / .08));--fill-hi:light-dark(oklch(25% .04 var(--h) / .11),oklch(100% 0 0 / .15));
+    --ok:light-dark(oklch(60% .14 167),oklch(78% .16 167));--warn:light-dark(oklch(70% .15 75),oklch(88% .135 86));
+    --spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1)}
+  *{box-sizing:border-box;margin:0;font-family:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif}
+  .c{color-scheme:${scheme};position:relative;width:320px;color:var(--fg);background:var(--glass);backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);
+    border:1px solid var(--edge);border-radius:16px;padding:10px 10px 12px;overflow:hidden;
+    box-shadow:0 1px 0 oklch(100% 0 0 / .08) inset,0 18px 44px -12px oklch(10% .03 var(--h) / .45),0 4px 12px -4px oklch(10% .03 var(--h) / .25);
+    animation:in .6s var(--spring) both}
+  .c::before{content:"";position:absolute;inset:-40% -20% auto auto;width:180px;height:180px;border-radius:50%;background:radial-gradient(oklch(from var(--acc) l c h / .22),transparent 70%);pointer-events:none}
+  @keyframes in{from{opacity:0;transform:translateY(14px) scale(.94)}}
+  @media (prefers-reduced-motion:reduce){.c{animation:none}}
+  .top{position:relative;display:flex;gap:11px;align-items:center}
+  canvas{width:72px;height:48px;border-radius:8px;flex:none;background:var(--fill);box-shadow:0 0 0 1px var(--edge),0 4px 10px -4px oklch(0% 0 0 / .35)}
+  .m{flex:1;min-width:0}.t{font-size:13px;font-weight:650;line-height:1.3;display:flex;gap:7px;align-items:center;letter-spacing:-.005em}
+  .t i{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 3px oklch(from var(--ok) l c h / .2)}.t.w i{background:var(--warn);box-shadow:0 0 0 3px oklch(from var(--warn) l c h / .2)}
+  .s{font-size:11.5px;color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .x{all:unset;cursor:pointer;color:var(--mute);width:26px;height:26px;display:grid;place-items:center;border-radius:8px;align-self:flex-start;font-size:17px;line-height:1;transition:background .15s,color .15s}
+  .x:hover{color:var(--fg);background:var(--fill)}
+  .row{position:relative;display:flex;gap:6px;margin-top:11px}
+  .row button{all:unset;box-sizing:border-box;cursor:pointer;font-size:12px;font-weight:600;padding:8px 11px;border-radius:9px;color:var(--fg);background:var(--fill);text-align:center;
+    transition:background .15s,color .15s,transform .35s var(--spring)}
+  .row button:hover{background:var(--fill-hi)}.row button:active{transform:scale(.95)}.row button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+  .row button.p{flex:1;color:#fff;background:linear-gradient(180deg,oklch(from var(--acc) calc(l + .05) c h),var(--acc));box-shadow:inset 0 1px 0 oklch(100% 0 0 / .2),0 6px 14px -8px var(--acc)}
+  .row button.p:hover{background:linear-gradient(180deg,oklch(from var(--acc) calc(l + .09) c h),oklch(from var(--acc) calc(l + .03) c h))}
+  .bar{position:absolute;left:14px;right:14px;bottom:4px;height:2px;border-radius:2px;background:oklch(from var(--acc) l c h / .55);transform-origin:left}`);
   root.adoptedStyleSheets = [css];
   const mk = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
   const c = mk('div', 'c'), top = mk('div', 'top'), th = mk('canvas'), m = mk('div', 'm'), title = mk('div', 't'), sub = mk('div', 's'), x = mk('button', 'x', '×'), row = mk('div', 'row');
@@ -167,11 +185,25 @@ async function attnCard(o) {
   btn('Download', () => { send('download'); say(true, 'Download started'); hold(); });
   const keep = btn('Pin', () => { send('keep'); keep.textContent = 'Pinned'; hold(); });
   keep.title = 'Keep it in Studio; pinned shots are never cleared automatically';
-  c.append(top, row); root.append(c); document.documentElement.append(host);
+  const bar = mk('div', 'bar'); c.append(top, row, bar); root.append(c); document.documentElement.append(host);
   createImageBitmap(blob).then(b => { const g = th.getContext('2d'), s = Math.max(120 / b.width, 80 / b.height); g.drawImage(b, (120 - b.width * s) / 2, 0, b.width * s, b.height * s); b.close(); }).catch(() => { });
-  let timer = 0; const close = () => { clearTimeout(timer); host.remove(); };
-  const hold = (ms = 8000) => { clearTimeout(timer); timer = setTimeout(close, ms); };
-  x.onclick = close; c.onmouseenter = () => clearTimeout(timer); c.onmouseleave = () => hold(4000);
+  let timer = 0, line = null; const close = () => { clearTimeout(timer); host.remove(); };
+  // the line along the bottom shows how long until the card goes away; it stops while the pointer is on the card
+  const hold = (ms = 8000) => { clearTimeout(timer); timer = setTimeout(close, ms); line?.cancel(); line = bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ms, easing: 'linear', fill: 'forwards' }); };
+  x.onclick = close; c.onmouseenter = () => { clearTimeout(timer); line?.pause(); }; c.onmouseleave = () => hold(4000);
+  // A visible-area shot flies from the screen into the card, like a photo landing in a camera roll. It is the picture itself, so
+  // nothing on the page moves; it is skipped when reduced motion is preferred. clearCards removes it if another capture starts mid-flight.
+  if (o.mode === 'visible' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const url = URL.createObjectURL(blob), fly = document.createElement('img'); fly.dataset.attnFly = '1'; fly.src = url; fly.alt = '';
+    fly.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:cover;object-position:top;z-index:2147483646;pointer-events:none;border-radius:0;transform-origin:0 0;box-shadow:0 30px 80px rgba(0,0,0,.35)';
+    fly.decode().then(() => {
+      document.documentElement.append(fly);
+      const t = th.getBoundingClientRect(), sx = t.width / innerWidth, sy = t.height / innerHeight;
+      const a = fly.animate([{ transform: 'none', borderRadius: '0px', opacity: 1, filter: 'brightness(1.6)' }, { offset: .12, filter: 'brightness(1)' },
+        { transform: `translate(${t.left}px,${t.top}px) scale(${sx},${sy})`, borderRadius: `${8 / Math.min(sx, sy)}px`, opacity: .9 }], { duration: 620, easing: 'cubic-bezier(.3,.7,.1,1)', fill: 'forwards' });
+      a.finished.then(() => fly.animate([{ opacity: .9 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished).finally(() => { fly.remove(); URL.revokeObjectURL(url); });
+    }).catch(() => URL.revokeObjectURL(url));
+  }
   const ok = await copyNow();
   if (ok) say(true, 'Copied to clipboard');
   else { say(false, 'Saved, but not copied. Press Copy.'); copyB.hidden = false; copyB.style.display = ''; }
@@ -424,7 +456,8 @@ async function go(mode) {
     if (!id) return; // selection cancelled
     const f = await DB.get(id);
     // The captured pixels themselves go to the clipboard: no padding, frame or other styling is ever added here.
-    const ok = await run(tab.id, attnCard, [{ id, b64: await b64(f.src), w: f.w, h: f.h, name: f.name, scaled: !!f.scaled, cut: !!f.cut, count }]).catch(() => false);
+    const { appearance: ui = {} } = await chrome.storage.local.get('appearance');
+    const ok = await run(tab.id, attnCard, [{ id, b64: await b64(f.src), w: f.w, h: f.h, name: f.name, scaled: !!f.scaled, cut: !!f.cut, count, mode, ui }]).catch(() => false);
     if (ok) await chrome.storage.session.set({ lastShot: { id, copied: ok === 'copied', at: Date.now() } });
     else await notCopied(id);
   } catch (e) { console.error(e); errBadge(); if (tab) run(tab.id, progressCard, ['remove']).catch(() => { }); }
