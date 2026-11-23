@@ -1,0 +1,17 @@
+{
+  "name": "attention",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Capture, record and polish your screen in seconds.",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build --watch --mode development",
+    "test": "npm run build && bash tests/all.sh dist",
+    "perf": "npm run build && node tests/perf.mjs dist",
+    "zip": "npm run build && cd dist && zip -qr ../attention.zip ."
+  },
+  "devDependencies": {
+    "vite": "7.3.8"
+  }
+}
