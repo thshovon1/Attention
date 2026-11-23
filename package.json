@@ -8,7 +8,7 @@
     "build": "vite build",
     "dev": "vite build --watch --mode development",
     "test": "npm run build && bash tests/all.sh dist",
-    "perf": "npm run build && node tests/perf.mjs dist",
+    "perf": "npm run build && bash tests/perf.sh dist",
     "zip": "npm run build && cd dist && zip -qr ../attention.zip ."
   },
   "devDependencies": {

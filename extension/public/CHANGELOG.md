@@ -1,3 +1,18 @@
+# Attention 1.1.0
+
+## New
+- **Command palette.** Press Ctrl+K (⌘K on a Mac) on any Attention page and type: captures, recording, Studio tools and looks, video editor actions, settings, your latest screenshots and recordings, and Pause/Stop while recording. Fuzzy search ("arw" finds Arrow), recent commands first, fully keyboard driven. Opens in about 16 ms.
+- **Light theme and accent colours.** Light, Dark or Auto (follows the system) and ten accent colours in Settings → Appearance or the palette. Every open page switches at once, with no flash of the wrong theme on load. The recorder's own theme switch now changes the whole app.
+
+## Under the hood
+- One design-token system (oklch colours, `light-dark()`) now drives every page, including the video editor and recorder, which used to carry their own palettes.
+- Native ES modules throughout and a Vite build (`npm run build` → `dist/`). Heavier pages load less up front: Studio 72 → 63 KB, video editor 113 → 94 KB, background worker 72 → 47 KB.
+- The palette loads while the page is idle, so it never delays the first paint.
+- Performance benchmarks with budgets (`npm run perf`) and a combined end-to-end suite (`npm test`).
+
+## Requirements
+- Chrome 123 or later.
+
 # Attention 1.0.0
 
 ## Screenshots

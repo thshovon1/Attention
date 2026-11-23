@@ -1,5 +1,5 @@
 // Command palette entry point: Ctrl+K / ⌘K on every Attention page.
-// Kept tiny on purpose: the palette UI (cmdk.js + its styles) loads the first time it is opened.
+// Kept tiny on purpose: the palette UI (cmdk.js + its styles) loads when the page goes idle, off the critical path.
 // Usage: initPalette({ actions: () => [...actions], trigger: '#element-to-put-the-button-after', triggerClass: 'icon-only' })
 export const MOD = /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform) ? '⌘' : 'Ctrl';
 
@@ -14,6 +14,8 @@ export function initPalette({ actions: fn, trigger, triggerClass = '' } = {}) {
     e.preventDefault(); e.stopPropagation();
     const m = await load(); m.isOpen() ? m.close() : m.openPalette();
   }, true);
+  // Fetch the palette once the page is idle, so even the first Ctrl+K is instant without delaying first paint.
+  (window.requestIdleCallback || setTimeout)(() => load().then(m => m.warm()), { timeout: 2500 });
   const at = trigger && document.querySelector(trigger);
   if (at) {
     const b = document.createElement('button');

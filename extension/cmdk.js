@@ -100,7 +100,9 @@ async function globalActions() {
 }
 
 /* ---------- palette UI ---------- */
-let dlg, input, list, state = { items: [], sel: 0, all: [] }, pageActions = () => [], urls = [];
+let dlg, input, list, state = { items: [], sel: 0, all: [] }, pageActions = () => [], urls = new Map();
+// One object URL per thumbnail for as long as the palette is open, however often the list re-renders.
+const thumbUrl = blob => { let u = urls.get(blob); if (!u) urls.set(blob, u = URL.createObjectURL(blob)); return u; };
 const recent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch { return []; } };
 const remember = id => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recent().filter(x => x !== id)].slice(0, 6))); } catch { } };
 
@@ -120,7 +122,7 @@ function build() {
     else if (e.key === 'Enter') { e.preventDefault(); exec(state.items[state.sel]); }
   });
   dlg.addEventListener('click', e => { if (e.target === dlg) close(); }); // a click on the backdrop
-  dlg.addEventListener('close', () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; });
+  dlg.addEventListener('close', () => { urls.forEach(u => URL.revokeObjectURL(u)); urls.clear(); });
 }
 function move(d) { if (!state.items.length) return; state.sel = Math.max(0, Math.min(state.items.length - 1, state.sel + d)); paintSel(true); }
 function paintSel(scroll) {
@@ -155,7 +157,7 @@ function render() {
   items.forEach((a, i) => {
     if (!q && a.group !== group) { group = a.group; list.append(h('div', 'cmdk-g', group)); }
     let lead;
-    if (a.thumb) { const img = h('img'), u = URL.createObjectURL(a.thumb); urls.push(u); img.src = u; img.alt = ''; lead = h('span', 'cmdk-ic thumb', img); }
+    if (a.thumb) { const img = h('img'); img.src = thumbUrl(a.thumb); img.alt = ''; img.decoding = 'async'; lead = h('span', 'cmdk-ic thumb', img); }
     else if (a.swatch != null) { lead = h('span', 'cmdk-ic sw', h('i')); lead.style.setProperty('--ah', a.swatch); }
     else lead = h('span', 'cmdk-ic', icon(a.icon));
     const keys = a.keys ? h('span', 'cmdk-keys', ...[].concat(a.keys).map(k => h('kbd', '', k))) : null;
@@ -187,3 +189,5 @@ export async function openPalette(prefill = '') {
 export function close() { if (dlg?.open) dlg.close(); }
 export const isOpen = () => !!dlg?.open;
 export function setPageActions(fn) { if (fn) pageActions = fn; }
+// Build the (closed) dialog ahead of time so the first open only has to fill it.
+export function warm() { if (!dlg) build(); }

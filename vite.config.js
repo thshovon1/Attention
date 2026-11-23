@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => ({
     outDir: resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,
     target: 'chrome120',
-    modulePreload: false,          // extension pages load from disk; preload hints only add bytes
+    modulePreload: { polyfill: false }, // preload every chunk a page needs in parallel instead of discovering imports one level at a time
     assetsInlineLimit: 0,
     minify: mode !== 'development',
     sourcemap: mode === 'development',
