@@ -1,4 +1,5 @@
 import { currentScheme, toggleTheme } from './theme.js';
+import { initPalette } from './palette.js';
 import { RecStore, makeName } from './db.js';
 import { Engine } from './engine.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -316,3 +317,12 @@ addEventListener('beforeunload', e => { if (Engine.state !== 'idle') { e.prevent
   else { showEmpty('Connecting…', 'Getting a live preview of the tab.'); await acquire(); if (R.mode === 'area' && R.stream && H.get('auto') !== '1') pickArea(); }
   if (H.get('auto') === '1' && (R.mode !== 'screen' || navigator.userActivation.isActive)) startRecord();
 })();
+
+/* ---------- command palette ---------- */
+initPalette({
+  trigger: '.ttl', triggerClass: 'icon-only',
+  actions: () => {
+    const go = document.querySelector('.recbtn');
+    return go ? [{ id: 'recorder-go', title: go.textContent.trim() || 'Start recording', group: 'Recorder', icon: 'record', kw: 'start stop record', run: () => go.click() }] : [];
+  },
+});

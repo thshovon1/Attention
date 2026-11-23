@@ -106,4 +106,12 @@ a{color:var(--blue-hi)}
 .toggle input:checked+i::after{transform:translateX(14px)}
 .toggle input:focus-visible+i{outline:2px solid var(--gold);outline-offset:2px}
 kbd{font:600 10.5px/1 var(--font);color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:3px 5px}
+/* command palette trigger (palette.js) */
+.cmdk-trigger{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 6px 0 10px;border-radius:9px;cursor:pointer;
+  font:500 12.5px/1 var(--font);color:var(--on-chrome-soft);background:var(--chrome-fill);border:1px solid var(--chrome-line-hi);transition:background .15s,color .15s,border-color .15s}
+.cmdk-trigger:hover{background:var(--chrome-fill-hi);color:var(--on-chrome)}
+.cmdk-trigger svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.cmdk-trigger kbd{font:600 10px/1 var(--font);color:inherit;background:var(--chrome-sunken);border:0;border-radius:5px;padding:4px 5px}
+.cmdk-trigger.icon-only span,.cmdk-trigger.icon-only kbd{display:none}.cmdk-trigger.icon-only{padding:0 8px}
+
 @media (prefers-reduced-motion:reduce){*{animation-duration:.001s!important;transition-duration:.001s!important}}

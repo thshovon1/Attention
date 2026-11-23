@@ -1,4 +1,5 @@
 import { cssColor } from './theme.js';
+import { initPalette, MOD } from './palette.js';
 import { DB, makeThumb } from './db.js';
 import { LOOK } from './look.js';
 import { WALL } from './wallpapers.js';
@@ -366,3 +367,17 @@ chrome.storage.local.get('shotFmt').then(({ shotFmt }) => { if (shotFmt && FMT[s
 
 // Hooks for the end-to-end tests (module scope is not global).
 Object.assign(globalThis, { S, LOOK });
+
+/* ---------- command palette ---------- */
+const clickable = sel => { const b = $(sel); return b && !b.disabled && !b.hidden; };
+initPalette({
+  trigger: '#name',
+  actions: () => [
+    ...(S.cur ? TOOLS.map(([id, name, key]) => ({ id: 'tool-' + id, title: `${name} tool`, group: 'Annotate', icon: 'tool', keys: key, kw: 'draw annotate', run: () => setTool(id) })) : []),
+    ...(S.cur ? Object.entries(LOOK.PRESETS).map(([id, p]) => ({ id: 'look-' + id, title: `Look: ${p.name}`, group: 'Looks', icon: 'look', kw: 'style preset frame backdrop', run: () => applyPreset(id) })) : []),
+    ...[['#copy', 'Copy picture', 'copy', [MOD, 'C']], ['#dl', 'Download', 'download', [MOD, 'S']], ['#pin', S.cur?.pinned ? 'Unpin screenshot' : 'Pin screenshot', 'pin'],
+      ['#share', 'Share', 'share'], ['#zip', 'Export all as ZIP', 'zip'], ['#undo', 'Undo', 'undo', [MOD, 'Z']], ['#redo', 'Redo', 'redo', [MOD, 'Y']], ['#imp', 'Import a picture', 'import']]
+      .map(([sel, title, ic, keys]) => ({ id: 'studio' + sel, title, group: 'Studio', icon: ic, keys, hidden: !clickable(sel) || (!S.cur && sel !== '#imp'), run: () => $(sel).click() })),
+    ...TABS.map(([k, t]) => ({ id: 'panel-' + k, title: `Show ${t} panel`, group: 'Panels', icon: 'panel', hidden: !S.cur, run: () => { S.tab = k; S.sel = null; buildRail(); buildPanel(); draw(); } })),
+  ],
+});

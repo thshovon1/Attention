@@ -24,7 +24,7 @@ await page.evaluate(async () => {
 const pages = [['popup', 'popup.html', 360, 640], ['options', 'options.html'], ['studio', 'studio.html'], ['editor', 'editor.html#testrec'], ['recorder', 'recorder.html'], ['recordings', 'recordings.html'], ['help', 'help.html']];
 const only = process.env.PAGES ? process.env.PAGES.split(',') : null;
 for (const [theme, accent] of [['dark', 228], ['light', 228], ['light', 35], ['dark', 160]]) {
-  await sw.evaluate(u => chrome.storage.local.set({ ui: u }), { theme, accent });
+  await sw.evaluate(u => chrome.storage.local.set({ appearance: u }), { theme, accent });
   for (const [name, url, w = 1400, h = 900] of pages) {
     if (only && !only.includes(name)) continue;
     if ((accent !== 228) && !['popup', 'studio', 'options'].includes(name)) continue;

@@ -1,4 +1,5 @@
 import './theme.js';
+import { initPalette } from './palette.js';
 import { DB, REC } from './db.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const st = { tab: 'shot', delay: 0, source: 'tab', audio: true, mic: false, cam: false, privacy: false };
@@ -77,3 +78,25 @@ chrome.storage.session.get('recState').then(r => paintLive(r.recState || null));
     b.onclick = () => { chrome.runtime.sendMessage({ type: 'open', id: f.id }); window.close(); }; return b;
   }));
 })();
+
+/* ---------- command palette ---------- */
+initPalette({
+  trigger: '.id', triggerClass: 'icon-only',
+  actions: async () => {
+    const cs = await chrome.commands.getAll().catch(() => []), key = n => cs.find(c => c.name === n)?.shortcut || undefined;
+    const cap = (m, title, ic, cmd, kw) => ({ id: 'cap-' + m, title, group: 'Capture', icon: ic, keys: cmd && key(cmd), kw: 'screenshot capture ' + kw,
+      run: () => { chrome.runtime.sendMessage({ type: 'capture', mode: m }); window.close(); } });
+    const rec = (s, title, ic, kw) => ({ id: 'rec-' + s, title, group: 'Record', icon: ic, kw: 'record video ' + kw, hidden: !!live, run: () => { st.source = s; paint(); persist(); launch(true); } });
+    return [
+      cap('visible', 'Capture visible area', 'monitor', 'capture-visible', 'screen'),
+      cap('full', 'Capture full page', 'page', 'capture-full', 'whole long scrolling'),
+      cap('region', 'Select an area and scroll', 'region', 'capture-region', 'region crop part'),
+      cap('tabs', 'Capture all tabs in this window', 'tabs', null, 'every'),
+      rec('tab', 'Record this tab', 'record', 'with sound'), rec('screen', 'Record the screen or a window', 'monitor', 'desktop'), rec('area', 'Record part of this tab', 'region', 'area region'),
+      { id: 'priv', title: st.privacy ? 'Stop hiding private info' : 'Hide private info', sub: 'Blur emails, card numbers, keys and passwords', group: 'Capture', icon: 'shield', kw: 'privacy blur redact',
+        run: () => { st.privacy = !st.privacy; chrome.storage.local.set({ privacy: st.privacy }); paint(); } },
+      ...[0, 3, 5, 10].map(d => ({ id: 'delay-' + d, title: d ? `Capture delay: ${d} seconds` : 'Capture delay: off', group: 'Capture', icon: 'timer', kw: 'timer wait countdown', hidden: st.delay === d,
+        run: () => { st.delay = d; paint(); persist(); } })),
+    ];
+  },
+});

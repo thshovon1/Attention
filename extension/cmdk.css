@@ -1,0 +1,53 @@
+/* Command palette (cmdk.js). Native <dialog> in the top layer; enters and leaves with @starting-style. */
+.cmdk{
+  --w:min(640px,calc(100vw - 24px));
+  position:fixed;inset:0;margin:auto auto auto auto;top:min(14vh,120px);bottom:auto;width:var(--w);max-height:min(560px,calc(100vh - 24px));
+  padding:0;border:0;background:none;color:var(--text);overflow:visible;
+  opacity:0;transform:translateY(-6px) scale(.985);
+  transition:opacity .16s ease,transform .32s var(--spring),overlay .2s allow-discrete,display .2s allow-discrete;
+}
+.cmdk[open]{opacity:1;transform:none}
+@starting-style{.cmdk[open]{opacity:0;transform:translateY(-6px) scale(.985)}}
+.cmdk::backdrop{background:var(--scrim);backdrop-filter:blur(6px) saturate(1.2);opacity:0;transition:opacity .2s,overlay .2s allow-discrete,display .2s allow-discrete}
+.cmdk[open]::backdrop{opacity:1}
+@starting-style{.cmdk[open]::backdrop{opacity:0}}
+body:has(> .cmdk[open]){overflow:hidden}
+
+.cmdk-box{display:flex;flex-direction:column;max-height:inherit;background:color-mix(in oklch,var(--panel) 92%,transparent);backdrop-filter:blur(24px) saturate(1.4);
+  border:1px solid var(--line-hi);border-radius:16px;overflow:hidden;
+  box-shadow:0 0 0 1px oklch(from var(--acc) l c h / .08),0 24px 64px -12px var(--sh-color),0 8px 24px -8px var(--sh-color)}
+.cmdk-in{display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);cursor:text}
+.cmdk-in svg{width:18px;height:18px;flex:none;stroke:var(--mute)}
+.cmdk-in input{flex:1;min-width:0;height:52px;border:0;outline:0;background:none;color:var(--text);font:400 15.5px/1 var(--font);letter-spacing:-.005em}
+.cmdk-in input::placeholder{color:var(--mute)}
+.cmdk svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cmdk kbd{font:600 10.5px/1 var(--font);color:var(--mute);background:var(--raise);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:3px 5px;white-space:nowrap}
+
+.cmdk-list{flex:1;overflow:auto;overscroll-behavior:contain;padding:6px;scroll-padding:28px 0 6px}
+.cmdk-g{position:sticky;top:-6px;z-index:1;padding:10px 10px 5px;font:600 10.5px/1 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);
+  background:linear-gradient(color-mix(in oklch,var(--panel) 96%,transparent) 70%,transparent)}
+.cmdk-it{display:flex;align-items:center;gap:11px;min-height:42px;padding:6px 10px;border-radius:10px;cursor:pointer;color:var(--soft);position:relative;
+  transition:background-color .12s,color .12s}
+.cmdk-it[aria-selected=true]{background:var(--acc-lo);color:var(--text)}
+.cmdk-it[aria-selected=true]::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--acc)}
+.cmdk-ic{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:8px;background:var(--raise);border:1px solid var(--line);color:var(--mute)}
+.cmdk-ic svg{width:16px;height:16px}
+.cmdk-it[aria-selected=true] .cmdk-ic{color:var(--acc-text);border-color:var(--acc-line)}
+.cmdk-ic.thumb{width:40px;overflow:hidden;padding:0}.cmdk-ic.thumb img{width:100%;height:100%;object-fit:cover;object-position:top}
+.cmdk-ic.sw i{width:14px;height:14px;border-radius:50%;background:oklch(59.5% .115 var(--ah));box-shadow:inset 0 0 0 1px oklch(0% 0 0 / .15)}
+.cmdk-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.cmdk-t b{font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmdk-t small{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmdk-t mark{background:none;color:var(--acc-text);font-weight:650;text-decoration:underline;text-decoration-color:oklch(from var(--acc) l c h / .4);text-underline-offset:3px}
+.cmdk-tag{font-size:11px;color:var(--mute);white-space:nowrap}
+.cmdk-keys{display:flex;gap:4px}
+.cmdk-empty{padding:34px 12px;text-align:center;color:var(--mute)}
+.cmdk-foot{display:flex;gap:16px;padding:9px 14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--mute);background:var(--raise)}
+.cmdk-foot span{display:flex;align-items:center;gap:4px}
+
+/* small screens and the popup */
+@media (max-width:420px){
+  .cmdk{top:8px;--w:calc(100vw - 16px);max-height:calc(100vh - 16px)}
+  .cmdk-foot{display:none}.cmdk-in input{height:46px;font-size:14.5px}.cmdk-tag{display:none}
+}
+@media (prefers-reduced-motion:reduce){.cmdk,.cmdk::backdrop{transition:none}}

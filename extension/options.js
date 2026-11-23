@@ -1,4 +1,5 @@
 import { ACCENTS, getUI, setUI } from './theme.js';
+import { initPalette } from './palette.js';
 import { RecStore, makeName } from './db.js';
 const $ = s => document.querySelector(s);
 $('#ver').textContent = 'Version ' + chrome.runtime.getManifest().version;
@@ -38,3 +39,5 @@ document.querySelectorAll('#accents button').forEach((b, i) => b.dataset.h = ACC
 document.querySelectorAll('#theme button').forEach(b => b.onclick = () => setUI({ theme: b.dataset.v }));
 addEventListener('attn-ui', e => paintUI(e.detail));
 getUI().then(paintUI);
+
+initPalette();

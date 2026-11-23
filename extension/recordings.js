@@ -1,4 +1,5 @@
 import './theme.js';
+import { initPalette } from './palette.js';
 import { REC, RecStore } from './db.js';
 import { saveBlob } from './save.js';
 import { GIFEncoder, quantize, applyPalette } from './gifenc.esm.js';
@@ -63,3 +64,5 @@ load();
 
 // Hooks for the end-to-end tests (module scope is not global).
 Object.assign(globalThis, { REC });
+
+initPalette({ trigger: 'header > span', triggerClass: 'icon-only' });

@@ -1,4 +1,5 @@
 import { cssColor } from './theme.js';
+import { initPalette, MOD } from './palette.js';
 import { REC } from './db.js';
 import { WALL } from './wallpapers.js';
 import { makeZip } from './zip.js';
@@ -988,3 +989,20 @@ $('#exp').onclick = async () => {
   try { const root = await navigator.storage.getDirectory(); for await (const [n] of root.entries()) if (n.startsWith('export-')) root.removeEntry(n).catch(() => { }); } catch { }
 })();
 window.ATTN = { S, total, seekTl, commit, renderAll, locate, get mus() { return mus; }, get vid() { return vid; } }; // handle for automated tests
+
+/* ---------- command palette ---------- */
+initPalette({
+  trigger: '#name',
+  actions: () => [
+    { id: 'ed-play', title: S.playing ? 'Pause' : 'Play', group: 'Video', icon: S.playing ? 'pause' : 'play', keys: 'Space', run: () => $('#play').click() },
+    { id: 'ed-split', title: 'Split at playhead', group: 'Video', icon: 'scissors', keys: 'S', kw: 'cut', run: () => splitHere() },
+    { id: 'ed-del', title: 'Delete selection', group: 'Video', icon: 'trash', keys: 'Del', kw: 'remove', run: () => delSel() },
+    { id: 'ed-export', title: `Export ${$('#fmt').selectedOptions[0]?.textContent || ''}`.trim(), group: 'Video', icon: 'download', kw: 'save render', run: () => $('#exp').click() },
+    ...[...$('#fmt').options].map(o => ({ id: 'ed-fmt-' + o.value, title: `Export format: ${o.textContent}`, group: 'Video', icon: 'film', hidden: o.selected,
+      run: () => { $('#fmt').value = o.value; $('#fmt').dispatchEvent(new Event('change', { bubbles: true })); } })),
+    { id: 'ed-undo', title: 'Undo', group: 'Video', icon: 'undo', keys: [MOD, 'Z'], hidden: $('#undo').disabled, run: () => $('#undo').click() },
+    { id: 'ed-redo', title: 'Redo', group: 'Video', icon: 'redo', keys: [MOD, 'Y'], hidden: $('#redo').disabled, run: () => $('#redo').click() },
+    { id: 'ed-keys', title: 'Show keyboard shortcuts', group: 'Video', icon: 'keyboard', keys: '?', run: () => keysCard() },
+    ...TABS.map(([k, t]) => ({ id: 'ed-panel-' + k, title: `Show ${t} panel`, group: 'Panels', icon: 'panel', run: () => $('#rail').children[TABS.findIndex(x => x[0] === k)]?.click() })),
+  ],
+});
