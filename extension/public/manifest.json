@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Attention",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Capture, record and polish your screen in seconds.",
   "permissions": [
     "activeTab",
@@ -69,6 +69,6 @@
   },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtuciMxHTzQJIx+xC4p5J1/dnM6lYRLNgHjSCM3p4V5tfwcZWoQ0efyG4M1srQULWqPmewcwkQ0PGeS7rSWb3nSEwVTfathHhrCg5oFov46aUTvsCFxJGctn7cM0EynhV/2maOLrF6Z+futlb11cqYkURyemVxOFer3KSFfzEAamnBiWkCZ87QZC9fwJI3CyX/zd062pRYZ6pJCZ9v0EsWNSMy0S4j3v8Wwjkhs8OsRTThx9j6ELtFBIAXR88JJePC75AmAGEMVMAqp5AD0ZcjlaFL66WqMIgxkB0kwCcSqagp72yqgyXYYpNh+VdaocGYaI8++Q03F3CyP/5REr0ywIDAQAB",
   "options_page": "options.html",
-  "version_name": "1.1.0",
+  "version_name": "1.2.0",
   "minimum_chrome_version": "123"
 }

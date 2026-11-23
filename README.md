@@ -20,7 +20,8 @@ To rebuild on every save, run `npm run dev` and press the reload arrow on the ex
 | `npm run build` | Production build into `dist/` |
 | `npm run dev` | Unminified build with source maps, rebuilt on save |
 | `npm test` | Build, then every end-to-end check (screenshots, UI, video, workflow, privacy, clipboard, command palette) |
-| `npm run perf` | Build, then benchmarks checked against `tests/perf-budget.json` |
+| `npm run perf` | Build, then page and palette benchmarks checked against `tests/perf-budget.json` |
+| `npm run bench` | Build, then engine benchmarks: a 1080p screen recording through the real recorder, MP4/WebM/GIF export speed, Studio on very tall captures (about 3 minutes) |
 | `npm run zip` | Build and pack `attention.zip` for the Chrome Web Store |
 
 Tests need Python 3 with Pillow and Playwright's Chromium. Set `PLAYWRIGHT_PATH` if Playwright isn't installed where `tests/pw.mjs` looks.
@@ -69,3 +70,7 @@ initPalette({
 ```
 
 `hidden: true` leaves an action out for now. `keep: true` keeps the palette open after running, which suits commands like theme and accent where you want to compare. Global commands (navigation, appearance, recent captures, recording controls) live in `cmdk.js`.
+
+## Export frame merging
+
+`frameKey(t, sourceFrameTimestamp)` in `editor.js` describes everything an exported frame depends on that changes over time: the source frame, zoom, click ripples, cursor, key badge, marks and texts. While the key stays the same, the exporter makes the previous frame last longer instead of drawing and encoding a new one, refreshing at least once a second (`HOLD_MAX`). If you add anything to `drawFrame` that changes over time, add it to `frameKey` too. `tests/merge.mjs` renders every frame losslessly and fails if two frames with the same key differ.

@@ -1,3 +1,14 @@
+# Attention 1.2.0
+
+## Faster
+- **Video export is up to 3× faster on screen recordings.** Screen recordings are mostly still: a page you read, a form you fill. Export now spots frames that would come out identical and keeps the previous one on screen longer instead of drawing and encoding it again. In our benchmark a 1080p recording exported to MP4 in 4.5 s instead of 12.7 s, WebM in 6.7 s instead of 18.6 s. Files are smaller too (WebM 10.7 → 4.0 MB) and look exactly the same: a test renders every frame both ways and checks they match pixel for pixel.
+- **GIFs** get the same treatment: identical frames become one longer frame. 2× faster and less than half the size in the same benchmark.
+- **Studio stays smooth on huge screenshots.** The editing view now draws at the size it is shown instead of the full picture (which could be 16,000 px tall), and draws at most once per screen refresh. Dragging an arrow on a very tall capture went from 54 ms to 2 ms per step. Downloads and copies are still full resolution.
+
+## Under the hood
+- `npm run bench`: engine benchmarks (recording quality, export speed, Studio on tall captures) with regression limits.
+- New end-to-end test proving frame merging never changes the picture.
+
 # Attention 1.1.0
 
 ## New
