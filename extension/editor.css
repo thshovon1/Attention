@@ -83,3 +83,8 @@ body{grid-template-rows:52px auto 1fr 272px}
 .txt:focus{outline:0;border-color:var(--acc)}
 /* explicit rows: the export bar is hidden most of the time and must not shift the timeline out of its row */
 body>header{grid-row:1}#bar{grid-row:2}body>main{grid-row:3}#tl{grid-row:4}
+
+/* chapter flags on the ruler */
+#ruler span{padding-top:1px!important}
+#ruler .chap{position:absolute;top:13px;height:13px;max-width:180px;padding:0 7px 0 5px;line-height:13px!important;font-size:9.5px!important;border-left:2px solid var(--acc);border-radius:0 5px 5px 0;background:var(--acc-lo);color:var(--text);font:600 10.5px/16px var(--font,system-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
+#ruler .chap:hover{background:oklch(from var(--acc) l c h / .3)}

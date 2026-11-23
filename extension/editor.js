@@ -506,6 +506,152 @@ ${body}</ol></main></body></html>`;
   finally { S.busy = false; }
 }
 
+/* ---------- chapters: one per page visited ---------- */
+// From the recording's page changes, placed on the edited timeline (a page whose moment was cut is left out). The first starts at 0;
+// pages less than 2 s apart (redirects, quick hops) become one chapter, named after where you ended up.
+function chapters() {
+  const out = []; let last = null;
+  for (const e of EV.all) {
+    if (e.k !== 'nav' || !e.url || e.url === last) continue; last = e.url;
+    const t = tlOf(Math.min(S.dur, e.t)) ?? tlNext(e.t); if (t == null) continue; // a page change inside a cut starts where the video resumes
+    const c = { t: out.length ? t : 0, src: e.t, title: e.title || host(e.url), url: e.url }, prev = out[out.length - 1];
+    // quick hops are measured in recording time: a cut that brings two pages close together doesn't merge them
+    if (prev && e.t - prev.src < 2) out[out.length - 1] = { ...c, t: prev.t }; else out.push(c);
+  }
+  return out;
+}
+// The timeline moment where the recording resumes after `src`, if `src` itself was cut.
+function tlNext(src) { let a = 0, best = null; for (const g of S.segs) { if (!g.card && g.s >= src && (best == null || a < best)) best = a; a += segLen(g); } return best; }
+function splitAtChapters() {
+  const ch = chapters().slice(1); let n = 0;
+  for (const c of ch.reverse()) { const l = locate(c.t), g = S.segs[l.i]; if (g.card || l.src - g.s < .15 || g.e - l.src < .15) continue; S.segs.splice(l.i, 1, { ...g, e: l.src }, { ...g, s: l.src }); n++; }
+  if (!n) return barMsg('No page changes to split at.', closeBtn());
+  commit(); renderAll(); barMsg(`Split into ${n + 1} clips, one per page.`, closeBtn());
+}
+
+/* ---------- pauses ---------- */
+// Quiet stretches in the recording's sound, in recording seconds. Loudness is measured every 20 ms; the threshold sits a little above
+// this recording's own background noise, so a hum or a fan doesn't count as speech. Each pause keeps `pad` seconds at both ends.
+async function findPauses(minLen = .8, pad = .2) {
+  let buf = null;
+  try { buf = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await S.rec.blob.arrayBuffer()); } catch { return null; }
+  if (!buf || !buf.length) return null;
+  const sr = buf.sampleRate, ch = [...Array(buf.numberOfChannels)].map((_, i) => buf.getChannelData(i)), win = Math.round(sr * .02), n = Math.floor(buf.length / win), db = new Float32Array(n);
+  for (let w = 0; w < n; w++) { let sum = 0; for (const d of ch) for (let i = w * win, e = i + win; i < e; i++) sum += d[i] * d[i]; db[w] = 10 * Math.log10(sum / (win * ch.length) + 1e-12); }
+  const sorted = Float32Array.from(db).sort(), floor = sorted[Math.floor(n * .1)], loud = sorted[Math.floor(n * .95)];
+  if (loud - floor < 12) return []; // no clear speech above the background: nothing to call a pause
+  const thr = Math.min(loud - 12, Math.max(floor + 10, -60)), out = [];
+  for (let w = 0; w < n;) {
+    if (db[w] >= thr) { w++; continue; }
+    let e = w; while (e < n && db[e] < thr) e++;
+    const a = w * .02, b = e * .02; if (b - a >= minLen && b - a - 2 * pad >= .3) out.push([a + pad, b - pad]);
+    w = e;
+  }
+  return out;
+}
+// Removes a stretch of the recording wherever the timeline uses it; zooms, texts and marks after it slide left with the video.
+function cutSource(a, b) {
+  let removed = 0;
+  for (let i = S.segs.length - 1; i >= 0; i--) {
+    const g = S.segs[i]; if (g.card) continue;
+    const s = Math.max(a, g.s), e = Math.min(b, g.e); if (e - s < .05) continue;
+    const parts = []; if (s - g.s > .05) parts.push({ ...g, e: s }); if (g.e - e > .05) parts.push({ ...g, s: e });
+    if (!parts.length && S.segs.filter(x => !x.card).length < 2) continue; // never remove the last clip
+    const st = startOf(i) + (s - g.s) / g.rate, len = (e - s) / g.rate;
+    S.segs.splice(i, 1, ...parts); for (const k of LISTS) S[k] = shiftItems(S[k], st, len); removed += len;
+  }
+  return removed;
+}
+async function removePauses() {
+  if (S.busy) return; barMsg('Listening for pauses…');
+  const p = await findPauses();
+  if (p === null) return barMsg('This recording has no sound, so there are no pauses to find.', closeBtn());
+  if (!p.length) return barMsg('No pauses longer than 0.8 s found.', closeBtn());
+  let removed = 0, count = 0; for (const [a, b] of [...p].reverse()) { const r = cutSource(a, b); if (r > 0) { removed += r; count++; } }
+  if (!count) return barMsg('The pauses are already cut.', closeBtn());
+  S.sel = { k: 'seg', i: 0 }; commit(); renderAll(); await seekTl(Math.min(S.t, total()));
+  window.ATTN.lastPauses = { count, removed };
+  barMsg(`Removed ${count} pause${count > 1 ? 's' : ''}, ${removed.toFixed(1)} s in all. Undo brings them back.`, closeBtn());
+}
+
+/* ---------- interactive page ---------- */
+// One HTML file to share: the edited video, a contents list (a chapter per page visited, the guide's steps under each) that follows
+// playback, deep links (#t=42), keyboard control, light and dark. Everything is inside the file, video included.
+async function exportInteractive() {
+  let r = null; try { r = await exportFast('mp4'); } catch (e) { console.warn('MP4 failed, using WebM', e); r = await exportFast('webm'); }
+  if (!r) return null;
+  progress('Making the page…');
+  const T = total(), title = $('#name').value || 'Recording', ch = chapters(), st = steps().filter(x => !x.off).map(x => ({ t: tlOf(x.t), text: x.text })).filter(x => x.t != null);
+  const chs = ch.length ? ch : [{ t: 0, title }];
+  for (const c of chs) { // a picture for each chapter, from just after it starts
+    const t = Math.min(T - .05, c.t + .6), l = locate(t), cv2 = document.createElement('canvas');
+    if (!l.card) await seeked(vid, l.src); drawFrame(cv2, t, 360, false, 2, vid, l.src); c.pic = cv2.toDataURL('image/jpeg', .8);
+  }
+  const { appearance: ui = {} } = await chrome.storage.local.get('appearance'), H = Number.isFinite(ui.accent) ? ui.accent : 228;
+  const data = { title, duration: T, chapters: chs.map(c => ({ t: +c.t.toFixed(2), title: c.title, url: c.url || '', pic: c.pic })), steps: st.map(x => ({ t: +x.t.toFixed(2), text: x.text })) };
+  const html = interactiveHtml(data, r.blob.type || 'video/mp4', await b64(r.blob), H);
+  const blob = new Blob([html], { type: 'text/html' }); window.ATTN.lastExport = { ...(window.ATTN.lastExport || {}), kind: 'html', blob };
+  return { blob, note: ` · ${chs.length} chapter${chs.length > 1 ? 's' : ''}, ${st.length} step${st.length === 1 ? '' : 's'}` };
+}
+const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function interactiveHtml(d, mime, b64video, H) {
+  const json = JSON.stringify(d).replace(/</g, '\\u003c');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(d.title)}</title>
+<meta name="generator" content="Attention"><style>
+:root{color-scheme:light dark;--h:${H};--bg:light-dark(oklch(97.5% .006 var(--h)),oklch(17% .02 var(--h)));--panel:light-dark(#fff,oklch(21% .025 var(--h)));--line:light-dark(oklch(91% .012 var(--h)),oklch(30% .03 var(--h)));
+--text:light-dark(oklch(24% .03 var(--h)),oklch(95% .01 var(--h)));--mute:light-dark(oklch(52% .03 var(--h)),oklch(70% .03 var(--h)));--acc:light-dark(oklch(54% .13 var(--h)),oklch(68% .12 var(--h)));--acc-lo:oklch(from var(--acc) l c h / .14)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{max-width:1280px;margin:0 auto;padding:22px 20px 14px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}h1{margin:0;font-size:22px;letter-spacing:-.01em}header span{color:var(--mute);font-size:13px}
+main{max-width:1280px;margin:0 auto;padding:0 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.stage{position:sticky;top:12px}video{width:100%;display:block;border-radius:14px;background:#000;box-shadow:0 20px 50px -20px oklch(0% 0 0 / .45)}
+.bar{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--mute);font-size:13px}.bar button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:6px 12px;cursor:pointer}
+.bar button:hover{border-color:var(--acc)}.bar .sp{flex:1}kbd{font:600 11px system-ui;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px}
+nav{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-height:calc(100vh - 40px);overflow:auto;position:sticky;top:12px}
+.ch{border-bottom:1px solid var(--line)}.ch:last-child{border-bottom:0}
+.row{display:flex;gap:12px;align-items:flex-start;width:100%;padding:10px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;position:relative}
+.row:hover{background:var(--acc-lo)}.row.on{background:var(--acc-lo)}.row.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--acc)}
+.row img{width:88px;aspect-ratio:16/10;object-fit:cover;object-position:top;border-radius:7px;flex:none;border:1px solid var(--line)}
+.row b{display:block;font-size:14px;line-height:1.35}.row small{color:var(--mute);font-variant-numeric:tabular-nums}.row a{color:var(--mute);font-size:12px;text-decoration:none;word-break:break-all}
+.st{padding-left:24px}.st .row{padding:7px 14px;font-size:13.5px}.st .n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:600 11px system-ui;margin-top:1px}
+.st .row.on .n{box-shadow:0 0 0 3px var(--acc-lo)}footer{color:var(--mute);font-size:12px;text-align:center;padding:10px 0 30px}
+</style></head><body>
+<header><h1>${escH(d.title)}</h1><span id="meta"></span></header>
+<main><div class="stage"><video id="v" controls playsinline preload="auto"></video>
+<div class="bar"><button id="prev" title="Previous step (←)">← Previous</button><button id="next" title="Next step (→)">Next →</button><span class="sp"></span><span><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> steps</span><button id="link" title="Copy a link to this moment">Copy link to here</button></div></div>
+<nav id="toc" aria-label="Contents"></nav></main>
+<footer>Made with Attention</footer>
+<script id="data" type="application/json">${json}</script>
+<script id="media" type="text/plain" data-type="${mime}">${b64video}</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent), v = document.getElementById('v'), toc = document.getElementById('toc');
+const m = document.getElementById('media'), bin = atob(m.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+v.src = URL.createObjectURL(new Blob([u8], { type: m.dataset.type })); m.remove();
+const fmt = t => { t = Math.max(0, t); const mm = Math.floor(t / 60), ss = Math.floor(t % 60); return mm + ':' + String(ss).padStart(2, '0'); };
+document.getElementById('meta').textContent = fmt(D.duration) + ' · ' + D.chapters.length + (D.chapters.length > 1 ? ' chapters' : ' chapter') + (D.steps.length ? ' · ' + D.steps.length + ' steps' : '');
+const marks = [], el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+D.chapters.forEach((c, ci) => {
+  const end = D.chapters[ci + 1] ? D.chapters[ci + 1].t : Infinity, box = el('section', 'ch');
+  const r = el('button', 'row', '<img alt="" src="' + c.pic + '"><span><b>' + esc(c.title) + '</b><small>' + fmt(c.t) + '</small>' + (c.url ? '<br><a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.url.replace(/^https?:\\/\\//, '')) + '</a>' : '') + '</span>');
+  r.onclick = e => { if (e.target.tagName !== 'A') go(c.t); }; box.append(r); marks.push({ t: c.t, el: r, kind: 'ch' });
+  const mine = D.steps.filter(s => s.t >= c.t && s.t < end);
+  if (mine.length) { const st = el('div', 'st'); mine.forEach(s => { const n = D.steps.indexOf(s) + 1, b = el('button', 'row', '<span class="n">' + n + '</span><span>' + esc(s.text) + ' <small>' + fmt(s.t) + '</small></span>'); b.onclick = () => go(s.t); st.append(b); marks.push({ t: s.t, el: b, kind: 'st' }); }); box.append(st); }
+  toc.append(box);
+});
+const go = t => { v.currentTime = Math.max(0, t); v.play().catch(() => {}); };
+const stepTimes = D.steps.length ? D.steps.map(s => s.t) : D.chapters.map(c => c.t);
+const step = dir => { const now = v.currentTime + (dir > 0 ? .05 : -.6); const t = dir > 0 ? stepTimes.find(x => x > now) : [...stepTimes].reverse().find(x => x < now); if (t != null) go(t); else if (dir < 0) go(0); };
+document.getElementById('prev').onclick = () => step(-1); document.getElementById('next').onclick = () => step(1);
+document.getElementById('link').onclick = async e => { const u = location.href.split('#')[0] + '#t=' + v.currentTime.toFixed(1); try { await navigator.clipboard.writeText(u); e.target.textContent = 'Link copied'; } catch { location.hash = 't=' + v.currentTime.toFixed(1); e.target.textContent = 'Link in the address bar'; } setTimeout(() => e.target.textContent = 'Copy link to here', 1800); };
+const paint = () => { const t = v.currentTime; let cur = { ch: null, st: null }; for (const mk of marks) if (mk.t <= t + .01) cur[mk.kind] = mk; for (const mk of marks) mk.el.classList.toggle('on', mk === cur.ch || mk === cur.st); };
+v.addEventListener('timeupdate', paint); v.addEventListener('seeked', paint);
+addEventListener('keydown', e => { if (e.target.closest('button,a,input') && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; if (e.key === 'ArrowRight') { e.preventDefault(); step(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } else if (e.key === ' ' && e.target === document.body) { e.preventDefault(); v.paused ? v.play() : v.pause(); } });
+const fromHash = () => { const mt = /t=([\\d.]+)/.exec(location.hash); if (mt) { v.currentTime = +mt[1]; } };
+v.addEventListener('loadedmetadata', () => { fromHash(); paint(); }, { once: true }); addEventListener('hashchange', fromHash);
+</script></body></html>`;
+}
+
 /* ---------- panel ---------- */
 const head = (t, d) => [el('h2', {}, t), el('div', { class: 'desc' }, d)];
 const btn = (t, fn, cls = '') => el('button', { class: 'wide ' + cls, textContent: t, onclick: fn });
@@ -538,6 +684,7 @@ const PANELS = {
       slider('Clip volume', () => Math.round((g.vol ?? 1) * 100), v => { g.vol = v / 100; if (A.mon) A.mon.gain.value = clipVol(); }, 0, 200, 5, '%'),
       seg([[false, 'Sound on'], [true, 'Muted']], (g.vol ?? 1) === 0, v => { g.vol = v ? 0 : 1; if (A.mon) A.mon.gain.value = clipVol(); }),
       btn('Split at playhead (S)', splitHere), btn('Delete clip (Del)', delSel),
+      el('h3', {}, 'Tidy up'), btn('Remove pauses', removePauses), ...(chapters().length > 1 ? [btn(`Split at page changes (${chapters().length - 1})`, splitAtChapters)] : []),
       el('h3', {}, 'Title and colour cards'), el('div', { class: 'gbtn' }, el('button', { textContent: 'At playhead', onclick: () => addCard('here') }), el('button', { textContent: 'At start', onclick: () => addCard('start') }), el('button', { textContent: 'At end', onclick: () => addCard('end') })),
       btn('Reset all edits', () => { if (!confirm('Reset all edits?')) return; S.segs = [{ s: 0, e: S.dur, rate: 1 }]; S.zooms = []; S.texts = []; S.marks = []; S.sel = { k: 'seg', i: 0 }; if (EV.clicks.length) autoZoom(); commit(); seekTl(0); renderAll(); }));
     return n;
@@ -686,6 +833,7 @@ function buildTL() {
   if (!S.fixPps) S.pps = Math.max(4, (sc.clientWidth - 24) / Math.max(T, 1) * S.zm); const inner = $('#inner'); inner.style.width = Math.max(sc.clientWidth, T * S.pps + 24) + 'px';
   const rl = $('#ruler'), step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(s => s * S.pps >= 70) || 600; rl.replaceChildren();
   for (let t = 0; t <= T + .01; t += step) rl.append(el('span', { style: `left:${t * S.pps}px`, textContent: fmtT(t).replace('.0', '') }));
+  for (const c of chapters()) rl.append(el('b', { class: 'chap', style: `left:${c.t * S.pps}px`, title: `${c.title}\n${c.url}`, textContent: c.title, onclick: e => { e.stopPropagation(); seekTl(c.t); } }));
   const tv = $('#tv'), tz = $('#tz'), tt = $('#tt'), tm = $('#tm'); tv.replaceChildren(); tz.replaceChildren(); tt.replaceChildren(); tm.replaceChildren();
   S.segs.forEach((g, i) => {
     if (g.card) return block(tv, 'card', 'seg', i, startOf(i), segLen(g), `▣ ${(g.card.text || 'Card').split('\n')[0]} · ${g.dur}s`, { snapshot: () => ({ dur: g.dur }) },
@@ -991,6 +1139,7 @@ $('#exp').onclick = async () => {
   try {
     barMsg('Preparing export…'); let r;
     if (kind === 'gif') r = await exportGif();
+    else if (kind === 'html') r = await exportInteractive();
     else {
       try { r = await exportFast(kind); }
       catch (e) { if (S.cancel) throw e; console.warn('Fast export failed, using real-time export', e); progress('Using the slower export for this file…'); S.busy = false; r = await exportRealtime(kind); }
@@ -1022,7 +1171,7 @@ $('#exp').onclick = async () => {
   // clean up exports from earlier sessions
   try { const root = await navigator.storage.getDirectory(); for await (const [n] of root.entries()) if (n.startsWith('export-')) root.removeEntry(n).catch(() => { }); } catch { }
 })();
-window.ATTN = { S, total, seekTl, commit, renderAll, locate, drawFrame, frameKey, loadMB, get mus() { return mus; }, get vid() { return vid; } }; // handle for automated tests
+window.ATTN = { S, total, seekTl, commit, renderAll, locate, drawFrame, frameKey, loadMB, chapters, findPauses, removePauses, prepEvents, steps, tlOf, get mus() { return mus; }, get vid() { return vid; } }; // handle for automated tests
 
 /* ---------- command palette ---------- */
 initPalette({
@@ -1036,6 +1185,8 @@ initPalette({
       run: () => { $('#fmt').value = o.value; $('#fmt').dispatchEvent(new Event('change', { bubbles: true })); } })),
     { id: 'ed-undo', title: 'Undo', group: 'Video', icon: 'undo', keys: [MOD, 'Z'], hidden: $('#undo').disabled, run: () => $('#undo').click() },
     { id: 'ed-redo', title: 'Redo', group: 'Video', icon: 'redo', keys: [MOD, 'Y'], hidden: $('#redo').disabled, run: () => $('#redo').click() },
+    { id: 'ed-pauses', title: 'Remove pauses', sub: 'Cut silences longer than 0.8 s from the sound', group: 'Video', icon: 'scissors', kw: 'silence quiet trim gaps dead air', run: () => removePauses() },
+    ...chapters().map((c, i) => ({ id: 'ed-ch-' + i, title: `Go to chapter: ${c.title}`, sub: fmtT(c.t), group: 'Chapters', icon: 'play', kw: 'page navigation section', transient: true, run: () => seekTl(c.t) })),
     { id: 'ed-keys', title: 'Show keyboard shortcuts', group: 'Video', icon: 'keyboard', keys: '?', run: () => keysCard() },
     ...TABS.map(([k, t]) => ({ id: 'ed-panel-' + k, title: `Show ${t} panel`, group: 'Panels', icon: 'panel', run: () => $('#rail').children[TABS.findIndex(x => x[0] === k)]?.click() })),
   ],
