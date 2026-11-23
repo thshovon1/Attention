@@ -28,6 +28,9 @@ code{background:var(--raise);border:1px solid var(--line);padding:1px 6px;border
 .accents button{--c:oklch(59.5% .115 var(--ah));width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;background:var(--c);box-shadow:inset 0 0 0 1px oklch(0% 0 0 / .12);transition:transform .25s var(--spring),box-shadow .2s}
 .accents button:hover{transform:scale(1.12)}
 .accents button[aria-pressed=true]{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c)}
+#ledger{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}#ledger td{padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
+#ledger td:first-child{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}#ledger b{font-weight:600}#ledger small{display:block;color:var(--mute)}
+#ledger .host{color:var(--soft);text-align:right;white-space:nowrap}#ledger .none{color:var(--mute);padding:14px 8px}
 </style></head><body>
 <div class="top"><div><img src="/icons/48.png" width="32" height="32" alt=""><h1>Attention settings</h1><small id="ver"></small></div></div>
 <main>
@@ -75,6 +78,13 @@ code{background:var(--raise);border:1px solid var(--line);padding:1px 6px;border
   <select id="rk" class="field"><option value="day">Clear after 24 hours</option><option value="week">Clear after 7 days</option><option value="never">Keep until I delete them</option></select>
   <p class="help">Pinned screenshots and recordings marked Keep are never cleared automatically.</p>
   <div class="row" style="margin-top:16px"><button id="clr" class="btn danger">Clear everything now</button><span id="use" class="status"></span></div>
+</section>
+<section>
+  <h2>Permission log</h2>
+  <p>Each time Attention used a power a normal web page doesn’t have: Chrome’s debugger (full-size rendering, device emulation) and recording the tab, screen, microphone or camera. Kept only in this browser.</p>
+  <label class="opt"><span>Keep this log<small>The newest 300 entries are kept.</small></span><span class="toggle"><input type="checkbox" id="ledgerOn"><i></i></span></label>
+  <table id="ledger"></table>
+  <div class="row" style="margin-top:12px"><button id="ledgerClr" class="btn">Clear the log</button><span id="ledgerN" class="status"></span></div>
 </section>
 <script type="module" src="options.js"></script>
 </main></body></html>

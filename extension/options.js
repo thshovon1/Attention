@@ -41,3 +41,18 @@ addEventListener('attn-ui', e => paintUI(e.detail));
 getUI().then(paintUI);
 
 initPalette();
+
+// Permission log
+const when = t => { const d = new Date(t), now = new Date(), same = d.toDateString() === now.toDateString(); return (same ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ') + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); };
+async function paintLedger() {
+  const { ledger = [], ledgerOff } = await chrome.storage.local.get(['ledger', 'ledgerOff']), t = document.querySelector('#ledger');
+  document.querySelector('#ledgerOn').checked = !ledgerOff;
+  document.querySelector('#ledgerN').textContent = ledger.length ? `${ledger.length} entr${ledger.length > 1 ? 'ies' : 'y'}` : '';
+  t.replaceChildren(...(ledger.length ? ledger.slice(0, 100).map(e => { const tr = document.createElement('tr');
+    tr.innerHTML = `<td></td><td><b></b><small></small></td><td class="host"></td>`; tr.cells[0].textContent = when(e.at); tr.querySelector('b').textContent = e.what; tr.querySelector('small').textContent = e.why; tr.cells[2].textContent = e.host || ''; return tr; })
+    : [Object.assign(document.createElement('tr'), { innerHTML: '<td class="none" colspan="3">Nothing yet.</td>' })]));
+}
+document.querySelector('#ledgerOn').onchange = e => chrome.storage.local.set({ ledgerOff: !e.target.checked });
+document.querySelector('#ledgerClr').onclick = () => chrome.storage.local.set({ ledger: [] });
+chrome.storage.onChanged.addListener((c, a) => { if (a === 'local' && (c.ledger || c.ledgerOff)) paintLedger(); });
+paintLedger();

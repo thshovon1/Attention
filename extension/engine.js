@@ -94,6 +94,8 @@ export const Engine = (() => {
       o.video.addEventListener('ended', () => stop(), { once: true });
       await LIVE.put(meta(s));
       rec.start(1000); s.t0 = Date.now(); s.state = 'recording'; emit(s); s.comp && s.comp.draw();
+      const what = ({ tab: 'Tab recording', area: 'Tab recording (part of the page)', screen: 'Screen recording' })[o.mode] || 'Recording';
+      send({ type: 'ledger', what, why: ['picture', tabA ? 'page sound' : '', micT ? 'microphone' : '', o.cam ? 'camera' : ''].filter(Boolean).join(', '), url: o.page?.url || '' });
       if (o.page) s.events.push({ k: 'nav', t: 0, url: o.page.url || '', title: o.page.title || '' });
       s.hb = ticker(3000); s.hb.onmessage = () => { LIVE.put(meta(s)).catch(() => { }); };
       s.tk = ticker(1000); s.tk.onmessage = () => { if (s.state === 'recording') send({ type: 'rec-tick', t: elapsed(s), s: s.state }); };

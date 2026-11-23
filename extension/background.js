@@ -238,6 +238,21 @@ const prog = (tab, cmd, pct, text) => run(tab.id, progressCard, [cmd, pct || 0, 
 function trimTo(c, h) { if (h >= c.height) return c; const o = new OffscreenCanvas(c.width, Math.max(1, h)); o.getContext('2d').drawImage(c, 0, 0); return o; }
 const fitScale = (w, h, dpr) => Math.min(1, MAXH / (h * dpr), MAXW / (w * dpr), Math.sqrt(MAXPX / (w * h * dpr * dpr)));
 
+/* ---------- permission log ---------- */
+// Every time Attention uses a power beyond what a web page has (Chrome's debugger for full-size rendering and device emulation,
+// recording a tab or the screen, the microphone or camera), one line is kept: when, what, why and which site (host only).
+// Settings → Permission log shows it. The newest 300 are kept; nothing leaves this browser.
+const LEDGER_MAX = 300;
+let ledgerQ = Promise.resolve();
+function logUse(what, why, url) {
+  let host = ''; try { host = new URL(url).host; } catch { }
+  ledgerQ = ledgerQ.then(async () => {
+    const { ledger = [], ledgerOff } = await chrome.storage.local.get(['ledger', 'ledgerOff']); if (ledgerOff) return;
+    ledger.unshift({ at: Date.now(), what, why, host }); await chrome.storage.local.set({ ledger: ledger.slice(0, LEDGER_MAX) });
+  }).catch(() => { });
+  return ledgerQ;
+}
+
 /* ---------- native capture through Chrome's renderer (no scrolling and stitching) ---------- */
 // Runs in the page before a full-page capture: makes lazy images load and lets scroll-triggered content render,
 // then goes to the top so sticky headers sit where they belong. Bounded in time so endless pages can't hang it.
@@ -267,6 +282,7 @@ const b64blob = async (data, type = 'image/png') => (await fetch(`data:${type};b
 async function nativeCapture(tab, rect) {
   const T = { tabId: tab.id };
   await chrome.debugger.attach(T, '1.3');
+  logUse('Debugger', rect.why || 'Screenshot rendered at full size', tab.url);
   const send = (m, p) => chrome.debugger.sendCommand(T, m, p);
   try {
     // Attaching shows Chrome's "started debugging this browser" bar, which shrinks the page a moment later. Rendering while
@@ -362,7 +378,7 @@ async function capElement(tab) {
   if (!r) return null;
   try {
     await run(tab.id, isolateEl, [true]);
-    const n = await nativeCapture(tab, { x: r.x, y: r.y, w: r.w, h: r.h, vh: r.vh, minK: 2, transparent: true });
+    const n = await nativeCapture(tab, { x: r.x, y: r.y, w: r.w, h: r.h, vh: r.vh, minK: 2, transparent: true, why: 'Element screenshot' });
     return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, { element: r.label, ...(n.scaled ? { scaled: true } : {}) });
   } catch (e) {
     console.warn('Native capture unavailable: cropping the visible area instead', e);
@@ -382,6 +398,7 @@ async function capResponsive(tab) {
   const T = { tabId: tab.id }, send = (m, p) => chrome.debugger.sendCommand(T, m, p), shots = [];
   const was = await run(tab.id, () => scrollY).catch(() => 0);
   await chrome.debugger.attach(T, '1.3');
+  logUse('Debugger', 'Responsive screenshot (phone, tablet and desktop emulation)', tab.url);
   try {
     await sleep(350); // the "started debugging" bar resizes the page once
     for (const d of DEVICES) {
@@ -424,7 +441,7 @@ async function capRegion(tab) {
   if (!fits && !r.inner) {
     try {
       await run(tab.id, scrollTo2, [r.y]); // the selection's top at the top of the window: sticky bars appear once, where you'd expect them
-      const n = await nativeCapture(tab, { x: r.x + (r.sx || 0), y: r.y, w: r.w, h: r.h, vh: r.vh });
+      const n = await nativeCapture(tab, { x: r.x + (r.sx || 0), y: r.y, w: r.w, h: r.h, vh: r.vh, why: 'Select & scroll screenshot' });
       return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, n.scaled ? { scaled: true } : {});
     } catch (e) { console.warn('Native capture unavailable, stitching instead', e); }
     finally { await run(tab.id, scrollTo2, [r.off]).catch(() => { }); }
@@ -497,7 +514,7 @@ async function capFull(tab) {
     await prog(tab, 'start', 0, 'Loading the whole page…');
     await run(tab.id, prepPage, [6000, MAX_CSS_H]);
     await prog(tab, 'remove'); // never in the picture
-    n = await nativeCapture(tab, { full: true, vh: I.vh });
+    n = await nativeCapture(tab, { full: true, vh: I.vh , why: 'Full-page screenshot' });
   } catch (e) { console.warn('Native capture unavailable, stitching instead', e); }
   finally { await prog(tab, 'remove'); if (n) await run(tab.id, scrollTo2, [I.sy]).catch(() => { }); }
   if (n) return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, { ...(n.scaled ? { scaled: true } : {}), ...(n.cut ? { cut: true } : {}) });
@@ -687,6 +704,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   else if (m.type === 'push-tools') pushTools(m.tabId, m.cfg || {});
   else if (m.type === 'purge') purge();
   else if (m.type === 'card') cardAct(m);
+  else if (m.type === 'ledger') logUse(m.what, m.why, m.url);
   else if (m.type === 'studio-open' && sender.tab) chrome.storage.session.get('studioTabs').then(({ studioTabs = [] }) => chrome.storage.session.set({ studioTabs: [...new Set([...studioTabs, sender.tab.id])] }));
 });
 chrome.commands.onCommand.addListener(c => {
@@ -731,4 +749,4 @@ chrome.runtime.onInstalled.addListener(async () => { await migrate().catch(e => 
 chrome.alarms.onAlarm.addListener(a => a.name === 'purge' && purge());
 
 // Module workers have no implicit globals; expose the entry points the end-to-end tests drive.
-Object.assign(globalThis, { go, run, DB, migrate });
+Object.assign(globalThis, { go, run, DB, migrate, logUse });
