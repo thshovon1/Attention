@@ -343,8 +343,13 @@ function pickElement() {
     };
     const stop = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
     const move = e => { const el = document.elementFromPoint(e.clientX, e.clientY); if (ok(el) && el !== cur && !down.length) show(el); else if (ok(el) && !cur) show(el); };
+    // A path to find the element again (Update): its id if unique, otherwise tag and position up to the nearest ancestor with one.
+    const path = el => { const out = []; for (let e = el; e && e.nodeType === 1 && e !== document.documentElement; e = e.parentElement) {
+      if (e.id && document.querySelectorAll('#' + CSS.escape(e.id)).length === 1) { out.unshift('#' + CSS.escape(e.id)); break; }
+      const same = [...(e.parentElement?.children || [])].filter(x => x.tagName === e.tagName); out.unshift(e.tagName.toLowerCase() + (same.length > 1 ? `:nth-of-type(${same.indexOf(e) + 1})` : '')); }
+      return out.join(' > '); };
     const pick = () => { if (!cur) return; const r = cur.getBoundingClientRect(); cur.setAttribute('data-attn-pick', '');
-      done({ x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, vx: r.left, vy: r.top, vh: innerHeight, dpr: devicePixelRatio, label: name(cur) }); };
+      done({ x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, vx: r.left, vy: r.top, vh: innerHeight, dpr: devicePixelRatio, label: name(cur), sel: path(cur) }); };
     const key = e => {
       if (e.key === 'Escape') { stop(e); done(null); }
       else if (e.key === 'Enter') { stop(e); pick(); }
@@ -375,19 +380,58 @@ function isolateEl(on) {
 }
 async function capElement(tab) {
   const r = await run(tab.id, pickElement);
-  if (!r) return null;
+  return r ? capElementAt(tab, r) : null;
+}
+// Runs in the page: finds an element again by its path, marks it like the picker does, returns its box.
+function markElement(sel) {
+  let el = null; try { el = document.querySelector(sel); } catch { }
+  if (!el) return null;
+  el.scrollIntoView({ block: 'center', behavior: 'instant' }); el.setAttribute('data-attn-pick', '');
+  const r = el.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, vx: r.left, vy: r.top, vh: innerHeight, dpr: devicePixelRatio, sel };
+}
+async function capElementAt(tab, r) {
   try {
     await run(tab.id, isolateEl, [true]);
     const n = await nativeCapture(tab, { x: r.x, y: r.y, w: r.w, h: r.h, vh: r.vh, minK: 2, transparent: true, why: 'Element screenshot' });
-    return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, { element: r.label, ...(n.scaled ? { scaled: true } : {}) });
+    return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, { element: r.label, live: { mode: 'element', url: tab.url, sel: r.sel, label: r.label }, ...(n.scaled ? { scaled: true } : {}) });
   } catch (e) {
     console.warn('Native capture unavailable: cropping the visible area instead', e);
     await run(tab.id, isolateEl, [false]).catch(() => { });
     const { bmp } = await shot(tab.windowId), k = bmp.width / (await run(tab.id, () => innerWidth));
     const x = Math.max(0, r.vx * k), y = Math.max(0, r.vy * k), w = Math.min(bmp.width - x, r.w * k), h = Math.min(bmp.height - y, r.h * k);
     const c = new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); c.getContext('2d').drawImage(bmp, x, y, w, h, 0, 0, c.width, c.height);
-    return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, k, tab, c, { element: r.label });
+    return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, k, tab, c, { element: r.label, live: { mode: 'element', url: tab.url, sel: r.sel, label: r.label } });
   } finally { await run(tab.id, isolateEl, [false]).catch(() => { }); }
+}
+
+/* ---------- live screenshots ---------- */
+// Captures the same thing again from the page it came from: the same element (found by its path), the same scroll position, or
+// the whole page. A page that is already open is used as it is (never reloaded: you may have typed into it); otherwise it opens in
+// a new tab for the capture and closes again. The old picture is kept as a version (five at most); marks stay.
+const settle = async tabId => { for (let i = 0; i < 100; i++) { if ((await chrome.tabs.get(tabId)).status === 'complete') return; await sleep(200); } };
+async function refreshShot(id) {
+  const f = await DB.get(id); if (!f || !f.live) throw new Error('This screenshot doesn’t know which page it came from.');
+  const L = f.live, want = L.url.split('#')[0], [back] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  let tab = (await chrome.tabs.query({})).find(t => (t.url || '').split('#')[0] === want); const opened = !tab;
+  if (opened) tab = await chrome.tabs.create({ url: L.url, active: true, windowId: back?.windowId });
+  else { await chrome.tabs.update(tab.id, { active: true }); await chrome.windows.update(tab.windowId, { focused: true }); }
+  let nid = null;
+  try {
+    await settle(tab.id); await sleep(opened ? 700 : 250); tab = await chrome.tabs.get(tab.id);
+    nid = await withPrivacy(tab, async () => {
+      if (L.mode === 'element') { const r = await run(tab.id, markElement, [L.sel]); if (!r) throw new Error('That element isn’t on the page any more.'); return capElementAt(tab, { ...r, label: L.label }); }
+      if (L.mode === 'visible') { await run(tab.id, scrollTo2, [L.sy || 0]); return capVisible(tab); }
+      return capFull(tab);
+    });
+  } finally {
+    if (opened) await chrome.tabs.remove(tab.id).catch(() => { });
+    if (back) { await chrome.tabs.update(back.id, { active: true }).catch(() => { }); await chrome.windows.update(back.windowId, { focused: true }).catch(() => { }); }
+  }
+  const g = await DB.get(nid); await DB.del(nid);
+  f.versions = [{ src: f.src, thumb: f.thumb, w: f.w, h: f.h, at: f.updated || f.created }, ...(f.versions || [])].slice(0, 5);
+  Object.assign(f, { src: g.src, thumb: g.thumb, w: g.w, h: g.h, dpr: g.dpr, updated: Date.now() });
+  await DB.put(f);
+  return { ok: true, w: f.w, h: f.h };
 }
 
 /* ---------- the same page on a phone, a tablet and a desktop ---------- */
@@ -578,11 +622,13 @@ async function go(mode) {
     const { delay = 0 } = await chrome.storage.local.get('delay');
     if (okUrl(tab.url)) await run(tab.id, clearCards).catch(() => { }); // an old card must not end up in the new picture
     if (delay) await sleep(delay * 1000);
+    const sy = okUrl(tab.url) ? await run(tab.id, () => scrollY).catch(() => 0) : 0;
     let id, count = 1;
     if (mode === 'tabs') { const r = await capTabs(tab); if (!r) throw new Error('No tab in this window can be captured'); ({ id, count } = r); }
     else id = await withPrivacy(tab, () => ({ visible: capVisible, region: capRegion, full: capFull, element: capElement, responsive: capResponsive })[mode](tab));
     if (!id) return; // selection cancelled
     const f = await DB.get(id);
+    if ((mode === 'visible' || mode === 'full') && okUrl(tab.url)) { f.live = { mode, url: tab.url, sy }; await DB.put(f); }
     // The captured pixels themselves go to the clipboard: no padding, frame or other styling is ever added here.
     const { appearance: ui = {} } = await chrome.storage.local.get('appearance');
     const ok = await run(tab.id, attnCard, [{ id, b64: await b64(f.src), w: f.w, h: f.h, name: f.name, scaled: !!f.scaled, cut: !!f.cut, count, mode, ui }]).catch(() => false);
@@ -705,6 +751,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   else if (m.type === 'purge') purge();
   else if (m.type === 'card') cardAct(m);
   else if (m.type === 'ledger') logUse(m.what, m.why, m.url);
+  else if (m.type === 'refresh') { refreshShot(m.id).then(reply, e => reply({ ok: false, error: e.message })); return true; }
   else if (m.type === 'studio-open' && sender.tab) chrome.storage.session.get('studioTabs').then(({ studioTabs = [] }) => chrome.storage.session.set({ studioTabs: [...new Set([...studioTabs, sender.tab.id])] }));
 });
 chrome.commands.onCommand.addListener(c => {

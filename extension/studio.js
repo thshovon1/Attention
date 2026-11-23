@@ -57,6 +57,25 @@ const stageEl = $('#stage');
 new ResizeObserver(() => S.cur && drawSoon()).observe(stageEl);
 const handleSize = () => 10 / V.z; // handles stay 10 CSS px at any zoom
 
+/* ---------- live screenshots ---------- */
+// Update captures the same element or page again (see refreshShot in background.js); the previous picture becomes a version.
+async function updateFromPage() {
+  const f = S.cur; if (!f?.live) return;
+  toast(`Updating from ${(() => { try { return new URL(f.live.url).host; } catch { return 'the page'; } })()}…`, 60000);
+  await DB.put(f); // marks and looks are kept with the new picture
+  const r = await chrome.runtime.sendMessage({ type: 'refresh', id: f.id }).catch(e => ({ ok: false, error: e.message }));
+  if (!r?.ok) { toast(r?.error || 'Couldn’t update this screenshot'); return; }
+  const g = await DB.get(f.id); S.bmp[f.id]?.close?.(); delete S.bmp[f.id]; URL.revokeObjectURL(S.urls[f.id]); delete S.urls[f.id];
+  Object.assign(f, { src: g.src, thumb: g.thumb, w: g.w, h: g.h, dpr: g.dpr, versions: g.versions, updated: g.updated });
+  V.id = null; await select(f); buildStrip(); toast('Updated from the page');
+}
+// Compare with an earlier version: the version stands in as the "before" picture.
+function compareVersion(i = 0) {
+  const f = S.cur, v = f?.versions?.[i]; if (!v) return;
+  compareWith({ id: f.id + '~v' + i, name: `${f.name} (earlier)`, src: v.src, w: v.w, h: v.h, settings: null, annotations: [] });
+}
+const ago2 = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+
 /* ---------- colours ---------- */
 // Click the picture to pick a colour (the exact pixel of the original, not the scaled preview); a loupe shows the pixels under the
 // pointer. Picked colours are kept (12) across sessions; the two newest are checked for WCAG contrast.
@@ -601,9 +620,10 @@ document.addEventListener('keydown', e => {
   else if (!mod && !e.altKey && S.cur) { const t = TOOLS.find(x => x[2].toLowerCase() === k); if (t) { e.preventDefault(); setTool(t[0]); } }
 });
 
+$('#info').addEventListener('click', e => { if (e.target.id === 'upd') { e.preventDefault(); updateFromPage(); } });
 function paintInfo() {
   const f = S.cur; if (!f) { $('#info').innerHTML = ''; return; }
-  const line = f.pinned ? 'Pinned: kept in this browser' : 'Temporary copy. Pin to keep it here.';
+  const line = (f.pinned ? 'Pinned: kept in this browser' : 'Temporary copy. Pin to keep it here.') + (f.live ? ` · <a href="#" id="upd">Update from the page</a>${f.versions?.length ? ` · ${f.versions.length} earlier version${f.versions.length > 1 ? 's' : ''}` : ''}` : '');
   $('#info').innerHTML = `<b>${esc(f.name)}</b>${f.w} × ${f.h} px · ${S.frames.length} frame${S.frames.length > 1 ? 's' : ''}${f.cut ? ' · endless page cut at 80,000 px' : f.scaled ? ' · long page scaled to fit' : ''}<br>${line}`;
 }
 function showImport() {
@@ -627,7 +647,7 @@ chrome.runtime.sendMessage({ type: 'studio-open' }).catch(() => { });
 chrome.storage.local.get('shotFmt').then(({ shotFmt }) => { if (shotFmt && FMT[shotFmt]) $('#fmt').value = shotFmt; load(); });
 
 // Hooks for the end-to-end tests (module scope is not global).
-Object.assign(globalThis, { S, LOOK, draw, V, compareWith, contrast });
+Object.assign(globalThis, { S, LOOK, draw, V, compareWith, contrast, updateFromPage, compareVersion, select });
 
 /* ---------- command palette ---------- */
 const clickable = sel => { const b = $(sel); return b && !b.disabled && !b.hidden; };
@@ -641,6 +661,10 @@ initPalette({
       .map(([sel, title, ic, keys]) => ({ id: 'studio' + sel, title, group: 'Studio', icon: ic, keys, hidden: !clickable(sel) || (!S.cur && sel !== '#imp'), run: () => $(sel).click() })),
     ...(S.cur ? S.frames.filter(f => f !== S.cur).map(f => ({ id: 'cmp-' + f.id, title: `Compare with “${f.name}”`, sub: `${f.w} × ${f.h} · marks what changed in this screenshot since that one`,
       group: 'Compare', icon: 'image', thumb: f.thumb || f.src, kw: 'diff difference before after changes compare', transient: true, run: () => compareWith(f) })) : []),
+    { id: 'live-update', title: 'Update from the page', sub: S.cur?.live ? `Capture ${S.cur.live.mode === 'element' ? S.cur.live.label : S.cur.live.mode === 'full' ? 'the full page' : 'the same view'} again from ${S.cur.live.url}` : '',
+      group: 'Live', icon: 'redo', kw: 'refresh recapture live again update latest', hidden: !S.cur?.live, run: updateFromPage },
+    ...(S.cur?.versions || []).map((v, i) => ({ id: 'live-cmp-' + i, title: i ? `Compare with the version from ${ago2(v.at)}` : 'Compare with the previous version', sub: `${v.w} × ${v.h} · ${ago2(v.at)}`,
+      group: 'Live', icon: 'image', kw: 'diff changes since before after version', transient: true, run: () => compareVersion(i) })),
     ...[['fit', 'Zoom to fit', [MOD, '0']], ['width', 'Zoom to fill the width', [MOD, '2']], ['actual', 'Zoom to actual pixels', [MOD, '1']]].map(([m, title, keys]) =>
       ({ id: 'zoom-' + m, title, group: 'View', icon: 'search', keys, kw: 'zoom view 100% fit scale', hidden: !S.cur, run: () => viewTo(m) })),
     { id: 'col-pick', title: 'Pick a colour from the picture', group: 'Colours', icon: 'look', kw: 'eyedropper color colour contrast wcag hex', hidden: !S.cur, run: () => { S.tab = 'colors'; buildRail(); buildPanel(); draw(); } },
