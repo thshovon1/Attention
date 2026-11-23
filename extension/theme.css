@@ -1,0 +1,45 @@
+/* Attention 1.0 — "Watermelon Sorbet" interface theme, shared by every extension page.
+   Palette: Dark Teal #073B4C (anchor), Ocean Blue #118AB2 (primary actions), Emerald #06D6A0 (success),
+   Royal Gold #FFD166 (attention / paused), Bubblegum Pink #EF476F (recording / errors). Neutrals are teal-tinted greys. */
+:root{
+  --teal:#073B4C;--blue:#118AB2;--blue-hi:#1497C2;--blue-lo:rgba(17,138,178,.16);--emerald:#06D6A0;--gold:#FFD166;--pink:#EF476F;
+  --bg:#06171D;--panel:#0A2028;--raise:#0F2B35;--hi:#143542;--line:#1A3B47;--line-hi:#25505F;
+  --text:#EAF3F6;--soft:#C3D6DD;--mute:#83A3AF;
+  --acc:var(--blue);
+  --r-sm:7px;--r:10px;--r-lg:14px;
+  --shadow:0 1px 2px rgba(0,0,0,.25),0 8px 24px rgba(1,14,19,.35);
+  --font:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 var(--font)}
+[hidden]{display:none!important}
+::selection{background:var(--blue-lo)}
+a{color:var(--blue-hi)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* buttons */
+.btn,button.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font:500 13px/1 var(--font);color:var(--text);background:var(--raise);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 13px;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s;white-space:nowrap}
+.btn:hover{background:var(--hi);border-color:var(--line-hi)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--blue-hi);border-color:var(--blue-hi)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--soft)}
+.btn.ghost:hover{background:var(--raise);color:var(--text)}
+.btn.danger{color:#FF8FA8}.btn.danger:hover{background:rgba(239,71,111,.12);border-color:rgba(239,71,111,.4)}
+/* form controls */
+.field,select.field,input.field{width:100%;font:13px var(--font);color:var(--text);background:var(--raise);border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 11px;transition:border-color .15s,box-shadow .15s}
+.field:hover{border-color:var(--line-hi)}
+.field:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-lo)}
+/* toggle switch: <label class="toggle"><input type="checkbox"><i></i></label> */
+.toggle{position:relative;display:inline-block;flex:none;cursor:pointer}
+.toggle input{position:absolute;opacity:0;width:1px;height:1px}
+.toggle i{display:block;width:34px;height:20px;border-radius:20px;background:var(--line-hi);transition:background .18s}
+.toggle i::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s var(--ease)}
+.toggle input:checked+i{background:var(--blue)}
+.toggle input:checked+i::after{transform:translateX(14px)}
+.toggle input:focus-visible+i{outline:2px solid var(--gold);outline-offset:2px}
+kbd{font:600 10.5px/1 var(--font);color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:3px 5px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001s!important;transition-duration:.001s!important}}

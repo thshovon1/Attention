@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;font:16px sans-serif}
+header{position:sticky;top:0;height:60px;background:rgb(255,0,255);z-index:5}
+.fixedbtn{position:fixed;right:10px;bottom:10px;width:50px;height:50px;background:rgb(0,255,255);z-index:5}
+.band{height:400px}
+</style></head><body><header>HEADER</header><div class="fixedbtn"></div>
+<script>for (let i = 0; i < 20; i++) { const d = document.createElement('div'); d.className = 'band'; d.style.background = `rgb(${i*12},${100},${200-i*8})`; document.body.append(d); }</script>
+</body></html>

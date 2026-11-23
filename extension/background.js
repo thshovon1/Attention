@@ -1,0 +1,586 @@
+importScripts('db.js', 'wallpapers.js', 'look.js');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const okUrl = u => /^(https?|file):/.test(u || '');
+let lastShot = 0;
+async function shot(winId) {
+  const wait = 600 - (Date.now() - lastShot);
+  if (wait > 0) await sleep(wait);
+  const d = await chrome.tabs.captureVisibleTab(winId, { format: 'png' });
+  lastShot = Date.now();
+  const blob = await (await fetch(d)).blob();
+  return { blob, bmp: await createImageBitmap(blob) };
+}
+const run = (tabId, func, args = []) => chrome.scripting.executeScript({ target: { tabId }, func, args }).then(r => r[0].result);
+const inject = tabId => chrome.scripting.executeScript({ target: { tabId }, files: ['tools.js'] });
+
+/* ---------- functions that run inside the page ---------- */
+function pageInfo() {
+  const se = document.scrollingElement || document.documentElement;
+  const I = { dpr: devicePixelRatio, vw: innerWidth, vh: innerHeight, sy: scrollY, h: se.scrollHeight };
+  if (I.h <= I.vh + 4) { // the window itself doesn't scroll: look for an app panel that does (mail, chat, docs, or a scrolling <body>)
+    let el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    while (el && el !== document.documentElement) {
+      const o = getComputedStyle(el).overflowY, r = el.getBoundingClientRect();
+      if (/(auto|scroll|overlay)/.test(o) && el.scrollHeight > el.clientHeight + 40 && r.width * r.height > innerWidth * innerHeight * .2) {
+        window.__attnScroller = el;
+        I.inner = { x: r.left + el.clientLeft, y: r.top + el.clientTop, w: el.clientWidth, h: el.clientHeight, sh: el.scrollHeight, st: el.scrollTop };
+        break;
+      }
+      el = el.parentElement;
+    }
+  }
+  return I;
+}
+// Drag to select. For screenshots (not recording areas) the selection can grow past the screen like Edge's web capture:
+// scroll with the wheel, or drag to the top or bottom edge, while selecting.
+function pickRegion(withVw) {
+  return new Promise(res => {
+    const o = document.createElement('div'); o.dataset.attn = '1';
+    o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;cursor:crosshair;background:rgba(7,59,76,.28);user-select:none;overscroll-behavior:none';
+    const b = document.createElement('div');
+    b.style.cssText = 'position:fixed;display:none;border:2px solid #118AB2;border-radius:3px;background:rgba(17,138,178,.12);pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.25)';
+    const t = document.createElement('div');
+    t.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);font:500 13px system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#F2F7F9;background:#073B4C;padding:8px 14px;border-radius:10px;pointer-events:none;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.35)';
+    const hint = withVw ? 'Drag to choose the area to record. Esc to cancel.' : 'Drag to select. Keep scrolling, or drag to the edge, to capture more than the screen. Esc to cancel.';
+    t.textContent = hint;
+    o.append(b, t); document.documentElement.append(o);
+    const scrollable = el => { for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) { const s = getComputedStyle(el).overflowY; if (/(auto|scroll|overlay)/.test(s) && el.scrollHeight > el.clientHeight + 4) return el; } return null; };
+    const under = (x, y) => { o.style.pointerEvents = 'none'; const el = document.elementFromPoint(x, y); o.style.pointerEvents = ''; return el; };
+    let sc = null, ax = 0, ay = 0, mx = 0, my = 0, dragging = false, raf = 0, r = null;
+    const off = () => sc ? sc.scrollTop : scrollY;
+    const view = () => { if (!sc) return { top: 0, h: innerHeight }; const q = sc.getBoundingClientRect(); return { top: q.top + sc.clientTop, h: sc.clientHeight }; };
+    const paint = () => {
+      const f = off(), y1 = Math.min(ay, my + f), y2 = Math.max(ay, my + f), x1 = Math.min(ax, mx), x2 = Math.max(ax, mx);
+      r = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+      Object.assign(b.style, { left: x1 + 'px', top: y1 - f + 'px', width: r.w + 'px', height: r.h + 'px' });
+      t.textContent = Math.round(r.w) + ' × ' + Math.round(r.h) + (r.h > view().h ? '  ·  scrolling capture' : '');
+    };
+    const move = dy => { if (sc) sc.scrollTop += dy; else window.scrollBy({ top: dy, behavior: 'instant' }); paint(); };
+    const edge = () => { // auto-scroll while the pointer is held near the top or bottom edge
+      if (!dragging) return; const v = view(), lo = v.top + 24, hi = v.top + v.h - 24;
+      const d = my > hi ? my - hi : my < lo && off() > 0 ? my - lo : 0;
+      if (d) move(Math.sign(d) * Math.min(48, 6 + Math.abs(d) * .8));
+      raf = requestAnimationFrame(edge);
+    };
+    const done = v => { dragging = false; cancelAnimationFrame(raf); window.removeEventListener('keydown', key, true); o.remove(); setTimeout(() => res(v), 160); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); done(null); } };
+    window.addEventListener('keydown', key, true);
+    o.onmousedown = e => {
+      if (e.button !== 0) return;
+      sc = withVw ? null : scrollable(under(e.clientX, e.clientY));
+      ax = mx = e.clientX; my = e.clientY; ay = e.clientY + (withVw ? 0 : off()); dragging = true;
+      b.style.display = 'block'; if (!withVw) { paint(); edge(); } e.preventDefault();
+    };
+    o.onmousemove = e => {
+      mx = e.clientX; my = e.clientY; if (!dragging) return;
+      if (withVw) { r = { x: Math.min(ax, mx), y: Math.min(ay, my), w: Math.abs(mx - ax), h: Math.abs(my - ay) }; Object.assign(b.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); t.textContent = Math.round(r.w) + ' × ' + Math.round(r.h); }
+      else paint();
+    };
+    if (!withVw) o.addEventListener('wheel', e => {
+      e.preventDefault();
+      const dy = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1);
+      if (dragging) return move(dy);
+      const el = scrollable(under(e.clientX, e.clientY)); if (el) el.scrollTop += dy; else window.scrollBy({ top: dy, behavior: 'instant' });
+    }, { passive: false });
+    o.onmouseup = () => {
+      if (!dragging) return;
+      const min = withVw ? 24 : 4;
+      if (!r || r.w <= min || r.h <= min) return done(null);
+      if (withVw) return done({ ...r, dpr: devicePixelRatio, vw: innerWidth, vh: innerHeight });
+      if (sc) window.__attnScroller = sc;
+      done({ ...r, dpr: devicePixelRatio, vw: innerWidth, vh: innerHeight, inner: !!sc, off: off(), view: view(), sx: scrollX });
+    };
+  });
+}
+function hideFixed() {
+  const a = [];
+  document.querySelectorAll('*').forEach(el => {
+    if (el.closest('[data-attn]')) return; // keep Attention's own privacy blur visible
+    const p = getComputedStyle(el).position;
+    if (p === 'fixed' || p === 'sticky') { a.push([el, el.style.getPropertyValue('visibility'), el.style.getPropertyPriority('visibility')]); el.style.setProperty('visibility', 'hidden', 'important'); }
+  });
+  window.__sr = a;
+}
+function restoreFixed() { (window.__sr || []).forEach(([el, v, p]) => el.style.setProperty('visibility', v || '', p || '')); window.__sr = null; }
+async function scrollTo2(y) { scrollTo({ top: y, behavior: 'instant' }); await new Promise(r => setTimeout(r, 180)); return scrollY; }
+async function scrollInner(y) { const el = window.__attnScroller; if (!el) return 0; el.scrollTo({ top: y, behavior: 'instant' }); await new Promise(r => setTimeout(r, 180)); return el.scrollTop; }
+
+/* ---------- in-page cards: progress while capturing, and the result afterwards ---------- */
+// Progress card for long captures, with Stop & save. It is hidden for every shot, so it never appears in the picture.
+function progressCard(cmd, pct, text) {
+  let h = document.querySelector('[data-attn-prog]');
+  if (cmd === 'remove') { h && h.remove(); return false; }
+  if (cmd === 'start') { window.__attnStop = false; h && h.remove(); h = null; }
+  if (!h) {
+    h = document.createElement('div'); h.dataset.attn = '1'; h.dataset.attnProg = '1';
+    h.style.cssText = 'all:initial;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483647;font:500 13px system-ui,sans-serif;color:#F2F7F9;background:#073B4C;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:9px 10px 9px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 12px 32px rgba(3,24,31,.38)';
+    const t = document.createElement('span'), bar = document.createElement('i'), fill = document.createElement('b'), stop = document.createElement('button');
+    bar.style.cssText = 'all:initial;display:block;width:140px;height:5px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden';
+    fill.style.cssText = 'all:initial;display:block;height:100%;width:0;background:#06D6A0;border-radius:5px;transition:width .2s';
+    stop.textContent = 'Stop & save'; stop.style.cssText = 'all:initial;font:600 12px system-ui,sans-serif;color:#fff;background:#118AB2;border-radius:7px;padding:6px 10px;cursor:pointer';
+    stop.onclick = () => { window.__attnStop = true; stop.textContent = 'Saving…'; };
+    bar.append(fill); h.append(t, bar, stop); document.documentElement.append(h);
+  }
+  if (cmd === 'hide') { h.style.display = 'none'; return !!window.__attnStop; } // display, not visibility: its parts reset visibility
+  h.style.display = 'flex'; h.children[0].textContent = text || 'Capturing…'; h.children[1].firstChild.style.width = Math.round(pct * 100) + '%';
+  return !!window.__attnStop;
+}
+function clearCards() { document.querySelectorAll('[data-attn-card],[data-attn-prog]').forEach(e => e.remove()); }
+// The result card: the shot is already on the clipboard; Open in Editor, Download and Pin are one press away. Nothing opens by itself.
+// Returns 'copied' when the clipboard write really succeeded, 'shown' when only the card could be shown.
+async function attnCard(o) {
+  document.querySelectorAll('[data-attn-card]').forEach(e => e.remove());
+  const bin = atob(o.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const blob = new Blob([u8], { type: 'image/png' });
+  const copyNow = async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true; } catch { return false; } };
+  const host = document.createElement('div'); host.dataset.attn = '1'; host.dataset.attnCard = '1';
+  host.style.cssText = 'all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483647';
+  const root = host.attachShadow({ mode: 'closed' }), css = new CSSStyleSheet();
+  css.replaceSync(`*{box-sizing:border-box;margin:0;font-family:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif}
+  .c{width:312px;background:#073B4C;color:#F2F7F9;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:10px;box-shadow:0 12px 32px rgba(3,24,31,.38),0 2px 6px rgba(3,24,31,.25);animation:in .2s cubic-bezier(.2,.8,.2,1)}
+  @keyframes in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+  .top{display:flex;gap:10px;align-items:center}canvas{width:60px;height:40px;border-radius:6px;background:#04252F;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+  .m{flex:1;min-width:0}.t{font-size:13px;font-weight:600;line-height:1.3;display:flex;gap:7px;align-items:center}
+  .t i{width:7px;height:7px;border-radius:50%;background:#06D6A0;flex:none;box-shadow:0 0 0 3px rgba(6,214,160,.18)}.t.w i{background:#FFD166;box-shadow:0 0 0 3px rgba(255,209,102,.18)}
+  .s{font-size:11.5px;color:#9DBFCB;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .x{all:unset;cursor:pointer;color:#9DBFCB;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;align-self:flex-start;font-size:16px;line-height:1}
+  .x:hover{color:#fff;background:rgba(255,255,255,.08)}
+  .row{display:flex;gap:6px;margin-top:10px}
+  .row button{all:unset;box-sizing:border-box;cursor:pointer;font-size:12px;font-weight:600;padding:7px 10px;border-radius:7px;color:#DCEAEF;background:rgba(255,255,255,.07);transition:background .15s,color .15s;text-align:center}
+  .row button:hover{background:rgba(255,255,255,.13);color:#fff}.row button:focus-visible{outline:2px solid #FFD166;outline-offset:1px}
+  .row button.p{flex:1;background:#118AB2;color:#fff}.row button.p:hover{background:#1497C2}`);
+  root.adoptedStyleSheets = [css];
+  const mk = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+  const c = mk('div', 'c'), top = mk('div', 'top'), th = mk('canvas'), m = mk('div', 'm'), title = mk('div', 't'), sub = mk('div', 's'), x = mk('button', 'x', '×'), row = mk('div', 'row');
+  c.setAttribute('role', 'status'); x.title = 'Close'; x.setAttribute('aria-label', 'Close');
+  th.width = 120; th.height = 80; title.append(mk('i'), mk('span', '', 'Copying…'));
+  const extra = (o.count > 1 ? ` · ${o.count} tabs saved` : '') + (o.cut ? ' · cut at 80,000 px' : o.scaled ? ' · scaled to fit' : '');
+  sub.textContent = `${o.w} × ${o.h}${extra}`; sub.title = o.name; m.append(title, sub); top.append(th, m, x);
+  const btn = (txt, act, cls) => { const b = mk('button', cls || '', txt); b.onclick = () => act(b); row.append(b); return b; };
+  const send = act => { try { chrome.runtime.sendMessage({ type: 'card', act, id: o.id }); } catch { } };
+  const say = (ok, text) => { title.className = 't' + (ok ? '' : ' w'); title.lastChild.textContent = text; };
+  btn('Open in Editor', () => { send('edit'); close(); }, 'p');
+  const copyB = btn('Copy', async () => { const ok = await copyNow(); say(ok, ok ? 'Copied to clipboard' : 'This page blocked the clipboard. Use Download.'); if (ok) { copyB.hidden = true; send('copied'); } hold(); });
+  copyB.hidden = true; copyB.style.display = 'none';
+  btn('Download', () => { send('download'); say(true, 'Download started'); hold(); });
+  const keep = btn('Pin', () => { send('keep'); keep.textContent = 'Pinned'; hold(); });
+  keep.title = 'Keep it in Studio; pinned shots are never cleared automatically';
+  c.append(top, row); root.append(c); document.documentElement.append(host);
+  createImageBitmap(blob).then(b => { const g = th.getContext('2d'), s = Math.max(120 / b.width, 80 / b.height); g.drawImage(b, (120 - b.width * s) / 2, 0, b.width * s, b.height * s); b.close(); }).catch(() => { });
+  let timer = 0; const close = () => { clearTimeout(timer); host.remove(); };
+  const hold = (ms = 8000) => { clearTimeout(timer); timer = setTimeout(close, ms); };
+  x.onclick = close; c.onmouseenter = () => clearTimeout(timer); c.onmouseleave = () => hold(4000);
+  const ok = await copyNow();
+  if (ok) say(true, 'Copied to clipboard');
+  else { say(false, 'Saved, but not copied. Press Copy.'); copyB.hidden = false; copyB.style.display = ''; }
+  hold();
+  return ok ? 'copied' : 'shown';
+}
+
+/* ---------- screenshots ---------- */
+async function store(blob, w, h, dpr, tab, bmp, extra = {}) {
+  const id = uid(), { save = {} } = await chrome.storage.local.get('save');
+  const name = makeName(save.pattern, { url: tab.url, title: tab.title, kind: 'Screenshot' });
+  const thumb = await makeThumb(bmp || blob).catch(() => null);
+  await DB.put({ id, name, src: blob, thumb, w, h, dpr, title: tab.title || '', url: tab.url || '', created: Date.now(), settings: null, annotations: [], ...extra });
+  return id;
+}
+async function openStudio(id) {
+  const base = chrome.runtime.getURL('studio.html');
+  const [t] = await chrome.tabs.query({ url: base });
+  if (t) { await chrome.tabs.update(t.id, { url: base + '#' + id, active: true }); await chrome.windows.update(t.windowId, { focused: true }); }
+  else await chrome.tabs.create({ url: base + '#' + id });
+}
+async function capVisible(tab) {
+  const I = await run(tab.id, pageInfo).catch(() => ({ dpr: 1 }));
+  const { blob, bmp } = await shot(tab.windowId);
+  return store(blob, bmp.width, bmp.height, I.dpr || 1, tab, bmp);
+}
+const MAXH = 30000, MAXW = 16384, MAXPX = 8e7; // output limits that keep memory sane; bigger captures are scaled down to fit, not cut
+const MAX_CSS_H = 80000; // endless (infinite-scroll) pages stop here
+const TILE = 8000; // tallest piece Chrome renders in one go without hitting GPU texture limits
+const prog = (tab, cmd, pct, text) => run(tab.id, progressCard, [cmd, pct || 0, text || '']).catch(() => false);
+// Copies the part that was captured into a canvas of exactly that height (used after Stop & save).
+function trimTo(c, h) { if (h >= c.height) return c; const o = new OffscreenCanvas(c.width, Math.max(1, h)); o.getContext('2d').drawImage(c, 0, 0); return o; }
+const fitScale = (w, h, dpr) => Math.min(1, MAXH / (h * dpr), MAXW / (w * dpr), Math.sqrt(MAXPX / (w * h * dpr * dpr)));
+
+/* ---------- native capture through Chrome's renderer (no scrolling and stitching) ---------- */
+// Runs in the page before a full-page capture: makes lazy images load and lets scroll-triggered content render,
+// then goes to the top so sticky headers sit where they belong. Bounded in time so endless pages can't hang it.
+async function prepPage(maxMs, maxH) {
+  const t0 = performance.now(), wait = ms => new Promise(r => setTimeout(r, ms)), left = () => maxMs - (performance.now() - t0);
+  const H = () => Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+  const stop = () => !!window.__attnStop;
+  const go = y => window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+  document.querySelectorAll('img[loading="lazy"],iframe[loading="lazy"]').forEach(e => { e.loading = 'eager'; });
+  const step = Math.max(200, Math.round(innerHeight * .85));
+  for (let y = step; y < Math.min(H(), maxH) && left() > 0 && !stop(); y += step) { go(y); await wait(70); }
+  if (!stop()) { go(Math.min(H(), maxH)); await wait(200); }
+  const pend = [...document.images].filter(i => i.currentSrc && !i.complete);
+  if (pend.length && !stop()) await Promise.race([
+    Promise.all(pend.map(i => new Promise(r => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); }))),
+    wait(Math.max(400, Math.min(3000, left())))]);
+  await Promise.race([Promise.all([...document.images].filter(i => i.complete && i.naturalWidth).slice(0, 400).map(i => i.decode().catch(() => { }))), wait(800)]);
+  go(0);
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  await wait(250); // scroll-linked headers and fade-ins settle
+  return { h: H(), stopped: stop() };
+}
+const b64blob = async (data, type = 'image/png') => (await fetch(`data:${type};base64,` + data)).blob();
+// Captures a rectangle of the page in document (CSS pixel) coordinates straight from Chrome's renderer, the way
+// DevTools' "Capture full size screenshot" does. Tall areas are rendered in a few large pieces and laid together;
+// nothing moves on the page in between, so there are no seams, repeats or missing strips.
+async function nativeCapture(tab, rect) {
+  const T = { tabId: tab.id };
+  await chrome.debugger.attach(T, '1.3');
+  const send = (m, p) => chrome.debugger.sendCommand(T, m, p);
+  try {
+    // Attaching shows Chrome's "started debugging this browser" bar, which shrinks the page a moment later. Rendering while
+    // that resize is under way repeats the visible area, so wait until the page size has changed and settled (or clearly won't).
+    const size = async () => (await send('Runtime.evaluate', { expression: '[innerWidth, innerHeight, devicePixelRatio]', returnByValue: true })).result.value;
+    let v = await size(), same = 0;
+    const was = rect.vh || v[1], t0 = Date.now();
+    for (let moved = v[1] !== was; Date.now() - t0 < 1500;) {
+      await sleep(50); const n = await size();
+      if (n[0] !== v[0] || n[1] !== v[1]) { moved = true; same = 0; v = n; continue; }
+      if (++same >= (moved ? 4 : 14)) break; // settled for 200 ms after a change, or 700 ms with no bar at all
+    }
+    await new Promise(r => setTimeout(r, 50));
+    const dpr = +v[2] || 1;
+    let { x, y, w, h } = rect;
+    if (rect.full) {
+      const M = await send('Page.getLayoutMetrics'), cs = M.cssContentSize || M.contentSize, lv = M.cssLayoutViewport || M.layoutViewport;
+      x = 0; y = 0; w = lv.clientWidth; h = Math.ceil(cs.height);
+    }
+    const cut = h > MAX_CSS_H; h = Math.min(h, MAX_CSS_H); w = Math.max(1, Math.floor(w)); h = Math.max(1, Math.floor(h));
+    const scale = fitScale(w, h, dpr), k = dpr * scale, outW = Math.max(1, Math.round(w * k)), outH = Math.max(1, Math.round(h * k));
+    const shotAt = async (yy, hh) => b64blob((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, fromSurface: true,
+      clip: { x, y: yy, width: w, height: hh, scale } })).data);
+    if (outH <= TILE) { // one piece: the PNG Chrome made is the result, pixel for pixel
+      const blob = await shotAt(y, h), bmp = await createImageBitmap(blob);
+      return { blob, bmp, w: bmp.width, h: bmp.height, eff: k, scaled: scale < 1, cut };
+    }
+    const c = new OffscreenCanvas(outW, outH), ctx = c.getContext('2d'), step = Math.max(64, Math.floor(TILE / k));
+    for (let o = 0; o < h; o += step) {
+      const hh = Math.min(step, h - o), bmp = await createImageBitmap(await shotAt(y + o, hh));
+      const dy = Math.round(o * k), dh = Math.round((o + hh) * k) - dy; // integer edges: pieces meet exactly
+      ctx.drawImage(bmp, 0, 0, bmp.width, bmp.height, 0, dy, outW, dh); bmp.close();
+    }
+    return { blob: await c.convertToBlob({ type: 'image/png' }), bmp: c, w: outW, h: outH, eff: k, scaled: scale < 1, cut };
+  } finally { await chrome.debugger.detach(T).catch(() => { }); }
+}
+
+/* ---------- scroll-and-stitch, for scrolling panels and when the native path isn't available ---------- */
+// Captures the selection. If it is taller than what is on screen, it is rendered natively; panels that scroll on their own are stitched.
+async function capRegion(tab) {
+  const r = await run(tab.id, pickRegion, [false]);
+  if (!r) return null;
+  const vH = r.view.h, fits = r.y >= r.off && r.y + r.h <= r.off + vH;
+  if (!fits && !r.inner) {
+    try {
+      await run(tab.id, scrollTo2, [r.y]); // the selection's top at the top of the window: sticky bars appear once, where you'd expect them
+      const n = await nativeCapture(tab, { x: r.x + (r.sx || 0), y: r.y, w: r.w, h: r.h, vh: r.vh });
+      return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, n.scaled ? { scaled: true } : {});
+    } catch (e) { console.warn('Native capture unavailable, stitching instead', e); }
+    finally { await run(tab.id, scrollTo2, [r.off]).catch(() => { }); }
+  }
+  return stitchRegion(tab, r);
+}
+async function stitchRegion(tab, r) {
+  const scrollFn = r.inner ? scrollInner : scrollTo2, vTop = r.view.top, vH = r.view.h;
+  const fits = r.y >= r.off && r.y + r.h <= r.off + vH; // already fully on screen: one shot, nothing moves
+  let c, ctx, eff = 1, s = 1, target = fits ? r.off : r.y, last = -1, hidden = false, done = 0;
+  if (!fits) await prog(tab, 'start', 0, 'Capturing your selection…');
+  try {
+    for (let n = 0; n < 400; n++) {
+      if (!fits && await prog(tab, 'hide')) break;
+      const sy = fits ? r.off : await run(tab.id, scrollFn, [target]);
+      if (!fits) await sleep(250);
+      const { bmp } = await shot(tab.windowId);
+      if (!c) { eff = bmp.width / r.vw; s = fitScale(r.w, r.h, eff); c = new OffscreenCanvas(Math.max(1, Math.round(r.w * eff * s)), Math.max(1, Math.round(r.h * eff * s))); ctx = c.getContext('2d'); }
+      const a = Math.max(r.y, sy), z = Math.min(r.y + r.h, sy + vH);
+      if (z > a) {
+        const srcY = Math.round((vTop + a - sy) * eff), hh = Math.min(Math.round((z - a) * eff), bmp.height - srcY), w = Math.round(r.w * eff);
+        const dy = Math.round((a - r.y) * eff * s);
+        ctx.drawImage(bmp, Math.round(r.x * eff), srcY, w, hh, 0, dy, Math.round(w * s), Math.round(hh * s)); done = Math.max(done, dy + Math.round(hh * s));
+      }
+      bmp.close();
+      if (z >= r.y + r.h - .5 || sy <= last) break;
+      if (!fits && await prog(tab, 'show', (z - r.y) / r.h, `Capturing… ${Math.round((z - r.y) / r.h * 100)}%`)) break;
+      if (!hidden) { await run(tab.id, hideFixed); hidden = true; } // sticky headers would repeat in every piece
+      last = sy; target = z;
+    }
+  } finally {
+    if (hidden) await run(tab.id, restoreFixed).catch(() => { });
+    if (!fits) { await prog(tab, 'remove'); await run(tab.id, scrollFn, [r.off]).catch(() => { }); } // back to where you left the page
+  }
+  if (!c) throw new Error('Nothing was captured');
+  c = trimTo(c, done || c.height);
+  return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, eff * s, tab, c, s < 1 ? { scaled: true } : {});
+}
+// Scrolls and stitches. Each step advances by the height actually captured, so there are no gaps or overlaps.
+async function stitch(tab, total, scrollFn, crop, outW) {
+  let c, ctx, eff = 1, s = 1, y = 0, last = -1, done = 0;
+  await prog(tab, 'start', 0, 'Capturing the page…');
+  try {
+    for (let n = 0; n < 400; n++) {
+      if (await prog(tab, 'hide')) break;
+      const sy = await run(tab.id, scrollFn, [y]);
+      await sleep(250);
+      const { bmp } = await shot(tab.windowId);
+      if (!c) { eff = crop.eff(bmp); s = fitScale(outW, total, eff); c = new OffscreenCanvas(Math.max(1, Math.round(outW * eff * s)), Math.max(1, Math.round(total * eff * s))); ctx = c.getContext('2d'); await run(tab.id, hideFixed); }
+      const [x0, y0, w0, h0] = crop.rect(bmp, eff), dy = Math.round(sy * eff * s);
+      if (dy >= c.height) { bmp.close(); break; }
+      ctx.drawImage(bmp, x0, y0, w0, h0, 0, dy, Math.round(w0 * s), Math.round(h0 * s)); done = Math.max(done, Math.round(dy + h0 * s)); bmp.close();
+      const seen = h0 / eff;
+      if (sy + seen >= total - 1 || sy <= last) break;
+      if (await prog(tab, 'show', (sy + seen) / total, `Capturing the page… ${Math.round((sy + seen) / total * 100)}%`)) break;
+      last = sy; y = sy + seen;
+    }
+  } finally { await run(tab.id, restoreFixed).catch(() => { }); await prog(tab, 'remove'); }
+  if (!c) throw new Error('Nothing was captured');
+  c = trimTo(c, Math.min(done, c.height)); c.scaled = s < 1; c.eff = eff * s;
+  return c;
+}
+// Full page: the whole document, loaded and rendered natively. Falls back to stitching only if Chrome refuses the native path
+// (for example while DevTools is open on the tab).
+async function capFull(tab) {
+  const I = await run(tab.id, pageInfo);
+  if (I.inner) return capInner(tab, I);
+  let n = null;
+  try {
+    await prog(tab, 'start', 0, 'Loading the whole page…');
+    await run(tab.id, prepPage, [6000, MAX_CSS_H]);
+    await prog(tab, 'remove'); // never in the picture
+    n = await nativeCapture(tab, { full: true, vh: I.vh });
+  } catch (e) { console.warn('Native capture unavailable, stitching instead', e); }
+  finally { await prog(tab, 'remove'); if (n) await run(tab.id, scrollTo2, [I.sy]).catch(() => { }); }
+  if (n) return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, { ...(n.scaled ? { scaled: true } : {}), ...(n.cut ? { cut: true } : {}) });
+  return stitchFull(tab, I);
+}
+async function stitchFull(tab, I) {
+  const css = { target: { tabId: tab.id }, css: '::-webkit-scrollbar{display:none!important}html{scrollbar-width:none!important}' };
+  await chrome.scripting.insertCSS(css).catch(() => { });
+  let c;
+  try { c = await stitch(tab, I.h, scrollTo2, { eff: bmp => bmp.width / I.vw, rect: bmp => [0, 0, bmp.width, bmp.height] }, I.vw); }
+  finally { await run(tab.id, scrollTo2, [I.sy]).catch(() => { }); await chrome.scripting.removeCSS(css).catch(() => { }); }
+  return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, c.eff, tab, c, c.scaled ? { scaled: true } : {});
+}
+// Stitches a scrolling panel (for pages where only an inner area scrolls, like mail and chat apps).
+async function capInner(tab, I) {
+  const R = I.inner; let c;
+  try {
+    c = await stitch(tab, R.sh, scrollInner, { eff: bmp => bmp.width / I.vw,
+      rect: (bmp, e) => [Math.round(R.x * e), Math.round(R.y * e), Math.round(R.w * e), Math.min(Math.round(R.h * e), bmp.height - Math.round(R.y * e))] }, R.w);
+  } finally { await run(tab.id, scrollInner, [R.st]).catch(() => { }); }
+  return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, c.eff, tab, c, c.scaled ? { scaled: true } : {});
+}
+// Every normal tab in the window, one visible-area shot each. The result card appears on the tab you started from.
+async function capTabs(cur) {
+  const tabs = await chrome.tabs.query({ windowId: cur.windowId });
+  let mine = null, first = null, count = 0;
+  for (const t of tabs) {
+    if (!okUrl(t.url)) continue;
+    await chrome.tabs.update(t.id, { active: true });
+    await sleep(700);
+    try { await run(t.id, clearCards).catch(() => { }); const id = await withPrivacy(t, () => capVisible(t)); count++; first = first || id; if (t.id === cur.id) mine = id; } catch (e) { console.warn('skip', t.url, e); }
+  }
+  await chrome.tabs.update(cur.id, { active: true });
+  return count ? { id: mine || first, count } : null;
+}
+// When "Hide private info" is on, the page's emails, card numbers, keys and password fields are covered while the shot is taken.
+async function withPrivacy(tab, fn) {
+  const { privacy } = await chrome.storage.local.get('privacy');
+  if (!privacy || !okUrl(tab.url)) return fn();
+  const st = await recState(), mine = st && st.tabId === tab.id;
+  try { await inject(tab.id); await run(tab.id, () => window.__srTools && window.__srTools.privacyNow(true)); await sleep(120); } catch { }
+  try { return await fn(); }
+  finally { if (!mine) run(tab.id, () => window.__srTools && window.__srTools.destroy()).catch(() => { }); }
+}
+function errBadge(text = 'ERR', color = '#EF476F') {
+  chrome.action.setBadgeBackgroundColor({ color }); chrome.action.setBadgeText({ text });
+  setTimeout(async () => { if (!(await recState())) chrome.action.setBadgeText({ text: '' }); }, 3000);
+}
+const b64 = async blob => { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); };
+// Download from the card in the format chosen in Studio. New screenshots are plain, so PNG is the captured file itself.
+const finishedShot = async (f, type) => { try { return await LOOK.finished(f, type); } catch (e) { console.warn('Could not convert the screenshot', e); return f.src; } };
+// When a page can't show the card (PDF viewer and similar), the shot is still saved; the popup says so instead of claiming a copy.
+const notCopied = async id => { await chrome.storage.session.set({ lastShot: { id, copied: false, at: Date.now() } }); errBadge('NEW', '#118AB2'); };
+let busy = false; // one capture at a time: a second press while one runs is ignored
+async function go(mode) {
+  if (busy) return;
+  busy = true; let tab;
+  try {
+    [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (!tab) return;
+    const { delay = 0 } = await chrome.storage.local.get('delay');
+    if (okUrl(tab.url)) await run(tab.id, clearCards).catch(() => { }); // an old card must not end up in the new picture
+    if (delay) await sleep(delay * 1000);
+    let id, count = 1;
+    if (mode === 'tabs') { const r = await capTabs(tab); if (!r) throw new Error('No tab in this window can be captured'); ({ id, count } = r); }
+    else id = await withPrivacy(tab, () => ({ visible: capVisible, region: capRegion, full: capFull })[mode](tab));
+    if (!id) return; // selection cancelled
+    const f = await DB.get(id);
+    // The captured pixels themselves go to the clipboard: no padding, frame or other styling is ever added here.
+    const ok = await run(tab.id, attnCard, [{ id, b64: await b64(f.src), w: f.w, h: f.h, name: f.name, scaled: !!f.scaled, cut: !!f.cut, count }]).catch(() => false);
+    if (ok) await chrome.storage.session.set({ lastShot: { id, copied: ok === 'copied', at: Date.now() } });
+    else await notCopied(id);
+  } catch (e) { console.error(e); errBadge(); if (tab) run(tab.id, progressCard, ['remove']).catch(() => { }); }
+  finally { busy = false; }
+}
+// Buttons on the result card.
+async function cardAct(m) {
+  const f = await DB.get(m.id); if (!f) return;
+  if (m.act === 'edit') return openStudio(m.id);
+  if (m.act === 'keep') { f.pinned = true; return DB.put(f); }
+  if (m.act === 'copied') return chrome.storage.session.set({ lastShot: { id: m.id, copied: true, at: Date.now() } });
+  if (m.act === 'download') {
+    const { shotFmt = 'png', save = {} } = await chrome.storage.local.get(['shotFmt', 'save']);
+    const [type, ext] = { png: ['image/png', 'png'], jpeg: ['image/jpeg', 'jpg'], webp: ['image/webp', 'webp'] }[shotFmt] || ['image/png', 'png'];
+    const blob = await finishedShot(f, type), clean = s => String(s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 180) || 'screenshot';
+    await chrome.downloads.download({ url: `data:${type};base64,` + await b64(blob), filename: (save.folder ? clean(save.folder) + '/' : '') + clean(f.name) + '.' + ext, saveAs: !!save.ask, conflictAction: 'uniquify' }).catch(e => console.warn(e));
+  }
+}
+
+/* ---------- recording state (shared by the recorder page and one-click recording) ---------- */
+const recState = async () => (await chrome.storage.session.get('recState')).recState || null;
+async function setRecState(st) {
+  if (st) {
+    await chrome.storage.session.set({ recState: st });
+    chrome.action.setBadgeText({ text: st.s === 'paused' ? 'II' : (st.s === 'stopping' || st.s === 'starting') ? '…' : clock(st.acc + (Date.now() - st.t0) / 1000) });
+    chrome.action.setBadgeBackgroundColor({ color: st.s === 'paused' ? '#E0A800' : '#EF476F' });
+    chrome.action.setTitle({ title: `Attention · ${st.s === 'paused' ? 'paused' : st.s === 'recording' ? 'recording' : st.s}` });
+  } else { await chrome.storage.session.remove('recState'); chrome.action.setBadgeText({ text: '' }); chrome.action.setTitle({ title: 'Attention' }); }
+}
+const clock = s => { s = Math.max(0, Math.floor(s)); const m = Math.floor(s / 60); return m >= 100 ? Math.floor(m / 60) + 'h' : m + ':' + String(s % 60).padStart(2, '0'); };
+// The toolbar icon shows the elapsed time while recording; hover it for the full time.
+function recTick(m) {
+  if (m.s !== 'recording') return;
+  chrome.action.setBadgeText({ text: clock(m.t) });
+  const s = Math.floor(m.t); chrome.action.setTitle({ title: `Attention · recording ${Math.floor(s / 3600) ? Math.floor(s / 3600) + ':' : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` });
+}
+async function pushTools(tabId, extra = {}) {
+  const { rs = {}, privacy = false } = await chrome.storage.local.get(['rs', 'privacy']);
+  await chrome.tabs.sendMessage(tabId, { type: 'tools-config', cfg: { color: rs.color || '#ff4565', size: rs.pen ?? 1, speed: rs.speed || 'off', privacy: !!privacy, ...extra } }).catch(() => { });
+}
+chrome.tabs.onUpdated.addListener(async (id, ch) => {
+  if (ch.status !== 'complete') return;
+  const st = await recState();
+  if (st && st.tabId === id && (st.s === 'recording' || st.s === 'paused')) { try { await inject(id); await pushTools(id, { log: true }); } catch { } }
+});
+
+/* ---------- one-click recording in a hidden offscreen page ---------- */
+let creating = null;
+async function ensureOffscreen() {
+  const url = chrome.runtime.getURL('offscreen.html');
+  if ((await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [url] })).length) return;
+  if (!creating) creating = chrome.offscreen.createDocument({ url: 'offscreen.html', reasons: ['USER_MEDIA'], justification: 'Record the tab in the background' }).finally(() => creating = null);
+  await creating;
+}
+const toOff = m => chrome.runtime.sendMessage({ ...m, target: 'offscreen' });
+async function closeOffscreen() { try { await chrome.offscreen.closeDocument(); } catch { } }
+async function openRecorder(o, why) {
+  const base = chrome.runtime.getURL('recorder.html'), [ex] = await chrome.tabs.query({ url: base });
+  if (ex) { await chrome.tabs.update(ex.id, { active: true }); await chrome.windows.update(ex.windowId, { focused: true }); return; }
+  await chrome.tabs.create({ url: base + '#' + new URLSearchParams({ mode: o.mode || 'tab', tab: o.tabId || 0, auto: 0, why: why || '' }) });
+}
+let quickBusy = false;
+async function quickRecord(o) {
+  if (quickBusy || await recState()) return;
+  quickBusy = true; let tab, acquired = false;
+  try {
+    tab = await chrome.tabs.get(o.tabId);
+    if (!okUrl(tab.url)) throw new Error('This page can’t be recorded');
+    const { rs = {}, privacy = false } = await chrome.storage.local.get(['rs', 'privacy']);
+    await setRecState({ s: 'starting', t0: Date.now(), acc: 0, tabId: tab.id, host: 'offscreen' });
+    await ensureOffscreen(); // the stream id must be made after the offscreen page exists, or Chrome can't hand it over
+    let sid = ''; try { sid = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id }); } catch (e) { if (!o.sid) throw e; sid = o.sid; }
+    const r = await toOff({ type: 'off-acquire', sid, sound: o.sound !== false, mic: !!o.mic, cam: !!o.cam, devs: rs.devs || {} });
+    if (!r || r.error) throw new Error((r && r.error) || 'The recorder did not respond');
+    acquired = true;
+    await chrome.windows.update(tab.windowId, { focused: true }); await chrome.tabs.update(tab.id, { active: true });
+    let area = null;
+    if (o.mode === 'area') { area = await run(tab.id, pickRegion, [true]); if (!area) throw 'cancel'; }
+    await inject(tab.id); await pushTools(tab.id, { privacy: !!privacy });
+    const go = await run(tab.id, () => window.__srTools ? window.__srTools.countdown(3) : true);
+    if (!go) throw 'cancel';
+    const { save = {} } = await chrome.storage.local.get('save');
+    const s = await toOff({ type: 'off-start', tabId: tab.id, area, bubble: rs.bubble, quality: rs.quality || 'auto', fps: rs.fps || 0, page: { url: tab.url, title: tab.title }, mode: o.mode,
+      name: makeName(save.pattern, { url: tab.url, title: tab.title, kind: 'Recording' }) });
+    if (!s || s.error) throw new Error((s && s.error) || 'Recording did not start');
+    await pushTools(tab.id, { log: true });
+  } catch (e) {
+    if (acquired) await toOff({ type: 'off-release' }).catch(() => { });
+    await closeOffscreen(); await setRecState(null);
+    if (e !== 'cancel') { console.warn('One-click recording failed, opening the recorder', e); errBadge(); if (tab) openRecorder({ mode: o.mode, tabId: tab.id }, String(e && e.message || e)); }
+  } finally { quickBusy = false; }
+}
+async function recordingDone(id, tabId) {
+  await setRecState(null);
+  if (tabId) chrome.tabs.sendMessage(tabId, { type: 'tools-destroy' }).catch(() => { });
+  await closeOffscreen();
+  if (!id) { errBadge('ERR'); return; }
+  chrome.tabs.create({ url: chrome.runtime.getURL('editor.html#' + id) });
+}
+async function toggleRecording() {
+  const st = await recState();
+  if (st) { if (st.s === 'recording' || st.s === 'paused') chrome.runtime.sendMessage({ type: 'recctl', cmd: 'stop' }).catch(() => { }); return; }
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  const { ui = {} } = await chrome.storage.local.get('ui');
+  if (tab) quickRecord({ tabId: tab.id, mode: 'tab', sound: ui.audio !== false, mic: !!ui.mic, cam: !!ui.cam });
+}
+
+chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  if (m.target === 'offscreen') return;
+  if (m.type === 'capture') go(m.mode);
+  else if (m.type === 'open') openStudio(m.id);
+  else if (m.type === 'quick-rec') quickRecord(m);
+  else if (m.type === 'rec-state') setRecState(m.st);
+  else if (m.type === 'rec-tick') recTick(m);
+  else if (m.type === 'off-done') recordingDone(m.id, m.tabId);
+  else if (m.type === 'push-tools') pushTools(m.tabId, m.cfg || {});
+  else if (m.type === 'purge') purge();
+  else if (m.type === 'card') cardAct(m);
+  else if (m.type === 'studio-open' && sender.tab) chrome.storage.session.get('studioTabs').then(({ studioTabs = [] }) => chrome.storage.session.set({ studioTabs: [...new Set([...studioTabs, sender.tab.id])] }));
+});
+chrome.commands.onCommand.addListener(c => {
+  if (c === 'stop-recording') toggleRecording();
+  else if (c === 'pause-recording') chrome.runtime.sendMessage({ type: 'recctl', cmd: 'pause' }).catch(() => { });
+  else go(c.replace('capture-', ''));
+});
+
+/* ---------- housekeeping ---------- */
+const DAY = 864e5;
+async function purge() {
+  const all = await chrome.storage.local.get(null), s = all.store || {}, imgKeep = s.imgKeep || 'day', recKeep = s.recKeep || 'day';
+  const open = (await chrome.tabs.query({ url: chrome.runtime.getURL('studio.html') })).length > 0, now = Date.now();
+  for (const f of await DB.all()) {
+    if (f.pinned || now - f.created < 15000) continue;
+    const old = imgKeep === 'close' ? !open : now - f.created > (imgKeep === 'day' ? DAY : 7 * DAY);
+    if (old) await DB.del(f.id);
+  }
+  if (recKeep !== 'never') for (const r of await REC.all()) if (!r.keep && now - r.created > (recKeep === 'day' ? DAY : 7 * DAY)) { await REC.del(r.id); await chrome.storage.local.remove('edit_' + r.id); }
+}
+// Only closing a Studio tab can make "until Studio closes" screenshots expire, so other tab closes are ignored.
+chrome.tabs.onRemoved.addListener(async id => {
+  const { studioTabs = [] } = await chrome.storage.session.get('studioTabs');
+  if (!studioTabs.includes(id)) return;
+  await chrome.storage.session.set({ studioTabs: studioTabs.filter(x => x !== id) });
+  setTimeout(purge, 800);
+});
+async function boot(recoverAll) {
+  if (!(await chrome.alarms.get('purge'))) chrome.alarms.create('purge', { periodInMinutes: 60 });
+  const ids = await RecStore.recover(recoverAll).catch(() => []);
+  if (ids.length) { chrome.action.setBadgeBackgroundColor({ color: '#06A57C' }); chrome.action.setBadgeText({ text: '+' + ids.length }); }
+  purge();
+}
+chrome.runtime.onStartup.addListener(() => boot(true)); // nothing can be recording right after the browser starts
+// 1.0: Google Drive was removed and screenshots no longer inherit a remembered look; drop what older versions stored for them.
+async function migrate() {
+  const all = await chrome.storage.local.get(null), drop = Object.keys(all).filter(k => k.startsWith('up_') || ['drv', 'tok', 'look'].includes(k));
+  if (drop.length) await chrome.storage.local.remove(drop);
+  if (all.shot) await chrome.storage.local.remove('shot'); // "open Studio after capture" and "don't copy" are gone: capture always copies and shows the card
+}
+chrome.runtime.onInstalled.addListener(async () => { await migrate().catch(e => console.warn(e)); boot(false); });
+chrome.alarms.onAlarm.addListener(a => a.name === 'purge' && purge());

@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;font:16px sans-serif}
+.band{height:500px;display:flex;align-items:center;justify-content:center;font-size:40px;color:#fff}
+</style></head><body>
+<script>
+const n = +(new URLSearchParams(location.search).get('n') || 30);
+for (let i = 0; i < n; i++) { const d = document.createElement('div'); d.className = 'band'; d.textContent = 'Band ' + i;
+  d.style.background = `rgb(${(i*37)%256},${(i*91)%256},${(i*53)%256})`; document.body.append(d); }
+</script></body></html>

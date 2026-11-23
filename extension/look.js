@@ -1,0 +1,178 @@
+/* Attention screenshot renderer, shared by Studio and the background page (quick copy uses your saved look). */
+var LOOK = (() => {
+  const DEF = () => ({
+    // Plain by default: the screenshot exactly as captured. The colors below only matter once you pick a backdrop in Studio.
+    pad: [0, 0, 0, 0], link: true, ratio: 'auto', size: 100, radius: 0, bdRadius: 0, shadow: 0, shadowKind: 'none', shadowColor: '#000000',
+    border: 0, borderColor: '#ffffff', mockup: 'none', mockTitle: '', crop: null,
+    bg: { type: 'none', c1: '#118AB2', c2: '#06D6A0', angle: 135, color: '#073B4C', blur: 40, wall: 'aurora' },
+    brand: { text: '', pos: 'br', opacity: 70, size: 100 }
+  });
+  const merge = (d, x) => ({ ...d, ...(x || {}), bg: { ...d.bg, ...((x || {}).bg || {}) }, brand: { ...d.brand, ...((x || {}).brand || {}) } });
+  // One-press looks. "Plain" is the screenshot exactly as captured.
+  const PRESETS = {
+    plain: { name: 'Plain', s: { pad: [0, 0, 0, 0], radius: 0, shadow: 0, shadowKind: 'none', mockup: 'none', border: 0, ratio: 'auto', size: 100, bdRadius: 0, bg: { type: 'none' } } },
+    clean: { name: 'Clean', s: { pad: [48, 48, 48, 48], radius: 10, shadow: 30, shadowKind: 'soft', mockup: 'none', bg: { type: 'solid', color: '#f4f1ea' } } },
+    gradient: { name: 'Gradient', s: { pad: [64, 64, 64, 64], radius: 14, shadow: 40, shadowKind: 'soft', mockup: 'browser-light', bg: { type: 'gradient', c1: '#7c5cff', c2: '#1fb6ff', angle: 135 } } },
+    dark: { name: 'Dark window', s: { pad: [56, 56, 56, 56], radius: 12, shadow: 50, shadowKind: 'medium', mockup: 'window-dark', bg: { type: 'solid', color: '#15171c' } } },
+    wall: { name: 'Wallpaper', s: { pad: [80, 80, 80, 80], radius: 14, shadow: 60, shadowKind: 'soft', mockup: 'browser-dark', bg: { type: 'wall', wall: 'aurora' } } },
+    phone: { name: 'Phone', s: { pad: [70, 70, 70, 70], radius: 14, shadow: 50, shadowKind: 'soft', mockup: 'phone', bg: { type: 'wall', wall: 'peach' } } },
+  };
+  const preset = id => merge(DEF(), PRESETS[id] ? PRESETS[id].s : PRESETS.plain.s);
+  // Settings saved by older versions have no shadow style: they keep the soft shadow they always had.
+  const norm = (s, base) => merge(base || preset('plain'), s && s.shadowKind === undefined && s.shadow !== undefined ? { ...s, shadowKind: 'soft' } : s);
+  const isPlain = (st, anns) => !(anns && anns.length) && st.bg.type === 'none' && !st.pad.some(Boolean) && st.mockup === 'none' && !st.border && !st.crop && !st.brand.text && st.ratio === 'auto' && (st.size === 100 || !st.size);
+  const FONTS = { sans: 'system-ui,-apple-system,"Segoe UI",sans-serif', serif: 'Georgia,"Times New Roman",serif', mono: '"Cascadia Code",Consolas,"SF Mono",Menlo,monospace',
+    hand: '"Segoe Print","Bradley Hand","Comic Sans MS",cursive', round: '"Arial Rounded MT Bold","Nunito","Segoe UI",system-ui,sans-serif' };
+  const SHADOWS = { none: [0, 0, 0], soft: [1, .25, .5], medium: [.6, .3, .6], hard: [.15, .35, .75], glow: [1.2, 0, .85] }; // blur, offset, alpha
+  const hexA = (hex, a) => { const n = parseInt((hex || '#000000').slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+  const mk = (w, h) => typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : new OffscreenCanvas(w, h);
+  function rr(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.roundRect(x, y, w, h, r); }
+  function cover(c, im, W, H, zoom = 1) { const s = Math.max(W / im.width, H / im.height) * zoom, w = im.width * s, h = im.height * s; c.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); }
+  function backdrop(c, st, W, H, img, bgi, dpr) {
+    const b = st.bg;
+    if (b.type === 'solid') { c.fillStyle = b.color; c.fillRect(0, 0, W, H); }
+    else if (b.type === 'gradient') {
+      const a = b.angle * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), r = (Math.abs(W * dx) + Math.abs(H * dy)) / 2;
+      const g = c.createLinearGradient(W / 2 - dx * r, H / 2 - dy * r, W / 2 + dx * r, H / 2 + dy * r); g.addColorStop(0, b.c1); g.addColorStop(1, b.c2); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    } else if (b.type === 'blur') { c.filter = `blur(${b.blur * dpr}px) brightness(.85)`; cover(c, img, W, H, 1.3); c.filter = 'none'; }
+    else if (b.type === 'image') { if (bgi) cover(c, bgi, W, H); else { c.fillStyle = '#16181d'; c.fillRect(0, 0, W, H); } }
+    else if (b.type === 'wall' && typeof WALL !== 'undefined') { const s = Math.min(1, 2400 / Math.max(W, H)); c.drawImage(WALL.render(b.wall, W * s, H * s), 0, 0, W, H); }
+  }
+  // Draws frame f (its settings and annotations) onto canvas cv. o.full ignores the crop (used while cropping), o.flat lays the image on white (JPEG).
+  function render(f, cv, img, bgi, o = {}) {
+    const st = f.settings, dpr = f.dpr || 1;
+    const full = { x: 0, y: 0, w: img.width, h: img.height }, cr = o.full ? full : (st.crop || full);
+    const k = st.size / 100, mk2 = st.mockup, bar = /^(browser|window)/.test(mk2), dev = mk2 === 'phone' || mk2 === 'tablet';
+    const barH = bar ? Math.round(36 * dpr * k) : 0, iw = cr.w * k, ih = cr.h * k;
+    const bez = dev ? Math.round(Math.min(iw, ih) * (mk2 === 'phone' ? .035 : .045) + 8 * dpr * k) : 0;
+    const cw = iw + 2 * bez, ch = ih + barH + 2 * bez, [pt, pr, pb, pl] = st.pad;
+    let W = cw + pl + pr, H = ch + pt + pb;
+    const R = { auto: 0, '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:3': 4 / 3, '3:4': 3 / 4 }[st.ratio];
+    if (R) { if (W / H < R) W = H * R; else H = W / R; }
+    W = Math.round(W); H = Math.round(H);
+    const x = Math.round(pl + (W - pl - pr - cw) / 2), y = Math.round(pt + (H - pt - pb - ch) / 2);
+    const fs = Math.min(1, 16000 / Math.max(W, H), Math.sqrt(2.6e8 / (W * H)));
+    cv.width = Math.max(1, Math.round(W * fs)); cv.height = Math.max(1, Math.round(H * fs));
+    const ctx = cv.getContext('2d'); ctx.setTransform(fs, 0, 0, fs, 0, 0); ctx.clearRect(0, 0, W, H);
+    if (o.flat) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+    ctx.save(); rr(ctx, 0, 0, W, H, st.bdRadius * dpr); ctx.clip(); backdrop(ctx, st, W, H, img, bgi, dpr); ctx.restore();
+    // card (window bar, device body or bare picture) with its shadow
+    const inR = dev ? Math.max(st.radius * dpr * k, Math.min(iw, ih) * (mk2 === 'phone' ? .07 : .03)) : st.radius * dpr * k, outR = inR + bez;
+    const dark = mk2.endsWith('dark'), barCol = dark ? '#26282d' : '#ececef', sh = SHADOWS[st.shadowKind || 'soft'] || SHADOWS.soft;
+    ctx.save();
+    if (st.shadow > 0 && sh[2] > 0) { ctx.shadowColor = hexA(st.shadowKind === 'glow' ? st.shadowColor : st.shadowColor || '#000', sh[2]); ctx.shadowBlur = st.shadow * dpr * k * sh[0] * fs; ctx.shadowOffsetY = st.shadow * dpr * k * sh[1] * fs; }
+    ctx.fillStyle = dev ? '#0d0e10' : bar ? barCol : '#000'; rr(ctx, x, y, cw, ch, outR); ctx.fill(); ctx.restore();
+    if (dev) { ctx.save(); ctx.strokeStyle = '#3a3d44'; ctx.lineWidth = Math.max(1, 2 * dpr * k); rr(ctx, x + 1, y + 1, cw - 2, ch - 2, outR); ctx.stroke(); ctx.restore(); }
+    const ix = x + bez, iy = y + bez + barH;
+    ctx.save(); if (dev) rr(ctx, ix, iy, iw, ih, inR); else rr(ctx, x, y, cw, ch, outR); ctx.clip();
+    if (bar) drawBar(ctx, f, st, x, y, cw, barH, barCol, dark);
+    ctx.drawImage(img, cr.x, cr.y, cr.w, cr.h, ix, iy, iw, ih);
+    ctx.restore();
+    if (dev) { // camera: a pill on phones, a dot on tablets
+      ctx.save(); ctx.fillStyle = '#000';
+      if (mk2 === 'phone') rr(ctx, x + cw / 2 - iw * .14, iy + Math.max(6, ih * .012), iw * .28, Math.max(10, Math.min(iw, ih) * .065), 999);
+      else { ctx.beginPath(); ctx.arc(x + cw / 2, y + bez / 2, Math.max(2, bez * .14), 0, 7); }
+      ctx.fill(); ctx.restore();
+    }
+    if (st.border > 0) { ctx.strokeStyle = st.borderColor; ctx.lineWidth = st.border * dpr * k; rr(ctx, x, y, cw, ch, outR); ctx.stroke(); }
+    const L = { W, H, x, y, k, barH, bez, cr, u: dpr * k, fs, ix, iy, iw, ih };
+    cv._L = L;
+    const M = (ax, ay) => [ix + (ax - cr.x) * k, iy + (ay - cr.y) * k];
+    const anns = f.annotations || [];
+    // spotlights first: one dim layer over the picture with a hole for each
+    const spots = anns.filter(a => a.t === 'spot');
+    if (spots.length) {
+      ctx.save(); ctx.beginPath(); ctx.rect(ix, iy, iw, ih);
+      for (const a of spots) { const p = M(Math.min(a.x1, a.x2), Math.min(a.y1, a.y2)), q = M(Math.max(a.x1, a.x2), Math.max(a.y1, a.y2)); ctx.roundRect(p[0], p[1], q[0] - p[0], q[1] - p[1], 10 * L.u); a._cb = [p[0], p[1], q[0], q[1]]; }
+      ctx.fillStyle = `rgba(0,0,0,${(spots[0].dim ?? 55) / 100})`; ctx.fill('evenodd'); ctx.restore();
+    }
+    for (const a of anns) if (a.t !== 'spot') drawAnn(ctx, a, M, L, img);
+    const br = st.brand;
+    if (br.text) {
+      const fz = Math.max(12, Math.round(W * .018 * br.size / 100)), m = fz * 1.2;
+      ctx.save(); ctx.globalAlpha = br.opacity / 100; ctx.font = `600 ${fz}px ${FONTS.sans}`; ctx.fillStyle = '#fff';
+      ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4 * fs; ctx.textBaseline = 'middle';
+      const p = br.pos, tx = p === 'c' ? W / 2 : p.endsWith('l') ? m : W - m, ty = p === 'c' ? H / 2 : p.startsWith('t') ? m + fz / 2 : H - m - fz / 2;
+      ctx.textAlign = p === 'c' ? 'center' : p.endsWith('l') ? 'left' : 'right'; ctx.fillText(br.text, tx, ty); ctx.restore();
+    }
+    return L;
+  }
+  function drawBar(ctx, f, st, x, y, cw, barH, col, dark) {
+    const u = barH / 36; if (u < .2) return;
+    ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + (18 + i * 20) * u, y + 18 * u, 6 * u, 0, 7); ctx.fill(); });
+    const isB = st.mockup.startsWith('browser');
+    let title = st.mockTitle || (isB ? (f.url ? (() => { try { return new URL(f.url).host; } catch { return ''; } })() : '') : '') || f.title || f.name || '';
+    const pw = isB ? Math.max(0, Math.min(cw - 170 * u, 560 * u)) : cw - 170 * u;
+    if (pw < 30 * u) return;
+    if (isB) { ctx.fillStyle = dark ? '#16171a' : '#fff'; rr(ctx, x + (cw - pw) / 2, y + 7 * u, pw, 22 * u, 11 * u); ctx.fill(); }
+    ctx.font = `${12 * u}px ${FONTS.sans}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = dark ? '#a8adb8' : '#5b606b';
+    while (title.length > 3 && ctx.measureText(title).width > pw - 20 * u) title = title.slice(0, -2);
+    ctx.fillText(title, x + cw / 2, y + 18.5 * u);
+  }
+  let tmp;
+  const midOf = (p1, p2, c) => c ? [.25 * p1[0] + .5 * c[0] + .25 * p2[0], .25 * p1[1] + .5 * c[1] + .25 * p2[1]] : [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
+  function drawAnn(ctx, a, M, L, img) {
+    const u = L.u, lw = a.w * u;
+    ctx.save(); ctx.strokeStyle = ctx.fillStyle = a.color; ctx.lineWidth = lw; ctx.lineCap = ctx.lineJoin = 'round';
+    if (a.shadow) { ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 6 * u * L.fs; ctx.shadowOffsetY = 2 * u * L.fs; }
+    let p1, p2, pts, cp = null;
+    if (a.pts) pts = a.pts.map(p => M(p[0], p[1])); else { p1 = M(a.x1, a.y1); p2 = M(a.x2, a.y2); if (a.cx != null) cp = M(a.cx, a.cy); }
+    const bx = p1 ? [Math.min(p1[0], p2[0]), Math.min(p1[1], p2[1]), Math.max(p1[0], p2[0]), Math.max(p1[1], p2[1])] : null;
+    const T = a.t;
+    if (T === 'line' || T === 'arrow') {
+      const from = cp || p1, ang = Math.atan2(p2[1] - from[1], p2[0] - from[0]), hl = T === 'arrow' ? Math.max(15 * u, lw * 3.8) : 0;
+      const end = [p2[0] - Math.cos(ang) * hl * .6, p2[1] - Math.sin(ang) * hl * .6];
+      ctx.beginPath(); ctx.moveTo(...p1); if (cp) ctx.quadraticCurveTo(cp[0], cp[1], end[0], end[1]); else ctx.lineTo(...end); ctx.stroke();
+      if (T === 'arrow') { ctx.beginPath(); ctx.moveTo(...p2); ctx.lineTo(p2[0] - hl * Math.cos(ang - .42), p2[1] - hl * Math.sin(ang - .42)); ctx.lineTo(p2[0] - hl * Math.cos(ang + .42), p2[1] - hl * Math.sin(ang + .42)); ctx.closePath(); ctx.fill(); }
+      const m = midOf(p1, p2, cp); a._cb = [Math.min(bx[0], m[0]), Math.min(bx[1], m[1]), Math.max(bx[2], m[0]), Math.max(bx[3], m[1])]; a._h = { p1, p2, mid: m };
+    } else if (T === 'rect') {
+      rr(ctx, bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1], 6 * u);
+      if (a.fill) { ctx.save(); ctx.globalAlpha = .25; ctx.fill(); ctx.restore(); } ctx.stroke(); a._cb = bx;
+    } else if (T === 'ellipse') {
+      ctx.beginPath(); ctx.ellipse((bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2, Math.max(1, (bx[2] - bx[0]) / 2), Math.max(1, (bx[3] - bx[1]) / 2), 0, 0, 7);
+      if (a.fill) { ctx.save(); ctx.globalAlpha = .25; ctx.fill(); ctx.restore(); } ctx.stroke(); a._cb = bx;
+    } else if (T === 'hl') { ctx.shadowColor = 'transparent'; ctx.globalAlpha = .35; ctx.fillRect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); a._cb = bx; }
+    else if (T === 'pen') {
+      ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); if (pts.length === 1) ctx.lineTo(pts[0][0] + .1, pts[0][1]); ctx.stroke();
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); a._cb = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    } else if (T === 'text') {
+      const fz = a.size * u, lines = String(a.text).split('\n'); ctx.font = `700 ${fz}px ${FONTS[a.font] || FONTS.sans}`; ctx.textBaseline = 'top';
+      const w = Math.max(...lines.map(l => ctx.measureText(l).width)), h = lines.length * fz * 1.25;
+      if (a.bg) { ctx.save(); ctx.shadowColor = 'transparent'; ctx.fillStyle = a.bg; rr(ctx, p1[0] - fz * .35, p1[1] - fz * .25, w + fz * .7, h + fz * .3, fz * .3); ctx.fill(); ctx.restore(); }
+      else { ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = fz * .15 * L.fs; }
+      lines.forEach((l, i) => ctx.fillText(l, p1[0], p1[1] + i * fz * 1.25));
+      a._cb = [p1[0], p1[1], p1[0] + w, p1[1] + h];
+    } else if (T === 'step') {
+      const r = a.size * .6 * u; ctx.beginPath(); ctx.arc(p1[0], p1[1], r, 0, 7); ctx.fill();
+      ctx.shadowColor = 'transparent'; ctx.fillStyle = '#fff'; ctx.font = `700 ${r * 1.1}px ${FONTS.sans}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(a.n, p1[0], p1[1] + r * .06);
+      a._cb = [p1[0] - r, p1[1] - r, p1[0] + r, p1[1] + r];
+    } else if (T === 'blur') {
+      const sx = Math.min(a.x1, a.x2), sy = Math.min(a.y1, a.y2), sw = Math.abs(a.x2 - a.x1), sh = Math.abs(a.y2 - a.y1);
+      if (sw > 1 && sh > 1) {
+        const blk = Math.max(2, (a.w + 4) * (L.u / L.k)), tw = Math.max(1, Math.ceil(sw / blk)), th = Math.max(1, Math.ceil(sh / blk));
+        tmp = tmp || mk(1, 1); tmp.width = tw; tmp.height = th;
+        const t = tmp.getContext('2d'); t.imageSmoothingEnabled = true; t.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
+        ctx.beginPath(); ctx.rect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); ctx.clip();
+        ctx.imageSmoothingEnabled = false; ctx.drawImage(tmp, 0, 0, tw, th, bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]);
+      }
+      a._cb = bx;
+    } else if (T === 'mag') { // round magnifier: the area under the lens, enlarged
+      const R = Math.max(8 * u, Math.hypot(p2[0] - p1[0], p2[1] - p1[1])), mag = a.mag || 2, sr = R / L.k / mag;
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 14 * u * L.fs; ctx.beginPath(); ctx.arc(p1[0], p1[1], R, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.arc(p1[0], p1[1], R, 0, 7); ctx.clip(); ctx.drawImage(img, a.x1 - sr, a.y1 - sr, sr * 2, sr * 2, p1[0] - R, p1[1] - R, R * 2, R * 2); ctx.restore();
+      ctx.shadowColor = 'transparent'; ctx.lineWidth = Math.max(2, lw * .8); ctx.beginPath(); ctx.arc(p1[0], p1[1], R, 0, 7); ctx.stroke();
+      a._cb = [p1[0] - R, p1[1] - R, p1[0] + R, p1[1] + R]; a._h = { edge: [p1[0] + R * Math.SQRT1_2, p1[1] + R * Math.SQRT1_2] };
+    }
+    ctx.restore();
+  }
+  // The picture you'd get from Download: the saved look applied, or the original pixels when the look is plain.
+  async function finished(f, type = 'image/png', base) {
+    const st = norm(f.settings, base); f = { ...f, settings: st };
+    if (isPlain(st, f.annotations) && type === 'image/png') return f.src;
+    const img = await createImageBitmap(f.src);
+    let bgi = null; if (f.bgImg && st.bg.type === 'image') bgi = await createImageBitmap(await (await fetch(f.bgImg)).blob());
+    const c = new OffscreenCanvas(1, 1); render(f, c, img, bgi, { flat: type === 'image/jpeg' });
+    return c.convertToBlob({ type, quality: .92 });
+  }
+  return { DEF, PRESETS, preset, norm, merge, isPlain, render, finished, FONTS, midOf, rr };
+})();

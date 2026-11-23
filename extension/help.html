@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Attention help</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="theme.css">
+<style>
+body{font-size:15px;line-height:1.6}
+.top{background:var(--teal);border-bottom:1px solid rgba(255,255,255,.06)}
+.top>div{max-width:780px;margin:0 auto;padding:22px 24px;display:flex;align-items:center;gap:12px}.top img{width:36px;height:36px;border-radius:8px}.top h1{font-size:20px;margin:0;font-weight:650;letter-spacing:-.01em}
+main{max-width:780px;margin:0 auto;padding:22px 24px 90px}
+.lead{color:var(--mute);margin:0 0 20px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}nav a{color:var(--soft);text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 13px;font-size:13px;transition:border-color .15s,color .15s}nav a:hover{border-color:var(--blue);color:var(--text)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px 24px;margin-bottom:14px;scroll-margin-top:16px}
+h2{font-size:17px;margin:0 0 8px;font-weight:600}h3{font-size:12px;margin:18px 0 4px;color:#5CC3E6;text-transform:uppercase;letter-spacing:.08em}
+p,li{color:var(--soft)}ul{padding-left:20px;margin:6px 0}li{margin:5px 0}li::marker{color:var(--blue)}
+kbd{font-size:11.5px;color:var(--text);padding:2px 6px}
+b{color:var(--text);font-weight:600}
+</style></head><body><div class="top"><div><img src="icons/48.png" alt=""><h1>Attention help</h1></div></div><main>
+<p class="lead">How to take screenshots, record, edit and save. Shortcuts shown are Chrome's defaults; yours are in the popup and Settings.</p>
+<nav><a href="#shots">Screenshots</a><a href="#studio">Studio</a><a href="#rec">Recording</a><a href="#editor">Video editor</a><a href="#save">Saving and storage</a></nav>
+
+<section id="shots"><h2>Screenshots</h2>
+<ul>
+<li><b>Visible area</b> <kbd>Alt+Shift+V</kbd>, <b>Full page</b> <kbd>Alt+Shift+F</kbd>, <b>Select &amp; scroll</b> <kbd>Alt+Shift+R</kbd>, or <b>All tabs</b> from the popup.</li>
+<li><b>Captured as is.</b> No padding, frame, shadow or background is added. Style a shot later in Studio if you want to.</li>
+<li><b>Copied right away.</b> Every screenshot goes straight to your clipboard and a small card appears on the page with <b>Open in Editor</b>, <b>Download</b> and <b>Pin</b>. The editor never opens by itself. If a page blocks the clipboard, the card says so and offers <b>Copy</b> instead of pretending it worked.</li>
+<li><b>Full page</b> captures the real, fully loaded page, not just the screen: Attention first lets lazy images and scroll-triggered content load, then has Chrome render the entire document in one pass, so there are no seams, repeated sticky headers or missing strips. Your scroll position is put back afterwards. Chrome briefly shows “Attention started debugging this browser” while it renders; that is how extensions access Chrome’s full-size rendering.</li>
+<li>Pages where only an inner panel scrolls (mail, chat) are captured by scrolling that panel. Very long pages are scaled down to fit; endless feeds stop at 80,000 pixels.</li>
+<li><b>Select &amp; scroll:</b> drag a box. While you hold the mouse, roll the wheel or move to the top or bottom edge and the box keeps growing past the screen.</li>
+<li><b>Hide private info</b> covers emails, card numbers, API keys and password fields before the shot is taken.</li>
+</ul></section>
+
+<section id="studio"><h2>Studio (screenshot editor)</h2>
+<h3>Looks</h3><p>Every screenshot opens plain, exactly as captured. One press styles the current picture: Plain, Clean, Gradient, Dark window, Wallpaper, Phone. Use <b>Apply this look to all frames</b> in Layout to style several at once.</p>
+<h3>Tools and their keys</h3>
+<p><kbd>V</kbd> Select · <kbd>A</kbd> Arrow · <kbd>L</kbd> Line · <kbd>R</kbd> Box · <kbd>C</kbd> Ellipse · <kbd>H</kbd> Highlight · <kbd>P</kbd> Pen · <kbd>T</kbd> Text · <kbd>N</kbd> Step · <kbd>B</kbd> Blur · <kbd>Z</kbd> Spotlight · <kbd>M</kbd> Magnify · <kbd>Esc</kbd> back to Select</p>
+<ul><li>Select a mark to see its handles: drag corners to resize, the middle of an arrow to bend it, the rim of a magnifier to resize it.</li>
+<li><kbd>Ctrl+C</kbd> copies the finished picture, <kbd>Ctrl+S</kbd> downloads it, <kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd> undo and redo.</li>
+<li>Download as PNG, JPEG or WebP. The choice is remembered. JPEG is laid on white so clear corners don't turn black.</li></ul>
+</section>
+
+<section id="rec"><h2>Recording</h2>
+<ul>
+<li><b>Tab</b> and <b>Area</b> start with one click: the 3-2-1 countdown shows on the page and recording runs in the background. <b>Screen</b> opens the recorder so Chrome can ask which screen or window.</li>
+<li><kbd>Alt+Shift+Q</kbd> starts or stops recording the current tab. Pause or resume has its own shortcut you can set in Chrome's shortcut settings.</li>
+<li>The toolbar icon shows the elapsed time while recording, <b>II</b> while paused.</li>
+<li>On the page while recording: <kbd>Alt+Shift+A</kbd> pen, <kbd>C</kbd> ellipse, <kbd>X</kbd> rectangle (one fading mark), <kbd>S</kbd> auto-scroll, <kbd>B</kbd> then a click to hide anything, <kbd>P</kbd> pause, <kbd>Q</kbd> stop.</li>
+<li>Choose quality and FPS in the recorder. Recordings are saved to disk every second, so a crash loses at most a second; unfinished recordings come back as "Recovered recording".</li>
+</ul></section>
+
+<section id="editor"><h2>Video editor</h2>
+<ul>
+<li><b>Clip:</b> split <kbd>S</kbd>, trim by dragging edges, speed from 0.25× to 4× (voices keep their pitch), each clip's volume or mute, and <b>title cards</b> at the playhead, start or end.</li>
+<li><b>Zoom:</b> zooms are made from your clicks automatically; add your own at the playhead.</li>
+<li><b>Marks:</b> arrow, box, highlight, spotlight, blur and numbered steps over the video, each shown for a few seconds.</li>
+<li><b>Effects:</b> smooth cursor, click ripples and shortcut labels, drawn from what you did while recording.</li>
+<li><b>Audio:</b> background music that loops and fades out at the end.</li>
+<li><b>Guide:</b> a step-by-step tutorial from your clicks, as one HTML file or Markdown with images.</li>
+<li><b>Look:</b> wallpapers, gradients, padding, corners, shadow and canvas shapes (YouTube 16:9, TikTok 9:16, Instagram 1:1…).</li>
+<li>Blocks snap to the playhead, clip edges and each other; hold <kbd>Alt</kbd> to place freely. Press <kbd>?</kbd> for all shortcuts.</li>
+<li>Export MP4, WebM, GIF, or a PNG still of the frame under the playhead.</li>
+</ul></section>
+
+<section id="save"><h2>Saving and storage</h2>
+<ul>
+<li>In Settings choose a <b>file name pattern</b> using {site}, {title}, {date}, {time} and {kind}, an optional <b>folder inside Downloads</b>, and <b>Ask where to save each file</b>.</li>
+<li>Everything stays on this computer, inside Chrome. Uninstalling Attention, clearing browsing data, resetting your profile or running out of disk space can remove it. Pin screenshots and tick Keep on recordings you want to stay; download anything important.</li>
+<li>Nothing is ever uploaded: Attention has no cloud service.</li>
+</ul></section>
+</main></body></html>

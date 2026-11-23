@@ -1,0 +1,72 @@
+{
+  "manifest_version": 3,
+  "name": "Attention",
+  "version": "1.0.0",
+  "description": "Capture, record and polish your screen in seconds.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "tabs",
+    "storage",
+    "clipboardWrite",
+    "tabCapture",
+    "alarms",
+    "offscreen",
+    "downloads",
+    "debugger"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Attention",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "commands": {
+    "capture-visible": {
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      },
+      "description": "Capture visible area"
+    },
+    "capture-region": {
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      },
+      "description": "Select an area (scroll to extend it)"
+    },
+    "capture-full": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      },
+      "description": "Capture the full page"
+    },
+    "stop-recording": {
+      "suggested_key": {
+        "default": "Alt+Shift+Q"
+      },
+      "description": "Start or stop recording this tab"
+    },
+    "pause-recording": {
+      "description": "Pause or resume recording"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtuciMxHTzQJIx+xC4p5J1/dnM6lYRLNgHjSCM3p4V5tfwcZWoQ0efyG4M1srQULWqPmewcwkQ0PGeS7rSWb3nSEwVTfathHhrCg5oFov46aUTvsCFxJGctn7cM0EynhV/2maOLrF6Z+futlb11cqYkURyemVxOFer3KSFfzEAamnBiWkCZ87QZC9fwJI3CyX/zd062pRYZ6pJCZ9v0EsWNSMy0S4j3v8Wwjkhs8OsRTThx9j6ELtFBIAXR88JJePC75AmAGEMVMAqp5AD0ZcjlaFL66WqMIgxkB0kwCcSqagp72yqgyXYYpNh+VdaocGYaI8++Q03F3CyP/5REr0ywIDAQAB",
+  "options_page": "options.html",
+  "version_name": "1.0.0"
+}
