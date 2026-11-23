@@ -95,7 +95,12 @@ function drawKeys(c, src, L) {
 let mtmp;
 const markAlpha = (m, t) => Math.max(0, Math.min(1, (t - m.t0) / .2, (m.t1 - t) / .2));
 function drawMarks(c, t, map, cssPx, img, iw, ih, L) {
-  const on = S.marks.filter(m => t >= m.t0 && t <= m.t1); if (!on.length) return;
+  const live = S.marks.filter(m => t >= m.t0 && t <= m.t1); if (!live.length) return;
+  // marks that follow content are drawn moved; their hit boxes are copied back to the mark afterwards
+  const on = live.map(m => { const [dx, dy] = trackAt(m, t); return dx || dy ? { ...m, x1: m.x1 + dx, x2: m.x2 + dx, y1: m.y1 + dy, y2: m.y2 + dy, _of: m } : m; });
+  try { drawMarksAt(c, t, map, cssPx, img, iw, ih, L, on); } finally { for (const m of on) if (m._of) m._of._cb = m._cb; }
+}
+function drawMarksAt(c, t, map, cssPx, img, iw, ih, L, on) {
   const box = m => { const p = map(Math.min(m.x1, m.x2), Math.min(m.y1, m.y2)), q = map(Math.max(m.x1, m.x2), Math.max(m.y1, m.y2)); return [p[0], p[1], q[0], q[1]]; };
   const order = [...on.filter(m => m.type === 'blur'), ...on.filter(m => m.type !== 'blur' && m.type !== 'spot')];
   const spots = on.filter(m => m.type === 'spot');
@@ -132,6 +137,31 @@ function drawMark(c, m, t, map, cssPx, img, iw, ih, box) {
     }
     c.restore();
   }
+}
+
+/* ---------- marks that follow what they cover ---------- */
+// A mark can follow the content under it, so a blur stays on a name or an email while the page scrolls. The picture under the mark
+// at the playhead is followed through the video 10 times a second by matching pixels (a coarse search, then exact) in a 480 px wide
+// greyscale copy. Offsets are stored by recording time, so later cuts and speed changes don't disturb them. Where the content is
+// lost (it left the picture, or nothing matches) the mark stays where it was last seen rather than jumping somewhere wrong.
+const TRACK_FPS = 10, TRACK_W = 480, TRACK_MAX = 120;
+const trackFresh = m => m.track && m.track.at.join() === [m.x1, m.y1, m.x2, m.y2].join();
+// The mark's offset (fractions of the picture) at timeline moment t.
+function trackAt(m, t) {
+  if (!trackFresh(m)) return [0, 0];
+  const p = m.track.pts, l = locate(t), s = l.card ? null : l.src; if (s == null || !p.length) return [0, 0];
+  if (s <= p[0].s) return [p[0].dx, p[0].dy]; if (s >= p[p.length - 1].s) return [p[p.length - 1].dx, p[p.length - 1].dy];
+  let i = 1; while (p[i].s < s) i++; const a = p[i - 1], b = p[i], u = (s - a.s) / ((b.s - a.s) || 1);
+  return [a.dx + (b.dx - a.dx) * u, a.dy + (b.dy - a.dy) * u];
+}
+// The tracker itself (track.js) loads the first time a mark is set to follow.
+async function trackMark(m) { const { trackMark: run } = await import('./track.js'); return run({ S, locate, framesAt, loadMB, progress, clamp, TRACK_FPS, TRACK_W, TRACK_MAX }, m); }
+async function followMark() {
+  const m = S.sel && S.sel.k === 'mark' ? S.marks[S.sel.i] : null; if (!m || S.busy) return;
+  S.busy = true; S.cancel = false; progress('Following the mark…');
+  try { if (await trackMark(m)) { commit(); renderAll(); const moved = Math.max(...m.track.pts.map(p => Math.hypot(p.dx * S.vw, p.dy * S.vh))); barMsg(moved < 2 ? 'Done: what this mark covers doesn’t move.' : `Done: the mark now follows what it covers (up to ${Math.round(moved)} px).`, closeBtn()); } else barMsg('Cancelled.', closeBtn()); }
+  catch (e) { barMsg('Couldn’t follow: ' + e.message, closeBtn()); }
+  finally { S.busy = false; }
 }
 
 /* ---------- title and colour cards ---------- */
@@ -302,7 +332,7 @@ function frameKey(t, srcTs) {
       if (p.a > 0) { const ci = lowerBound(EV.clicks, src - .15), down = ci < EV.clicks.length && EV.clicks[ci].t <= src + .02; k.push('p' + q(p.x) + ',' + q(p.y) + ',' + qa(p.a) + (down ? 'd' : '')); }
     }
     if (fx.keys && EV.keys.length) { const i = lowerBound(EV.keys, src + 1e-6) - 1, age = i >= 0 ? src - EV.keys[i].t : 9; if (age <= 1.3) k.push('k' + i + ':' + qa(age > 1.05 ? 1 - (age - 1.05) / .25 : 1)); }
-    S.marks.forEach((m, i) => { if (t >= m.t0 && t <= m.t1) k.push('m' + i + ':' + qa(markAlpha(m, t))); });
+    S.marks.forEach((m, i) => { if (t >= m.t0 && t <= m.t1) { const o = trackAt(m, t); k.push('m' + i + ':' + qa(markAlpha(m, t)) + (o[0] || o[1] ? '@' + o[0] + ',' + o[1] : '')); } });
   }
   S.texts.forEach((x, i) => { if (t >= x.t0 && t <= x.t1) k.push('t' + i + ':' + qa(Math.max(0, Math.min(1, (t - x.t0) / .2, (x.t1 - t) / .2)))); });
   return k.join('|');
@@ -660,7 +690,13 @@ const PANELS = {
     const m = S.sel && S.sel.k === 'mark' ? S.marks[S.sel.i] : null;
     if (m) n.push(el('h3', {}, 'Selected mark'), color('Colour', () => m.color, v => m.color = v), slider(m.type === 'blur' ? 'Strength' : 'Thickness', () => m.w, v => m.w = v, 1, 16, 1),
       ...(m.type === 'step' ? [slider('Size', () => m.size || 16, v => m.size = v, 8, 40, 1)] : []),
-      slider('Duration', () => +(m.t1 - m.t0).toFixed(1), v => m.t1 = Math.min(total(), m.t0 + v), .5, 20, .1, 's'), btn('Delete mark (Del)', delSel));
+      slider('Duration', () => +(m.t1 - m.t0).toFixed(1), v => m.t1 = Math.min(total(), m.t0 + v), .5, 20, .1, 's'),
+      el('h3', {}, 'Follow the content'),
+      el('div', { class: 'desc' }, trackFresh(m) ? 'This mark follows what it covers as the page moves.' : m.track ? 'You moved the mark since it was set to follow, so it stays put. Follow again to update.'
+        : `Put the playhead where the mark covers the right thing, then let it follow${m.type === 'blur' ? ': a blur stays on a name or an email while the page scrolls' : ''}.`),
+      btn(trackFresh(m) ? 'Follow again from the playhead' : 'Follow what it covers', followMark),
+      ...(m.track ? [btn('Stop following', () => { delete m.track; commit(); renderAll(); })] : []),
+      btn('Delete mark (Del)', delSel));
     else n.push(el('div', { class: 'desc', style: 'margin-top:12px' }, `${S.marks.length} mark${S.marks.length === 1 ? '' : 's'}. Choose Select and click a mark on the preview to change it.`));
     return n;
   },
@@ -1113,7 +1149,7 @@ $('#exp').onclick = async () => {
   // clean up exports from earlier sessions
   try { const root = await navigator.storage.getDirectory(); for await (const [n] of root.entries()) if (n.startsWith('export-')) root.removeEntry(n).catch(() => { }); } catch { }
 })();
-window.ATTN = { S, total, seekTl, commit, renderAll, locate, drawFrame, frameKey, loadMB, chapters, findPauses, removePauses, prepEvents, steps, tlOf, get mus() { return mus; }, get vid() { return vid; } }; // handle for automated tests
+window.ATTN = { S, total, seekTl, commit, renderAll, locate, drawFrame, frameKey, loadMB, chapters, findPauses, removePauses, prepEvents, steps, tlOf, trackMark, trackAt, followMark, get mus() { return mus; }, get vid() { return vid; } }; // handle for automated tests
 
 /* ---------- command palette ---------- */
 initPalette({
@@ -1127,6 +1163,7 @@ initPalette({
       run: () => { $('#fmt').value = o.value; $('#fmt').dispatchEvent(new Event('change', { bubbles: true })); } })),
     { id: 'ed-undo', title: 'Undo', group: 'Video', icon: 'undo', keys: [MOD, 'Z'], hidden: $('#undo').disabled, run: () => $('#undo').click() },
     { id: 'ed-redo', title: 'Redo', group: 'Video', icon: 'redo', keys: [MOD, 'Y'], hidden: $('#redo').disabled, run: () => $('#redo').click() },
+    { id: 'ed-follow', title: 'Make the selected mark follow what it covers', group: 'Video', icon: 'scissors', kw: 'track tracking redact blur follow scroll', hidden: !(S.sel && S.sel.k === 'mark'), run: followMark },
     { id: 'ed-pauses', title: 'Remove pauses', sub: 'Cut silences longer than 0.8 s from the sound', group: 'Video', icon: 'scissors', kw: 'silence quiet trim gaps dead air', run: () => removePauses() },
     ...chapters().map((c, i) => ({ id: 'ed-ch-' + i, title: `Go to chapter: ${c.title}`, sub: fmtT(c.t), group: 'Chapters', icon: 'play', kw: 'page navigation section', transient: true, run: () => seekTl(c.t) })),
     { id: 'ed-keys', title: 'Show keyboard shortcuts', group: 'Video', icon: 'keyboard', keys: '?', run: () => keysCard() },

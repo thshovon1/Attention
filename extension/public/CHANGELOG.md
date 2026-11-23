@@ -1,3 +1,15 @@
+# Attention 1.5.0
+
+## Studio
+- **Live screenshots.** Screenshots remember where they came from. **Update from the page** (under the picture, or in the command palette) captures the same element, the same view or the whole page again. A page you have open is used as it is, never reloaded, so nothing you typed is lost; otherwise it opens for a moment and closes again. The earlier picture is kept as a version (five at most), your marks stay, and **Compare with the previous version** shows what changed.
+- **Colours.** A new Colours panel: a loupe shows the pixels under the pointer; a click picks the exact colour of the original screenshot; **Pick from anywhere on screen** uses Chrome's eyedropper. Every colour copies as HEX, RGB, HSL or OKLCH, and the two newest are checked for contrast against WCAG (text, large text, AAA, buttons and icons), with a swap button and a live preview.
+
+## Video editor
+- **Marks that follow what they cover.** Put the playhead where a mark covers the right thing and press **Follow what it covers**: a blur stays on a name or an email while the page scrolls under it. If what it covers leaves the picture, the mark stays where it was last seen instead of jumping somewhere wrong. Moving the mark afterwards switches following off for it until you follow again.
+
+## Privacy
+- **Permission log** in Settings: each time Attention used a power a web page doesn't have (Chrome's debugger for full-size rendering and device emulation, recording a tab or the screen, the microphone or camera), with when, why and which site. Kept only in this browser; can be switched off or cleared.
+
 # Attention 1.4.0
 
 ## Capture

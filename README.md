@@ -86,3 +86,10 @@ Studio draws through a viewport `V` (`studio.js`): `V.z` is CSS pixels per pictu
 - Element and responsive capture: `pickElement`, `isolateEl`, `capElement`, `capResponsive` in `background.js`; tests in `tests/capture2.mjs` with `tests/pages/element.html` and `responsive.html`.
 - Compare: `extension/diff.js` (loaded on demand) and `compareWith` in `studio.js`; `tests/diff.mjs`.
 - Chapters, pauses and the interactive page: `chapters`, `findPauses`, `cutSource`, `exportInteractive` in `editor.js`, the page template in `extension/interactive.js` (loaded on demand); `tests/editor2.mjs`.
+
+## Phase 5 features, where they live
+
+- Permission log: `logUse` in `background.js` (recordings report it from `engine.js`), shown in `options.html`; `tests/ledger.mjs`.
+- Colours: the `colors` panel, loupe and `contrast()` in `studio.js`; `tests/colors.mjs`.
+- Live screenshots: `refreshShot`, `markElement`, `capElementAt` in `background.js`, `updateFromPage` / `compareVersion` in `studio.js`; `tests/live.mjs` with `tests/pages/live.html`.
+- Marks that follow content: `trackAt` and `followMark` in `editor.js`, the tracker in `extension/track.js` (loaded on demand); `frameKey` includes the offsets; `tests/track.mjs`.
