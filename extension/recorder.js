@@ -326,3 +326,6 @@ initPalette({
     return go ? [{ id: 'recorder-go', title: go.textContent.trim() || 'Start recording', group: 'Recorder', icon: 'record', kw: 'start stop record', run: () => go.click() }] : [];
   },
 });
+
+// Hook for the engine benchmark (module scope is not global).
+Object.assign(globalThis, { Engine });

@@ -286,6 +286,27 @@ function syncMusic(force) {
   if (force || Math.abs(mus.currentTime - want) > .35) mus.currentTime = want;
   if (mus.paused) mus.play().catch(() => { });
 }
+// An export frame's picture as a string. Equal keys mean identical pictures, so a run of them can be encoded as one longer frame:
+// screen recordings are mostly still, and this skips drawing and encoding all the repeats. It covers everything drawFrame reads that
+// changes over time (source frame, zoom, click ripples, cursor, key badge, marks, texts); the look and the edit are fixed during an export.
+function frameKey(t, srcTs) {
+  if (window.ATTN?.noMerge) return Math.random(); // tests compare against an export without merging
+  const loc = locate(t), q = v => Math.round(v * 1e4), qa = v => Math.round(v * 255), k = [loc.card ? 'card' + loc.i : 'v' + srcTs];
+  if (!loc.card) {
+    const z = zoomAt(t), src = loc.src, fx = S.fx; k.push(q(z.z), q(z.fx), q(z.fy));
+    if (fx.clicks) for (let i = lowerBound(EV.clicks, src - .6); i < EV.clicks.length && EV.clicks[i].t <= src; i++) k.push('c' + i + ':' + q(src - EV.clicks[i].t));
+    if (fx.cursor && EV.hasCursor) {
+      const p = cursorAt(src);
+      if (p.a > 0) { const ci = lowerBound(EV.clicks, src - .15), down = ci < EV.clicks.length && EV.clicks[ci].t <= src + .02; k.push('p' + q(p.x) + ',' + q(p.y) + ',' + qa(p.a) + (down ? 'd' : '')); }
+    }
+    if (fx.keys && EV.keys.length) { const i = lowerBound(EV.keys, src + 1e-6) - 1, age = i >= 0 ? src - EV.keys[i].t : 9; if (age <= 1.3) k.push('k' + i + ':' + qa(age > 1.05 ? 1 - (age - 1.05) / .25 : 1)); }
+    S.marks.forEach((m, i) => { if (t >= m.t0 && t <= m.t1) k.push('m' + i + ':' + qa(markAlpha(m, t))); });
+  }
+  S.texts.forEach((x, i) => { if (t >= x.t0 && t <= x.t1) k.push('t' + i + ':' + qa(Math.max(0, Math.min(1, (t - x.t0) / .2, (x.t1 - t) / .2)))); });
+  return k.join('|');
+}
+const HOLD_MAX = 1; // seconds: a long still stretch still gets a fresh frame every second, which keeps players and seeking happy
+
 function frame(now) {
   if (S.playing && !S.busy && !advance(now)) pause();
   if (S.playing && !S.busy) syncMusic(false);
@@ -810,16 +831,21 @@ async function exportFast(kind) {
   const vs = new M.CanvasSource(c, { codec: vcodec, quality: M.QUALITY_HIGH, keyFrameInterval: 2 }); out.addVideoTrack(vs, { frameRate: fps });
   let as = null; if (acodec) { as = new M.AudioBufferSource({ codec: acodec, bitrate: 160000 }); out.addAudioTrack(as); }
   await out.start();
+  let drawn = 0;
   const video = async () => {
-    let i = 0;
+    // `held` is the frame on the canvas that hasn't gone to the encoder yet; it is sent once we know how long it lasts.
+    let i = 0, held = null, heldKey = null;
     for await (const { l, smp } of planFrames(M, vtrack, n, fps)) {
       if (S.cancel) break;
-      const t = i / fps;
-      drawFrame(c, t, S.look.maxSide, false, 16, smp ? smp.toCanvasImageSource() : null, l.src);
-      await vs.add(t, 1 / fps); // the frame stays open until the encoder has read the canvas
-      i++;
+      const t = i / fps, key = frameKey(t, smp ? smp.timestamp : -1);
       if (i % 15 === 0) { const sp = (t / ((performance.now() - t0) / 1000)); progress(`Exporting ${kind.toUpperCase()}… ${Math.round(i / n * 100)}% · ${sp.toFixed(1)}× real time`); }
+      i++;
+      if (key === heldKey && t - held < HOLD_MAX - 1e-6) continue; // same picture: the held frame just lasts longer
+      if (held !== null) await vs.add(held, t - held);
+      if (key !== heldKey) { drawFrame(c, t, S.look.maxSide, false, 16, smp ? smp.toCanvasImageSource() : null, l.src); drawn++; }
+      held = t; heldKey = key;
     }
+    if (held !== null && !S.cancel) await vs.add(held, n / fps - held);
   };
   const sound = async () => {
     if (!as) return;
@@ -833,7 +859,8 @@ async function exportFast(kind) {
   await out.finalize();
   const mime = kind === 'mp4' ? 'video/mp4' : 'video/webm', blob = handle ? new Blob([await handle.getFile()], { type: mime }) : new Blob([target.buffer], { type: mime });
   const secs = (performance.now() - t0) / 1000;
-  return { blob, note: ` · made in ${secs.toFixed(1)} s (${(T / secs).toFixed(1)}× real time)` };
+  window.ATTN.lastExport = { kind, drawn, frames: n, seconds: secs, xRealtime: T / secs, blob };
+  return { blob, drawn, frames: n, note: ` · made in ${secs.toFixed(1)} s (${(T / secs).toFixed(1)}× real time)` };
 }
 // Yields the edited soundtrack: cut to the kept clips, each at its own volume, sped up or slowed down without changing pitch,
 // silence for title cards and gaps.
@@ -924,11 +951,15 @@ async function exportRealtime(kind) {
 async function exportGif() {
   const fps = 10, T = total(), n = Math.min(Math.floor(T * fps), 900), c = document.createElement('canvas'), gif = GIFEncoder();
   c.getContext('2d', { willReadFrequently: true });
-  const frameOut = (i, img, src) => {
-    drawFrame(c, i / fps, 640, false, 2, img, src);
-    const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data, pal = quantize(d, 256);
-    gif.writeFrame(applyPalette(d, pal), c.width, c.height, { palette: pal, delay: 100 });
+  // Identical frames become one frame shown longer (GIF delays are per frame): smaller files, and no repeated quantizing.
+  let held = null, drawn = 0;
+  const flush = () => { if (held) gif.writeFrame(held.px, held.w, held.h, { palette: held.pal, delay: held.delay }); held = null; };
+  const frameOut = (i, img, src, key) => {
     progress(`Making GIF… ${Math.round((i + 1) / n * 100)}%`);
+    if (held && key != null && key === held.key && held.delay < HOLD_MAX * 1000) { held.delay += 1000 / fps; return; }
+    flush(); drawFrame(c, i / fps, 640, false, 2, img, src); drawn++;
+    const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data, pal = quantize(d, 256);
+    held = { px: applyPalette(d, pal), pal, w: c.width, h: c.height, delay: 1000 / fps, key };
   };
   let fast = false;
   try { // decode frames in order instead of seeking for each one
@@ -937,13 +968,14 @@ async function exportGif() {
       fast = true; let i = 0;
       for await (const { l, smp } of planFrames(M, vt, n, fps)) {
         if (S.cancel) break;
-        frameOut(i, smp ? smp.toCanvasImageSource() : null, l.src); i++;
+        frameOut(i, smp ? smp.toCanvasImageSource() : null, l.src, frameKey(i / fps, smp ? smp.timestamp : -1)); i++;
         if (i % 4 === 0) await new Promise(r => setTimeout(r));
       }
     }
   } catch (e) { console.warn('Fast GIF failed, using the slower path', e); if (fast) throw e; }
   if (!fast) for (let i = 0; i < n && !S.cancel; i++) { const l = locate(i / fps); if (!l.card) await seeked(vid, l.src); frameOut(i, vid, l.src); if (i % 4 === 0) await new Promise(r => setTimeout(r)); }
-  if (S.cancel) return null; gif.finish(); return { blob: new Blob([gif.bytes()], { type: 'image/gif' }), note: '' };
+  if (S.cancel) return null; flush(); gif.finish(); window.ATTN.lastExport = { kind: 'gif', drawn, frames: n };
+  return { blob: new Blob([gif.bytes()], { type: 'image/gif' }), note: '' };
 }
 // A single picture of the frame under the playhead, at the export size.
 async function exportStill() {
@@ -988,7 +1020,7 @@ $('#exp').onclick = async () => {
   // clean up exports from earlier sessions
   try { const root = await navigator.storage.getDirectory(); for await (const [n] of root.entries()) if (n.startsWith('export-')) root.removeEntry(n).catch(() => { }); } catch { }
 })();
-window.ATTN = { S, total, seekTl, commit, renderAll, locate, get mus() { return mus; }, get vid() { return vid; } }; // handle for automated tests
+window.ATTN = { S, total, seekTl, commit, renderAll, locate, drawFrame, frameKey, get mus() { return mus; }, get vid() { return vid; } }; // handle for automated tests
 
 /* ---------- command palette ---------- */
 initPalette({
