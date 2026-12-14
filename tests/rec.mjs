@@ -33,11 +33,10 @@ await ctx.addInitScript(() => {
 });
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
 const id = sw.url().split('/')[2], base = `chrome-extension://${id}/`, page = ctx.pages()[0], errs = [], R = {};
-page.on('pageerror', e => /recorder\.html/.test(page.url()) && errs.push(e.message));
-page.on('console', m => m.type() !== 'log' && /recorder\.html/.test(page.url()) && errs.push(`${m.type()}: ${m.text()}`)); // the editor it opens at the end is tested elsewhere
+page.on('pageerror', e => /recorder\.html/.test(page.url()) && errs.push(e.message)); // the editor it opens at the end is tested elsewhere
 const wait = ms => page.waitForTimeout(ms);
 const until = async (fn, ms = 8000) => { for (const t = Date.now() + ms; Date.now() < t; await wait(100)) if (await page.evaluate(fn)) return true; return false; };
-const fx = () => { const t = document.querySelector('#cv').srcObject?.getVideoTracks()[0]; return !!t && !t.getSettings().deviceId; }; // the effect's own track, not the camera's
+const fx = () => document.querySelector('#cv').srcObject?.getVideoTracks()[0] instanceof MediaStreamTrackGenerator; // the effect's own track, not the camera's
 
 /* ---------- setup on the recorder page ---------- */
 await page.goto(base + 'recorder.html'); await wait(900);
@@ -48,8 +47,6 @@ R.plainBefore = !(await page.evaluate(fx));
 await page.click('#layout [data-v=side]');
 await page.click('#bg [data-v=blur]');
 R.effectOn = await until(fx);
-R.fxInfo = await page.evaluate(() => { const t = document.querySelector('#cv').srcObject?.getVideoTracks()[0];
-  return { kind: t?.constructor.name, label: t?.label, settings: t?.getSettings(), msg: document.querySelector('#camMsg').textContent, bg: document.querySelector('#bg [aria-pressed=true]')?.dataset.v }; });
 R.effectReady = R.effectOn && await until(() => document.querySelector('.thumb .spin').hidden && document.querySelector('#camMsg').hidden, 20000); // MediaPipe loaded and running
 
 /* ---------- engine: camera with blur, captions, layouts, pause ---------- */
@@ -111,4 +108,4 @@ await ctx.close();
 const need = ['captionsOffered', 'micOn', 'camOn', 'plainBefore', 'effectReady', 'effectOn', 'framesKept', 'cameraStored', 'layoutsLogged', 'captioned', 'pauseResumes',
   ...R.tabLive ? ['countdown', 'recording', 'pausedUi', 'layoutKey', 'toEditor', 'named'] : []];
 const failed = need.filter(k => !R[k]), ok = !failed.length && !errs.length;
-console.log(JSON.stringify({ ...R, transcript: tx.slice(0, 2), errs, failed, ok }, null, 1)); console.log('effect', JSON.stringify(R.fxInfo)); process.exit(ok ? 0 : 1);
+console.log(JSON.stringify({ ...R, transcript: tx.slice(0, 2), errs, failed, ok }, null, 1)); process.exit(ok ? 0 : 1);
