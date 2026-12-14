@@ -11,7 +11,8 @@ mouse-pointer-click move-up-right music palette panel-bottom panel-right pause p
 rectangle-horizontal rectangle-vertical redo-2 refresh-cw rotate-ccw save scan scan-text scissors search settings-2 share-2 shield-check
 skip-back skip-forward slash sliders-horizontal smartphone smile sparkles square square-dashed-mouse-pointer square-stack sun sun-moon
 swatch-book tablet tag text-cursor-input timer trash-2 triangle-alert type undo-2 upload user-round video video-off volume-2 volume-x wand-sparkles
-x zoom-in zoom-out`.trim().split(/\s+/);
+x zoom-in zoom-out
+rewind fast-forward`.trim().split(/\s+/);
 const dir = new URL('../node_modules/lucide-static/icons/', import.meta.url);
 const body = NAMES.map(n => {
   const inner = readFileSync(new URL(n + '.svg', dir), 'utf8').replace(/<!--.*?-->/s, '').replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '').replace(/\s*\n\s*/g, '');

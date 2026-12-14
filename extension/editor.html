@@ -1,33 +1,49 @@
-<!doctype html><html><head><meta charset="utf-8"><script src="/boot.js"></script><title>Attention video editor</title>
-<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="shell.css"></head><body>
-<header>
-  <div class="brand"><img src="/icons/48.png" width="26" height="26"><b>Attention</b></div>
-  <input id="name" spellcheck="false" placeholder="Untitled">
-  <div class="sp"></div>
-  <a href="recordings.html" class="lnk">Recordings</a>
-  <button id="undo">Undo</button><button id="redo">Redo</button>
-  <select id="fmt"><option value="mp4">MP4</option><option value="webm">WebM</option><option value="gif">GIF</option><option value="html">Interactive page (HTML)</option><option value="png">PNG still (playhead)</option></select>
-  <button id="exp" class="primary">Export</button>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Attention video editor</title>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="editor.css"></head><body>
+<header class="topbar">
+  <a class="mark" href="library.html#recordings" aria-label="Library"><img src="/icons/48.png" alt=""></a>
+  <a class="crumb" href="library.html#recordings">Library</a><svg class="i sm crumb-sep"><use href="/icons.svg#chevron-right"/></svg>
+  <input id="name" class="doc-name" spellcheck="false" placeholder="Untitled" aria-label="Recording name">
+  <span class="grow"></span>
+  <div class="group">
+    <button id="undo" class="btn icon" aria-label="Undo" data-tip="Undo" disabled><svg class="i"><use href="/icons.svg#undo-2"/></svg></button>
+    <button id="redo" class="btn icon" aria-label="Redo" data-tip="Redo" disabled><svg class="i"><use href="/icons.svg#redo-2"/></svg></button>
+  </div>
+  <button id="find" class="btn ghost icon" aria-label="Search commands" data-tip="Search commands"><svg class="i"><use href="/icons.svg#search"/></svg></button>
+  <button id="exp" class="btn primary" disabled><svg class="i"><use href="/icons.svg#download"/></svg>Export</button>
 </header>
-<div id="bar" hidden></div>
-<main>
-  <section id="stage"><canvas id="cv"></canvas><div id="load">Loading video…</div></section>
-  <aside id="panel"></aside><nav id="rail"></nav>
+<main id="app" inert>
+  <section id="work">
+    <div id="stage" class="stage">
+      <canvas id="cv"></canvas><div id="load" class="skel" role="status" aria-label="Loading the recording"></div>
+      <div id="views" class="hud" hidden></div>
+      <div id="hud" class="hud" role="status" hidden></div>
+    </div>
+    <div id="tbar">
+      <span id="time" class="tnum"><b>0:00.00</b> / 0:00.00</span>
+      <div id="transport"></div>
+      <div id="tools"></div>
+    </div>
+    <div id="lanes">
+      <div id="labs"></div>
+      <div id="scroll"><div id="inner">
+        <div id="ruler"><canvas class="strip"></canvas></div>
+        <div id="tv" class="lane video"><canvas class="strip"></canvas></div>
+        <div id="tc" class="lane"></div><div id="tz" class="lane"></div><div id="tt" class="lane"></div><div id="tm" class="lane"></div><div id="tu" class="lane"></div>
+        <div id="ph"><i class="grab"></i></div><div id="snap" hidden></div>
+      </div></div>
+    </div>
+  </section>
+  <aside id="panel" class="inspector" aria-live="polite">
+    <div class="skels"><i class="skel" style="width:46%"></i><i class="skel" style="width:78%;height:10px"></i><i class="skel tall"></i><i class="skel"></i><i class="skel" style="width:62%"></i></div>
+  </aside>
+  <nav id="rail" class="rail" role="tablist" aria-label="Panels" aria-orientation="vertical"></nav>
 </main>
-<footer id="tl">
-  <div id="tools">
-    <button id="play" class="primary">Play</button>
-    <span id="time">0:00.0 / 0:00.0</span>
-    <button id="split">Split (S)</button><button id="del">Delete</button>
-    <div class="sp"></div>
-    <button id="help" title="Keyboard shortcuts (?)">?</button>
-    <label class="zm">Timeline zoom <input type="range" id="zm" min="1" max="20" step="0.5" value="1"></label>
-  </div>
-  <div id="lanes">
-    <div id="labs"><div style="height:26px"></div><div class="lab" style="height:50px">Video</div><div class="lab" style="height:36px">Zoom</div><div class="lab" id="labT" style="height:36px">Text</div><div class="lab" id="labM" style="height:36px">Marks</div></div>
-    <div id="scroll"><div id="inner"><div id="ruler"></div><div id="tv" class="track" style="height:50px"></div><div id="tz" class="track" style="height:36px"></div><div id="tt" class="track" style="height:36px"></div><div id="tm" class="track" style="height:36px"></div><div id="ph"></div><div id="snap" hidden></div></div></div>
-  </div>
-</footer>
-<div id="keys" hidden></div>
+<section id="empty" class="empty" hidden>
+  <div class="art"><svg class="i"><use href="/icons.svg#video-off"/></svg></div>
+  <h3>Recording not found</h3>
+  <p>It may have been deleted, or the link is from another browser. Your recordings are in the Library.</p>
+  <a class="btn primary" href="library.html#recordings"><svg class="i"><use href="/icons.svg#film"/></svg>Open Library</a>
+</section>
 <script type="module" src="editor.js"></script>
 </body></html>
