@@ -9,7 +9,7 @@ main{flex:1;display:flex;flex-direction:column;padding:4px 16px 0;min-height:0}
 .mode>button{height:28px}
 
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.tile{display:flex;flex-direction:column;align-items:flex-start;gap:0;height:112px;padding:12px;border-radius:var(--r-lg);text-align:left;
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:0;height:120px;padding:12px;border-radius:var(--r-lg);text-align:left;
   background:var(--panel);border:1px solid var(--line);box-shadow:var(--sh-1),inset 0 1px 0 var(--edge);transition:background-color var(--d-1),border-color var(--d-1)}
 .tile:hover{background:var(--raise);border-color:var(--line-hi)}
 .tile .ic{display:grid;place-items:center;width:32px;height:32px;margin-bottom:auto;border-radius:var(--r);color:var(--text);
@@ -22,7 +22,7 @@ main{flex:1;display:flex;flex-direction:column;padding:4px 16px 0;min-height:0}
 .more .btn{color:var(--soft);font-weight:500;gap:6px}
 .more .btn .i{color:var(--mute)}
 
-.opts{margin-top:16px;padding-top:8px;border-top:1px solid var(--line)}
+.opts{margin-top:20px;padding-top:8px;border-top:1px solid var(--line)}
 .opts .row{min-height:44px;gap:10px}
 .opts .row+.row{border-top:1px solid var(--line)}
 .opts .lead{color:var(--mute)}
@@ -31,12 +31,15 @@ main{flex:1;display:flex;flex-direction:column;padding:4px 16px 0;min-height:0}
 .chips{display:flex;gap:4px}
 .chips .chip{height:24px;padding:0 9px}
 
-.recent{margin-top:8px;padding-top:16px;border-top:1px solid var(--line)}
+.recent{margin-top:8px;padding-top:20px;border-top:1px solid var(--line)}
 .rh{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .rh span{font-weight:600;font-size:12px;color:var(--soft)}
 .rh a{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:500;color:var(--mute)}
 .strip{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.strip figure{margin:0;min-width:0}
 .strip .shot{aspect-ratio:16/10;border-radius:var(--r-sm)}
+.strip figcaption{display:flex;justify-content:space-between;gap:4px;margin-top:6px;font-size:11.5px;font-weight:500;color:var(--soft);white-space:nowrap;overflow:hidden}
+.strip figcaption span{color:var(--faint);font-weight:400}
 .strip .dur{right:4px;bottom:4px;height:16px;padding:0 5px;font-size:10px}
 .strip .dur .i{width:9px;height:9px}
 

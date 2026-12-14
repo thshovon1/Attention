@@ -45,7 +45,7 @@
     <div class="shot pic" data-scene="dash" data-h="auto">
       <div class="ann blur" data-on=".mail" data-pad="6"></div>
       <div class="ann mark" data-on=".tbl .tr:nth-child(3)" data-pad="0"></div>
-      <div class="ann box" id="box" data-on=".kpi:first-child" data-pad="8">
+      <div class="ann box" id="box" data-on=".kpi:nth-child(2)" data-pad="8">
         <i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i>
         <span class="step">1</span>
       </div>
@@ -141,11 +141,11 @@
 
 <script type="module" src="scenes.js"></script>
 <script type="module">
-  // float the selected annotation's style bar just above it
+  // float the selected annotation's style bar just below it
   const box = document.getElementById('box').getBoundingClientRect(), stage = document.querySelector('.stage').getBoundingClientRect();
   const ctx = document.getElementById('ctx');
   ctx.style.left = `${box.left - stage.left}px`;
-  ctx.style.top = `${box.top - stage.top - ctx.offsetHeight - 10}px`;
+  ctx.style.top = `${box.bottom - stage.top + 18}px`;
 </script>
 </body>
 </html>

@@ -2,7 +2,7 @@ body{display:grid;grid-template:48px 1fr/1fr auto auto;width:1440px;height:900px
 .topbar{grid-column:1/-1;gap:4px}
 .topbar .mark img{width:20px;height:20px;border-radius:5px}
 .back{color:var(--soft);gap:2px;padding-left:6px}
-.doc-name{width:180px}
+.doc-name{width:150px}
 .saved{color:var(--mute);font-size:12px}
 .topbar .btn.ghost{color:var(--soft)}
 .topbar .btn+.btn,.topbar .btn+.split{margin-left:4px}
@@ -16,7 +16,7 @@ body{display:grid;grid-template:48px 1fr/1fr auto auto;width:1440px;height:900px
 
 /* annotations (picture content, in picture pixels) */
 .ann.blur{backdrop-filter:blur(7px);background:rgb(255 255 255 / .12);border-radius:6px}
-.ann.mark{background:rgb(255 214 10 / .38);mix-blend-mode:multiply;border-radius:3px}
+.ann.mark{background:rgb(255 214 10 / .32);mix-blend-mode:multiply;border-radius:3px}
 .ann.box{border:4px solid #ff453a;border-radius:14px}
 .ann.box .h{position:absolute;width:12px;height:12px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px var(--acc),0 1px 3px rgb(0 0 0 / .3)}
 .h.tl{left:-8px;top:-8px}.h.tr{right:-8px;top:-8px}.h.bl{left:-8px;bottom:-8px}.h.br{right:-8px;bottom:-8px}

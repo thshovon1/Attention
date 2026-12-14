@@ -33,7 +33,7 @@ main{position:relative;display:flex;flex-direction:column;min-width:0;min-height
 
 /* grid */
 .scroll{flex:1;overflow:hidden;padding:8px 24px 0}
-.grp{margin:16px 0 12px;font-size:12.5px;font-weight:600;color:var(--soft)}
+.grp{margin:24px 0 12px;font-size:12.5px;font-weight:600;color:var(--soft)}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 16px}
 .cap{position:relative;padding:6px;margin:-6px;border-radius:var(--r-lg)}
 .cap .shot{aspect-ratio:16/10}
@@ -47,8 +47,7 @@ main{position:relative;display:flex;flex-direction:column;min-width:0;min-height
   background:oklch(16% .005 262 / .35);box-shadow:inset 0 0 0 1.5px oklch(100% 0 0 / .85);backdrop-filter:blur(8px);color:transparent}
 .ck .i{width:12px;height:12px;stroke-width:3}
 .sel .ck{background:var(--acc);box-shadow:none;color:var(--on-acc)}
-.cap.sel{background:var(--acc-lo)}
-.cap.sel .thumb::after{box-shadow:inset 0 0 0 2px var(--acc)}
+.cap.sel .thumb{outline:2px solid var(--acc);outline-offset:3px}
 .cap.hover{background:var(--raise)}
 .qa{position:absolute;z-index:7;right:8px;top:8px;display:flex;gap:4px}
 .qa button{display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:var(--r-sm)}

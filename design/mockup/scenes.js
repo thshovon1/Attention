@@ -15,7 +15,7 @@ function chart(w, h, a, b) {
   const labels = months.map((m, i) => `<text x="${(i * w) / 11}" y="${h - 2}" text-anchor="${i ? (i === 11 ? 'end' : 'middle') : 'start'}">${m}</text>`).join('');
   return `<svg class="chart" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
     <defs><linearGradient id="fa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b6cf6" stop-opacity=".18"/><stop offset="1" stop-color="#3b6cf6" stop-opacity="0"/></linearGradient></defs>
-    <g class="grid">${grid}</g>
+    <g class="gl">${grid}</g>
     <polygon points="0,${h - 20} ${pa} ${w},${h - 20}" fill="url(#fa)"/>
     <polyline points="${pb}" class="lb"/><polyline points="${pa}" class="la"/>
     <g class="lbl">${labels}</g></svg>`;
@@ -35,7 +35,7 @@ const scenes = {
           ${[['Monthly recurring revenue', '$482.6k', '+8.2%'], ['Active customers', '3,214', '+126'], ['Net revenue retention', '118%', '+3 pts'], ['Churn', '1.9%', '-0.4 pts']].map(([l, v, d]) => `<div class="kpi"><small>${l}</small><b>${v}</b><em>${d} vs last month</em></div>`).join('')}
         </div>
         <section class="panel"><div class="ph"><b>Revenue over time</b><span class="lg"><i class="a"></i>2026<i class="b"></i>2025</span></div>
-          ${chart(1004, 220, [210, 228, 236, 251, 262, 270, 301, 318, 334, 362, 401, 482], [160, 168, 175, 181, 190, 198, 205, 214, 222, 236, 244, 251])}</section>
+          ${chart(900, 220, [210, 228, 236, 251, 262, 270, 301, 318, 334, 362, 401, 482], [160, 168, 175, 181, 190, 198, 205, 214, 222, 236, 244, 251])}</section>
         <section class="panel tbl"><div class="ph"><b>Top accounts</b><span class="link">View all</span></div>
           <div class="tr th"><span>Account</span><span>Plan</span><span>MRR</span><span>Owner</span><span>Renewal</span></div>
           ${[['Halcyon Labs', 'Enterprise', '$24,800', 'r.chen@halcyon.io', 'Mar 2027'], ['Fernway Studio', 'Business', '$12,450', 'ana@fernway.co', 'Jan 2027'], ['Quanta Freight', 'Enterprise', '$11,900', 'ops@quanta.com', 'Jun 2027'], ['Bluecrest Health', 'Business', '$9,320', 'm.diaz@bluecrest.org', 'Feb 2027']].map((r, i) => `<div class="tr">${avatar(i + 1, 20)}<span><b>${r[0]}</b></span><span><em class="tag">${r[1]}</em></span><span>${r[2]}</span><span class="mail">${r[3]}</span><span>${r[4]}</span></div>`).join('')}
@@ -98,7 +98,7 @@ const scenes = {
           ['In progress', 3, [['PLT-398', 'Streaming responses for search', 'Urgent'], ['PLT-405', 'Retry failed webhook deliveries', 'High']]],
           ['In review', 2, [['PLT-389', 'SSO: support SCIM groups', 'Medium'], ['PLT-401', 'Faster cold starts on edge', 'High']]],
           ['Done', 12, [['PLT-377', 'Postgres 17 upgrade', 'Medium'], ['PLT-380', 'Remove legacy billing API', 'Low']]],
-        ].map(([t, n, cards], ci) => `<div class="col"><div class="ch"><i class="st s${ci}"></i>${t}<span>${n}</span></div>${cards.map(([id, ti, p], k) => `<div class="card"><small>${id}</small><b>${ti}</b><div class="mt"><em class="p ${p.toLowerCase()}">${p}</em>${avatar(ci + k, 18)}</div></div>`).join('')}</div>`).join('')}</div>
+        ].map(([t, n, cards], ci) => `<div class="col"><div class="ch"><i class="st s${ci}"></i>${t}<span>${n}</span></div>${cards.map(([id, ti, p], k) => `<div class="iss"><small>${id}</small><b>${ti}</b><div class="mt"><em class="p ${p.toLowerCase()}">${p}</em>${avatar(ci + k, 18)}</div></div>`).join('')}</div>`).join('')}</div>
       </main>
     </div>`,
 
@@ -112,7 +112,7 @@ const scenes = {
   calendar: () => `
     <div class="s-cal">
       <header><b>December 2026</b><span class="wk">Week 51</span><span class="today">Today</span></header>
-      <div class="grid"><div class="days"><span></span>${['Mon 14', 'Tue 15', 'Wed 16', 'Thu 17', 'Fri 18'].map((d, i) => `<span class="${i ? '' : 'on'}">${d}</span>`).join('')}</div>
+      <div class="cgrid"><div class="days"><span></span>${['Mon 14', 'Tue 15', 'Wed 16', 'Thu 17', 'Fri 18'].map((d, i) => `<span class="${i ? '' : 'on'}">${d}</span>`).join('')}</div>
         <div class="hours">${['9', '10', '11', '12', '1', '2', '3', '4'].map((h) => `<div><small>${h}</small></div>`).join('')}
           ${[[0, 0, 1, 'Design review', 'b'], [0, 3, 1.5, 'Customer call: Halcyon', 'g'], [1, 1, 2, 'Focus: Q1 planning', 'y'], [2, 0, .5, 'Stand-up', 'b'], [2, 2, 1, 'Interview, frontend', 'r'], [3, 4, 2, 'Offsite prep', 'g'], [4, 1, 1, 'Roadmap sync', 'b'], [4, 5, 1, 'Retro', 'y'], [1, 5, 1, 'Hiring panel', 'r']].map(([d, t, l, n, c]) => `<div class="ev ${c}" style="left:calc(64px + ${d} * (100% - 64px) / 5 + 4px);top:${t * 64 + 2}px;height:${l * 64 - 4}px">${n}<small>${9 + t > 12 ? 9 + t - 12 : 9 + t}:00</small></div>`).join('')}</div></div>
     </div>`,
