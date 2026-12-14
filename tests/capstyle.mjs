@@ -4,10 +4,14 @@
 import { chromium } from './pw.mjs';
 import fs from 'fs';
 const [, , ext] = process.argv, dl = '/tmp/attn-capstyle-dl'; fs.rmSync(dl, { recursive: true, force: true }); fs.mkdirSync(dl);
-const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null, acceptDownloads: true, downloadsPath: dl,
+// A profile on disk, so the browser can be closed and started again with the same extension storage.
+const profile = fs.mkdtempSync('/tmp/attn-capstyle-profile-');
+const launch = () => chromium.launchPersistentContext(profile, { headless: true, channel: 'chromium', viewport: null, acceptDownloads: true, downloadsPath: dl,
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1280,800', '--force-device-scale-factor=1'], permissions: ['clipboard-read', 'clipboard-write'] });
+let ctx = await launch();
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-const id = sw.url().split('/')[2], page = ctx.pages()[0], errs = [], R = {};
+let page = ctx.pages()[0];
+const id = sw.url().split('/')[2], errs = [], R = {};
 page.on('pageerror', e => errs.push(e.message));
 const wait = ms => page.waitForTimeout(ms);
 // Size and a few pixels' alpha of a PNG: [width, height, top-left corner, centre, 2 px in from the left edge halfway down]
@@ -77,20 +81,20 @@ R.settingsOk = R.bgHiddenAtZero && R.afterRadius === 20 && R.afterPad?.join() ==
   && R.original?.radius === 0 && R.original.pad.every(p => p === 0) && R.original.bg === 'none';
 await opt.click('label:has(#capOriginal) .toggle'); await opt.waitForTimeout(300); R.backOn = (await stored())?.radius > 0;
 
-// 7. the style survives a restart of the extension (its service worker and every page) and is used afterwards
+// 7. the style survives closing the browser (service worker, pages and all) and is used by the next capture
 await setStyle({ radius: 8, pad: [40, 40, 40, 40] });
-// Stop the extension's service worker (as Chrome does when it goes idle), then wake it with a message from one of its pages.
-const old = sw, gone = new Promise(r => old.once('close', r));
-const cdp = await ctx.newCDPSession(opt); await cdp.send('ServiceWorker.enable'); await cdp.send('ServiceWorker.stopAllWorkers');
-R.stopped = await Promise.race([gone.then(() => true), wait(5000).then(() => false)]);
-await opt.evaluate(() => chrome.runtime.sendMessage({ type: 'ping' }).catch(() => { }));
-for (let i = 0; i < 40 && sw === old; i++) { await wait(250); sw = ctx.serviceWorkers().find(w => w !== old && w.url().includes(id)) || old; }
-R.restarted = sw !== old; await wait(800);
+await ctx.close(); ctx = await launch();
+page = ctx.pages()[0] || await ctx.newPage(); page.on('pageerror', e => errs.push(e.message));
+[sw] = ctx.serviceWorkers();
+if (!sw) sw = await ctx.waitForEvent('serviceworker', { timeout: 5000 }).catch(() => null);
+if (!sw) { // an installed extension's worker may wait for its first event: wake it from one of its pages
+  const next = ctx.waitForEvent('serviceworker'); const p = await ctx.newPage(); await p.goto(`chrome-extension://${id}/options.html`);
+  await p.evaluate(() => chrome.runtime.sendMessage({ type: 'ping' }).catch(() => { })); sw = await next; await p.close(); }
 R.afterRestart = (await stored())?.pad?.[0];
 await page.goto('http://127.0.0.1:8765/long.html?n=10'); await page.bringToFront(); await wait(300);
 ({ f, clip } = await capture());
-R.restartOk = R.stopped && R.restarted && R.afterRestart === 40 && f.settings?.radius === 8 && clip.w === f.w + 80;
+R.restartOk = R.afterRestart === 40 && f.settings?.radius === 8 && clip.w === f.w + 80;
 
-await ctx.close();
+await ctx.close(); fs.rmSync(profile, { recursive: true, force: true });
 const ok = R.defaultOk && R.card && R.studioOk && R.savedOk && R.squareOk && R.paddedOk && R.settingsOk && R.backOn && R.restartOk && !errs.length;
 console.log(JSON.stringify({ ...R, errs, ok }, null, 1)); process.exit(ok ? 0 : 1);
