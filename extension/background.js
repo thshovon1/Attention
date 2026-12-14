@@ -246,8 +246,6 @@ async function attnCard(o) {
   const NS = 'http://www.w3.org/2000/svg', font = 'Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif';
   const P = {
     annotate: 'M12 20h9M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z',
-    text: 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h8M7 12h10M7 16h6',
-    save: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10L12 15L17 10M12 15L12 3',
     pin: 'M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z',
     more: 'M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
     x: 'M18 6 6 18M6 6l12 12', check: 'M20 6 9 17l-5-5', alert: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M12 8L12 12M12 16L12.01 16',
@@ -258,7 +256,7 @@ async function attnCard(o) {
   const svg = d => { const s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); return s; };
   const mk = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter(k => k)); return e; };
   const btn = (cls, label, ic, run, text) => {
-    const b = mk('button', 'b ' + cls, svg(P[ic]), text && mk('span', '', text)); b.type = 'button'; b.setAttribute('aria-label', label);
+    const b = mk('button', 'b ' + cls, ic && svg(P[ic]), text && mk('span', '', text)); b.type = 'button'; b.setAttribute('aria-label', label);
     if (!text) b.title = label;
     b.onclick = e => { e.stopPropagation(); run(b); }; return b;
   };
@@ -285,7 +283,7 @@ async function attnCard(o) {
     --fill:light-dark(oklch(18% .01 var(--n) / .055),oklch(100% 0 0 / .07));--fill-hi:light-dark(oklch(18% .01 var(--n) / .1),oklch(100% 0 0 / .12));
     --ok:light-dark(oklch(57% .13 160),oklch(76% .14 160));--warn:light-dark(oklch(60% .14 65),oklch(84% .13 82));--danger:light-dark(oklch(56% .2 24),oklch(72% .17 24));
     --spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1)}
-  .card{position:absolute;right:0;bottom:0;width:100%;padding:10px;border-radius:16px;border:1px solid var(--line);backdrop-filter:blur(32px) saturate(1.8);
+  .card{position:absolute;right:0;bottom:0;width:100%;padding:12px;border-radius:16px;border:1px solid var(--line);backdrop-filter:blur(32px) saturate(1.8);
     background:linear-gradient(light-dark(oklch(100% 0 0 / .55),oklch(100% 0 0 / .075)),light-dark(oklch(100% 0 0 / .12),oklch(100% 0 0 / .015)) 60%),var(--glass);
     box-shadow:inset 0 1px 0 var(--edge),inset 0 -1px 0 light-dark(oklch(18% .01 var(--n) / .04),oklch(0% 0 0 / .28)),0 1px 3px oklch(0% 0 0 / .12),0 22px 50px -16px oklch(0% 0 0 / .5);transform-origin:50% 100%;z-index:calc(10 - var(--i));
     translate:0 calc(var(--i) * -12px);scale:calc(1 - var(--i) * .05);transition:translate .5s var(--spring),scale .5s var(--spring),opacity .2s}
@@ -305,8 +303,8 @@ async function attnCard(o) {
   .st svg{width:13px;height:13px;stroke-width:2.4}.st.ok svg{color:var(--ok)}.st.warn{color:var(--warn)}
   .st button{all:unset;cursor:pointer;color:var(--acc-text);font-weight:600}.st button:hover{text-decoration:underline}
   svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-  .acts{display:flex;gap:5px;margin-top:10px}
-  .b{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;gap:5px;height:30px;padding:0 9px;border-radius:8px;background:var(--fill);
+  .acts{display:flex;gap:6px;margin-top:12px}
+  .b{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;gap:6px;height:30px;padding:0 12px;border-radius:8px;background:var(--fill);
     color:var(--text);font:500 12.5px/1 ${font};white-space:nowrap;cursor:pointer;transition:background-color .12s,color .12s,transform .35s var(--spring)}
   .b:hover{background:var(--fill-hi)}.b:active{transform:scale(.95)}.b:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
   .b.p{flex:1;min-width:0;color:var(--on-ink);font-weight:560;background:var(--ink);box-shadow:inset 0 1px 0 oklch(100% 0 0 / .16),0 1px 2px oklch(0% 0 0 / .2)}
@@ -314,7 +312,7 @@ async function attnCard(o) {
   .b.i{width:30px;padding:0}.b.x{width:26px;height:26px;padding:0;background:none;color:var(--mute);align-self:flex-start}.b.x:hover{background:var(--fill);color:var(--text)}
   .b[aria-pressed=true]{color:var(--acc-text);background:oklch(from var(--acc) l c h / .16)}
   .line{position:absolute;left:16px;right:16px;bottom:3px;height:2px;border-radius:2px;background:oklch(from var(--acc) l c h / .55);transform-origin:left}
-  .menu{position:absolute;right:10px;bottom:48px;z-index:2;min-width:200px;padding:4px;border-radius:12px;background:var(--menu);border:1px solid var(--line);
+  .menu{position:absolute;right:12px;bottom:50px;z-index:2;min-width:200px;padding:4px;border-radius:12px;background:var(--menu);border:1px solid var(--line);
     box-shadow:0 2px 6px oklch(0% 0 0 / .12),0 16px 40px -10px oklch(0% 0 0 / .5);transform-origin:100% 100%;transition:opacity .12s,scale .2s cubic-bezier(.16,1,.3,1)}
   @starting-style{.menu{opacity:0;scale:.96}}
   .mi{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border-radius:7px;color:var(--text);font:450 13px/1 ${font};cursor:pointer}
@@ -355,8 +353,8 @@ async function attnCard(o) {
   });
   card.addEventListener('pointerdown', e => { const t = e.composedPath()[0]; if (menu && !menu.contains(t) && !more.contains(t)) shut(); });
   acts.append(btn('p', 'Annotate', 'annotate', () => { send('edit'); close(); }, 'Annotate'),
-    o.text && btn('', 'Copy text', 'text', async () => { touch(); try { await navigator.clipboard.writeText(o.text); say('ok', 'check', 'Text copied'); } catch { say('warn', 'alert', 'Text not copied'); } }, 'Copy text'),
-    btn('', 'Save', 'save', async b => { touch(); b.lastChild.textContent = 'Saving…'; dl = await send('save'); b.lastChild.textContent = dl == null ? 'Save' : 'Saved'; }, 'Save'),
+    o.text && btn('', 'Copy text', null, async () => { touch(); try { await navigator.clipboard.writeText(o.text); say('ok', 'check', 'Text copied'); } catch { say('warn', 'alert', 'Text not copied'); } }, 'Copy text'),
+    btn('', 'Save', null, async b => { touch(); b.lastChild.textContent = 'Saving…'; dl = await send('save'); b.lastChild.textContent = dl == null ? 'Save' : 'Saved'; }, 'Save'),
     btn('i', 'Pin', 'pin', b => { pinned = !pinned; b.setAttribute('aria-pressed', pinned); b.title = pinned ? 'Unpin' : 'Pin'; send(pinned ? 'pin' : 'unpin'); touch(); }),
     more);
   card.append(mk('div', 'top', th, mk('div', 'm', name, sub), btn('x', 'Close', 'x', close)), acts, line);
