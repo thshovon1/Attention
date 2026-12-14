@@ -2,13 +2,24 @@
 // and files Chrome loads by name (manifest, icons, the injected tools.js) are copied from extension/public as-is.
 import { defineConfig } from 'vite';
 import { resolve } from 'path';
+import { readFileSync } from 'fs';
 
 const src = resolve(import.meta.dirname, 'extension');
+// MediaPipe's runtime for camera backgrounds ships inside the extension (the Chrome Web Store forbids remote code).
+// Only the SIMD build is copied, straight from node_modules, so the 15 MB wasm never enters the repository.
+const mediapipe = {
+  name: 'mediapipe-wasm',
+  generateBundle() {
+    const dir = resolve(import.meta.dirname, 'node_modules/@mediapipe/tasks-vision/wasm');
+    for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) this.emitFile({ type: 'asset', fileName: `mediapipe/${f}`, source: readFileSync(resolve(dir, f)) });
+  },
+};
 const pages = ['popup', 'studio', 'editor', 'recorder', 'recordings', 'library', 'welcome', 'options', 'help', 'offscreen'];
 
 export default defineConfig(({ mode }) => ({
   root: src,
   base: './',
+  plugins: [mediapipe],
   build: {
     outDir: resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,

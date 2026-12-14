@@ -1,331 +1,496 @@
-import { currentScheme, toggleTheme } from './theme.js';
-import { initPalette } from './palette.js';
-import { RecStore, makeName } from './db.js';
+import { $, $$, h, icon, keys, dialog, toast, clock } from './ui.js';
+import { cssColor, getUI } from './theme.js';
+import { initPalette, openPalette } from './palette.js';
+import { RecStore, pageName } from './db.js';
 import { Engine } from './engine.js';
-const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const MAC = /Mac|iPhone|iPad/.test(navigator.platform), H = new URLSearchParams(location.hash.slice(1));
-const { CORES, MEM, AUTOQ, QUAL } = Engine;
-const SZ = { s: .18, m: .25, l: .34 }, COLORS = ['#ffffff', '#64748b', '#1e1e24', '#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#ff4565', '#a855f7'], DOTS = [3, 5, 7, 10, 13];
-const R = { mode: H.get('mode') || 'tab', tabId: +H.get('tab') || 0, sid: H.get('sid') || '', stream: null, label: '', area: null, tabInfo: null,
-  micOn: false, camOn: false, sound: true, mic: null, cam: null, devs: { mic: '', cam: '' }, bubble: { x: .12, y: .8, size: 'm' }, self: false,
-  quality: 'auto', fps: 0, speed: 'off', color: '#ff4565', pen: 1, privacy: false, state: 'idle', eng: null, cancel: false, W: 0, H: 0 };
-const A = {}, frame = $('#frame'), pv = $('#pv'), cvid = $('#cvid'), bubble = $('#bubble');
+
+const H = new URLSearchParams(location.hash.slice(1)), sleep = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), okUrl = u => /^(https?|file):/.test(u || '');
+const host = u => { try { return new URL(u).host; } catch { return ''; } };
 const gUM = c => navigator.mediaDevices.getUserMedia(c);
+const { CORES, MEM, AUTOQ, QUAL, LAYOUTS } = Engine;
+const LAYOUT = { bubble: ['Bubble', 'circle-user-round'], side: ['Side by side', 'columns-2'], full: ['Camera only', 'square-user-round'] };
+const COLORS = ['#ff4565', '#ff9f0a', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#ffffff', '#1c1c1e'], PENS = [2, 4, 7, 11, 16];
+const WALLS = ['aurora', 'dusk', 'ocean', 'mountains', 'bokeh', 'silk', 'peach', 'forest'];
+// Saved recorder settings (chrome.storage.local `rs`; the popup shares sound, mic and cam).
+const C = { sound: true, devs: { mic: '', cam: '' }, bubble: { x: .12, y: .8, size: 'm' }, self: false, quality: 'auto', fps: 0, speed: 'off',
+  color: COLORS[0], pen: 1, mic: false, cam: false, layout: 'bubble', bg: 'none', wall: 'aurora' };
+const R = { mode: H.get('mode') || 'tab', tabId: +H.get('tab') || 0, sid: H.get('sid') || '', tab: null, stream: null, via: '', label: '', area: null,
+  src: 'none', W: 0, H: 0, mic: null, cam: null, fx: null, img: '', privacy: false, captions: true, speech: 'unavailable', state: 'idle', hue: 272, cd: null };
+const A = {}, frame = $('#frame'), pv = $('#pv');
+const save = () => chrome.storage.local.set({ rs: { ...C, mic: !!R.mic, cam: !!R.cam } });
+const press = (box, v) => $$(':scope > button', box).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v)));
+const live = () => R.state === 'recording' || R.state === 'paused';
 
-/* ---------- settings, theme, hotkey chips ---------- */
-async function loadSettings() {
-  const s = (await chrome.storage.local.get('rs')).rs || {};
-  for (const k of ['sound', 'devs', 'bubble', 'self', 'quality', 'fps', 'speed', 'color', 'pen']) if (s[k] !== undefined) R[k] = s[k];
-  R.micWant = s.mic; R.camWant = s.cam;
-  R.privacy = !!(await chrome.storage.local.get('privacy')).privacy;
+/* ---------- settings ---------- */
+async function load() {
+  const s = await chrome.storage.local.get(['rs', 'privacy', 'captions', 'camImage']);
+  Object.assign(C, s.rs); R.privacy = !!s.privacy; R.captions = s.captions !== false; R.img = s.camImage || '';
+  if (!LAYOUTS.includes(C.layout)) C.layout = 'bubble';
+  R.hue = (await getUI()).accent;
 }
-const saveSettings = () => chrome.storage.local.set({ rs: { sound: R.sound, devs: R.devs, bubble: R.bubble, self: R.self, quality: R.quality, fps: R.fps, speed: R.speed, color: R.color, pen: R.pen, mic: R.micOn, cam: R.camOn } });
-// The theme button flips the app-wide theme (Settings → Appearance); the label shows what a press switches to.
-function applyTheme() {
-  const t = currentScheme();
-  $('#theme span').textContent = t === 'dark' ? 'Light' : 'Dark'; $('#theme use').setAttribute('href', t === 'dark' ? '#i-sun' : '#i-moon');
+function paintSetup() {
+  press($('#mode'), R.mode); press($('#layout'), C.layout); press($('#size'), C.bubble.size); press($('#bg'), C.bg); press($('#quality'), C.quality); press($('#speed'), C.speed);
+  $('#size').hidden = C.layout !== 'bubble'; $('#walls').hidden = C.bg !== 'image';
+  $('#micOn').checked = !!R.mic; $('#camOn').checked = !!R.cam; $('#micSec').classList.toggle('on', !!R.mic); $('#camSec').classList.toggle('on', !!R.cam);
+  $('#sound').checked = C.sound; $('#sndLab').textContent = R.mode === 'screen' ? 'Computer sound' : 'Tab sound';
+  $('#caps').checked = R.captions; $('#self').checked = C.self; $('#self').disabled = R.mode !== 'screen'; $('#priv').checked = R.privacy; $('#fps').value = C.fps;
+  $$('#colors button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === C.color)); $$('#pens button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === C.pen));
+  $$('#walls button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === C.wall));
+  hw();
 }
-$('#theme').onclick = () => toggleTheme();
-addEventListener('attn-ui', applyTheme);
-matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
-$$('.keys').forEach(k => { k.innerHTML = `<kbd>${MAC ? '⌥' : 'Alt'}</kbd><kbd>${MAC ? '⇧' : 'Shift'}</kbd><kbd>${k.dataset.k}</kbd>`; });
-let tt; function toast(m, ms = 3200) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); }
+const hw = () => {
+  const q = C.quality === 'auto' ? AUTOQ : C.quality, fps = C.fps || QUAL[q].fps;
+  $('#hw').textContent = `Tuned for this computer: ${CORES} cores${MEM ? `, ${MEM} GB or more` : ''}. Auto picks ${AUTOQ} quality here. Hardware H.264 when available.`;
+  $('#spec').textContent = R.src === 'live' && R.W ? `${R.W} × ${R.H} · ${fps} fps · ${q[0].toUpperCase() + q.slice(1)} quality` : '';
+};
+function build() {
+  $('#layout').append(...LAYOUTS.map(l => h('button', { dataset: { v: l } }, icon(LAYOUT[l][1]), LAYOUT[l][0])));
+  $('#play').append(...LAYOUTS.map(l => h('button', { dataset: { v: l, tip: LAYOUT[l][0], keys: 'Alt Shift L' }, 'aria-label': LAYOUT[l][0] }, icon(LAYOUT[l][1]))));
+  $('#fps').append(...[0, 5, 10, 15, 24, 30, 60].map(v => h('option', { value: v }, v ? `${v} fps` : 'Auto')));
+  $('#colors').append(...COLORS.map(c => h('button', { dataset: { v: c }, style: `--c:${c}`, 'aria-label': c })));
+  $('#pens').append(...PENS.map((w, i) => h('button', { dataset: { v: i }, 'aria-label': `Stroke ${w} px` }, h('i', { style: `--w:${w + 1}px` }))));
+  $$('.keys').forEach(k => k.append(...keys('Alt', 'Shift', k.dataset.k)));
+}
 
-/* ---------- ui paint ---------- */
-function paintModes() {
-  const btns = $$('#modes button'); btns.forEach(b => b.classList.toggle('on', b.dataset.m === R.mode));
-  const on = btns.find(b => b.dataset.m === R.mode), i = $('#modes i'); i.style.width = on.offsetWidth + 'px'; i.style.transform = `translateX(${on.offsetLeft}px)`;
-  $('#selfW').classList.toggle('dis', R.mode !== 'screen');
+/* ---------- the one message in the preview ---------- */
+const NOTES = {
+  tab: ['app-window', 'Choose a tab to record', 'Pick any open tab. You can turn its sound on or off below.', 'Choose tab', () => chooseTab()],
+  screen: ['monitor', 'Choose a screen or window', 'Chrome asks what to share: your entire screen, a window or a tab.', 'Choose screen', () => acquire()],
+  blocked: ['app-window', 'Pick the tab in Chrome', 'Chrome captures a tab directly only when you start from it. Pick it once in Chrome’s list instead.', 'Choose tab', () => pickViaChrome()],
+  ended: ['circle-alert', 'Sharing stopped', 'The screen, window or tab is no longer shared.', 'Share again', () => R.mode === 'screen' ? acquire() : chooseTab()],
+  area: ['scan', 'Select the area to record', 'Drag over the part of the page you want to keep.', 'Select area', () => pickArea()],
+};
+function note(kind) {
+  const n = $('#note'), N = NOTES[kind];
+  n.hidden = !kind; n.className = 'empty' + (kind === 'area' ? ' over' : '');
+  if (!kind) return n.replaceChildren();
+  if (!N) return n.replaceChildren(h('span', { class: 'spin' }), h('p', {}, kind === 'saving' ? 'Saving the recording…' : 'Connecting…'));
+  n.replaceChildren(h('div', { class: 'art' }, icon(N[0])), h('h3', {}, N[1]), h('p', {}, N[2]), h('button', { class: 'btn primary', onclick: N[4] }, N[3]));
 }
-function paintToggles() {
-  $('#micS').classList.toggle('on', R.micOn); $('#micB use').setAttribute('href', R.micOn ? '#i-mic' : '#i-micoff');
-  $('#camS').classList.toggle('on', R.camOn); $('#camB use').setAttribute('href', R.camOn ? '#i-cam' : '#i-camoff');
-  $('#sndB').classList.toggle('on', R.sound); $('#sndB use').setAttribute('href', R.sound ? '#i-spk' : '#i-spkoff'); $('#self').checked = R.self; $('#priv').checked = R.privacy;
-  $$('#speed button').forEach(b => b.classList.toggle('on', b.dataset.v === R.speed)); $$('#quality button').forEach(b => b.classList.toggle('on', b.dataset.v === R.quality)); $$('#fps button').forEach(b => b.classList.toggle('on', +b.dataset.v === +R.fps));
-  $$('#sws button').forEach(b => b.classList.toggle('on', b.dataset.c === R.color.toLowerCase())); $$('#dots button').forEach((b, i) => b.classList.toggle('on', i === R.pen));
-}
-function buildDraw() {
-  $('#sws').replaceChildren(...COLORS.map(c => Object.assign(document.createElement('button'), { style: `background:${c}`, title: c, onclick: () => { R.color = c; $('#cc').value = c; paintToggles(); pushCfg(); saveSettings(); } })));
-  $$('#sws button').forEach((b, i) => b.dataset.c = COLORS[i]);
-  $('#dots').replaceChildren(...DOTS.map((d, i) => { const b = document.createElement('button'), s = document.createElement('i'); s.style.cssText = `width:${d}px;height:${d}px`; b.append(s); b.onclick = () => { R.pen = i; paintToggles(); pushCfg(); saveSettings(); }; return b; }));
-  $('#cc').value = R.color; $('#cc').oninput = e => { R.color = e.target.value; paintToggles(); pushCfg(); };
-  $('#cc').onchange = saveSettings;
-}
-$$('#speed button').forEach(b => b.onclick = () => { R.speed = b.dataset.v; paintToggles(); pushCfg(); saveSettings(); });
-$$('#quality button').forEach(b => b.onclick = () => { R.quality = b.dataset.v; paintToggles(); saveSettings(); hw(); });
-$$('#fps button').forEach(b => b.onclick = () => { R.fps = +b.dataset.v; paintToggles(); saveSettings(); hw(); });
-$('#self').onchange = e => { R.self = e.target.checked; saveSettings(); };
-$('#priv').onchange = e => { R.privacy = e.target.checked; chrome.storage.local.set({ privacy: R.privacy }); pushCfg(); };
-const hw = () => $('#hw').textContent = `Tuned for this PC: ${CORES} cores${MEM ? ', ' + MEM + '+ GB' : ''}. Quality ${R.quality === 'auto' ? 'Auto → ' + AUTOQ : R.quality}, ${R.fps || QUAL[R.quality === 'auto' ? AUTOQ : R.quality].fps} fps${R.fps ? ' (your choice)' : ''}, hardware H.264 when available.`;
-// Shows the keys Chrome actually has for Attention, since another extension or Chrome itself may have taken one.
-async function keysInfo() {
-  const cs = await chrome.commands.getAll().catch(() => []), k = n => (cs.find(c => c.name === n) || {}).shortcut || 'not set';
-  const p = $('#keys'); p.replaceChildren(`Start or stop recording: ${k('stop-recording')} · Pause or resume: ${k('pause-recording')} · `, Object.assign(document.createElement('a'), { textContent: 'Change shortcuts', href: '#', onclick: e => { e.preventDefault(); chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }); } }));
-}
-function showEmpty(title, sub, action, fn) {
-  frame.classList.remove('has'); $('#etitle').textContent = title; $('#esub').textContent = sub; $('#empty button')?.remove();
-  if (action) { const b = Object.assign(document.createElement('button'), { className: 'chip', textContent: action, onclick: fn }); $('#empty').append(b); }
+function srcState(k) {
+  R.src = k; frame.classList.toggle('live', k === 'live');
+  note(k === 'live' ? (R.mode === 'area' && !R.area ? 'area' : null) : k === 'none' ? (R.mode === 'screen' ? 'screen' : 'tab') : k);
+  layoutPreview(); paintSrc();
 }
 function paintSrc() {
-  const sc = R.mode === 'screen', ti = R.tabInfo;
-  $('#stitle').textContent = sc ? (R.label || 'Screen or window') : ti ? ti.title || ti.url : 'Nothing selected';
-  let host = ''; if (!sc && ti && ti.url) try { host = new URL(ti.url).host; } catch { }
-  $('#shost').textContent = host;
-  const f = $('#fav'); if (!sc && ti && ti.fav) f.src = ti.fav; else f.removeAttribute('src');
-  const w = R.W, h = R.H; $('#dims').textContent = w ? `${R.mode} / ${w}×${h}` : '';
+  const sc = R.mode === 'screen', t = R.tab, on = R.src === 'live';
+  $('#stitle').textContent = sc ? (on ? R.label : 'Screen or window') : t ? t.title || t.url : 'No tab chosen';
+  $('#ssub').textContent = sc ? (on ? 'Shared through Chrome' : 'Chosen when you record') : R.mode === 'area' ? (R.area && R.W ? `Area · ${R.W} × ${R.H}` : 'No area selected') : t ? host(t.url) : '';
+  $('#fav').hidden = sc || !t?.fav; if (!sc && t?.fav) $('#fav').src = t.fav;
+  $('#src .ico use').setAttribute('href', `/icons.svg#${sc ? 'monitor' : 'app-window'}`);
+  $('#change').textContent = sc ? (on ? 'Change' : 'Choose') : R.mode === 'area' ? 'Select area' : 'Change';
+  $('#retab').hidden = R.mode !== 'area'; hw();
 }
 
-/* ---------- audio graph (created only when needed) ---------- */
-function actx() { if (!A.ac) { A.ac = new AudioContext(); A.dest = A.ac.createMediaStreamDestination(); } if (A.ac.state === 'suspended') A.ac.resume().catch(() => { }); return A.ac; }
-async function audioReady() {
-  if (!A.ac || A.ac.state === 'running') return true;
-  if (!navigator.userActivation.isActive) {
-    toast('Click anywhere on this page once to enable sound.', 12000);
-    await new Promise(r => { const f = () => { removeEventListener('pointerdown', f, true); removeEventListener('keydown', f, true); r(); }; addEventListener('pointerdown', f, true); addEventListener('keydown', f, true); });
-    toast('Sound enabled', 1200);
-  }
-  await A.ac.resume().catch(() => { }); return true;
+/* ---------- preview: the source and the camera, placed exactly as they will be recorded ---------- */
+const place = (el, b, r) => { el.hidden = !b; if (b) el.style.cssText = `left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${b[3]}px;border-radius:${r}px;--d:${b[2]}px`; };
+function layoutPreview() {
+  const vw = pv.videoWidth, vh = pv.videoHeight, on = R.src === 'live' && vw;
+  const a = on && R.mode === 'area' && R.area, k = a ? vw / a.vw : 1, [sx, sy, sw, sh] = a ? [a.x * k, a.y * k, a.w * k, a.h * k] : [0, 0, vw, vh];
+  if (on) { R.W = Math.round(sw); R.H = Math.round(sh); frame.style.setProperty('--ar', sw / sh); }
+  const L = Engine.live, lay = !R.cam || (L && !L.cam) ? 'none' : L ? L.layout : C.layout, fw = frame.clientWidth, fh = frame.clientHeight;
+  const B = Engine.boxes(on ? lay : 'none', fw, fh, on ? sw / sh : fw / fh, C.bubble);
+  place($('#scr'), on && B.scr, lay === 'side' ? B.r : 0);
+  if (on && B.scr) { const s = B.scr[2] / sw; pv.style.cssText = `width:${vw * s}px;height:${vh * s}px;left:${-sx * s}px;top:${-sy * s}px`; }
+  place($('#cam'), on && B.cam, B.r); $('#cam').classList.toggle('bubble', lay === 'bubble');
+  frame.dataset.layout = on ? lay : '';
 }
-function routeTab(stream) {
-  try { A.tab && A.tab.disconnect(); } catch { } A.tab = null;
-  const at = stream.getAudioTracks(); if (!at.length) return;
-  actx(); A.tab = A.ac.createMediaStreamSource(new MediaStream(at));
-  if (R.mode !== 'screen') A.tab.connect(A.ac.destination); // tab capture mutes the tab, so play it back
+new ResizeObserver(() => layoutPreview()).observe(frame);
+$('#cam').addEventListener('pointerdown', e => {
+  if (!$('#cam').classList.contains('bubble')) return;
+  const el = $('#cam'), r = frame.getBoundingClientRect(); el.setPointerCapture(e.pointerId); el.classList.add('drag');
+  const mv = ev => { C.bubble.x = clamp((ev.clientX - r.left) / r.width, .06, .94); C.bubble.y = clamp((ev.clientY - r.top) / r.height, .08, .92); layoutPreview(); };
+  el.addEventListener('pointermove', mv);
+  el.addEventListener('pointerup', () => { el.removeEventListener('pointermove', mv); el.classList.remove('drag'); save(); }, { once: true });
+});
+
+/* ---------- audio: the tab's own sound plays here while it is captured, and the mic level meter ---------- */
+function actx() { A.ac ||= new AudioContext(); if (A.ac.state === 'suspended') A.ac.resume().catch(() => { }); return A.ac; }
+async function audioReady() {
+  if (!A.ac || A.ac.state === 'running') return;
+  if (!navigator.userActivation.isActive) {
+    const close = toast('Click anywhere on this page to turn the sound on', { icon: 'volume-2', ms: 0 });
+    await new Promise(r => addEventListener('pointerdown', r, { once: true, capture: true }));
+    close();
+  }
+  await A.ac.resume().catch(() => { });
+}
+function routeTab(s) {
+  try { A.tab?.disconnect(); } catch { } A.tab = null;
+  const at = s.getAudioTracks(); if (!at.length || R.via !== 'tab') return; // tab capture mutes the tab, so play it back
+  A.tab = actx().createMediaStreamSource(new MediaStream(at)); A.tab.connect(A.ac.destination);
+}
+function meter() {
+  const buf = new Uint8Array(A.an.fftSize), bar = $('#lvl'); let lvl = 0;
+  const step = () => {
+    if (!A.an) { bar.style.transform = ''; return; }
+    A.an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128));
+    lvl = Math.max(Math.min(1, m / 60), lvl * .86); bar.style.transform = `scaleX(${lvl.toFixed(3)})`; requestAnimationFrame(step);
+  };
+  step();
 }
 
 /* ---------- sources ---------- */
 function stopSource() {
-  if (R.stream) { R.stream.getTracks().forEach(t => { t.onended = null; t.stop(); }); R.stream = null; }
-  pv.srcObject = null; R.W = R.H = 0;
+  R.stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); R.stream = null; pv.srcObject = null; R.W = R.H = 0;
 }
 async function acquire() {
   if (R.state !== 'idle') return;
   stopSource(); const mode = R.mode;
+  if (mode !== 'screen' && !R.tabId) return srcState('none');
+  srcState('connecting');
   try {
     let s;
     if (mode === 'screen') {
-      s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 } }, audio: R.sound ? { echoCancellation: false } : false, selfBrowserSurface: R.self ? 'include' : 'exclude', systemAudio: 'include', surfaceSwitching: 'include', monitorTypeSurfaces: 'include' });
-      R.label = s.getVideoTracks()[0].label.replace(/^(screen|window):\d+:\d+/, 'Screen or window') || 'Screen or window';
+      s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 } }, audio: C.sound ? { echoCancellation: false } : false, selfBrowserSurface: C.self ? 'include' : 'exclude',
+        systemAudio: 'include', surfaceSwitching: 'include', monitorTypeSurfaces: 'include' });
+      R.label = s.getVideoTracks()[0].label.replace(/^(screen|window):\d+:\d+/, '') || 'Screen or window';
     } else {
-      if (!R.tabId) throw new Error('No tab to record. Choose one with Change.');
-      let sid = R.sid; R.sid = '';
-      if (!sid) sid = await chrome.tabCapture.getMediaStreamId({ targetTabId: R.tabId });
+      const sid = R.sid || await chrome.tabCapture.getMediaStreamId({ targetTabId: R.tabId }); R.sid = '';
       const c = { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: sid } };
-      s = await gUM({ audio: R.sound ? c : false, video: { mandatory: { ...c.mandatory, maxFrameRate: 30 } } });
+      s = await gUM({ audio: C.sound ? c : false, video: { mandatory: { ...c.mandatory, maxFrameRate: 30 } } });
     }
-    if (mode !== R.mode) { s.getTracks().forEach(t => t.stop()); return; }
-    attach(s);
+    if (mode !== R.mode) return s.getTracks().forEach(t => t.stop());
+    attach(s, mode === 'screen' ? 'screen' : 'tab');
   } catch (e) {
-    console.warn(e);
-    if (mode === 'screen') showEmpty('Nothing shared yet', 'Click Record, or Screen, to choose a screen or window.');
-    else showEmpty('Chrome blocked direct tab capture', 'It only allows this for the tab where Attention was opened. You can pick any tab with Chrome’s own picker instead.', 'Pick a tab with Chrome', pickViaChrome);
-    toast(e.name === 'NotAllowedError' && mode === 'screen' ? 'Sharing was cancelled.' : (e.message || 'Could not start capture.'));
+    if (mode !== R.mode) return;
+    if (mode === 'screen') { srcState('none'); toast(e.name === 'NotAllowedError' ? 'Sharing was cancelled' : 'Chrome could not share the screen', { tone: e.name === 'NotAllowedError' ? '' : 'err' }); }
+    else srcState('blocked');
   }
 }
+// Chrome's own tab picker works for any tab; the chosen tab is matched by its title so the page tools can still join in.
 async function pickViaChrome() {
   try {
-    const s = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser', frameRate: { ideal: 30 } }, audio: R.sound, preferCurrentTab: false, selfBrowserSurface: 'exclude' });
-    R.label = s.getVideoTracks()[0].label; R.tabInfo = { title: R.label, url: '' }; attach(s);
-  } catch (e) { toast('Sharing was cancelled.'); }
+    const s = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser', frameRate: { ideal: 30 } }, audio: C.sound, preferCurrentTab: false, selfBrowserSurface: 'exclude' });
+    const label = s.getVideoTracks()[0].label, t = (await chrome.tabs.query({})).find(t => t.title === label);
+    R.tabId = t?.id || 0; R.tab = t ? tabInfo(t) : { title: label || 'Shared tab', url: '' }; R.area = null;
+    attach(s, 'picker');
+    if (R.mode === 'area') pickArea();
+  } catch { toast('Sharing was cancelled'); }
 }
-function attach(s) {
-  R.stream = s; const vt = s.getVideoTracks()[0]; pv.srcObject = new MediaStream([vt]); pv.play().catch(() => { });
-  vt.onended = () => { if (R.state !== 'idle') stopRecord(); else { R.stream = null; pv.srcObject = null; showEmpty('The source ended', 'Pick it again below.'); } };
-  vt.applyConstraints({ frameRate: { ideal: 10 } }).catch(() => { }); // keep the live preview cheap while idle
-  frame.classList.add('has'); routeTab(s);
-  pv.onloadedmetadata = () => { layoutPreview(); };
-  if (pv.videoWidth) layoutPreview();
+function attach(s, via) {
+  R.stream = s; R.via = via; const vt = s.getVideoTracks()[0];
+  pv.srcObject = new MediaStream([vt]); pv.play().catch(() => { });
+  vt.onended = () => { if (live()) Engine.stop(); else { R.stream = null; pv.srcObject = null; srcState('ended'); } };
+  vt.applyConstraints({ frameRate: { ideal: 10 } }).catch(() => { }); // keep the live preview cheap until recording starts
+  routeTab(s);
+  pv.onloadedmetadata = () => srcState('live');
+  if (pv.videoWidth) srcState('live');
 }
-function layoutPreview() {
-  const vw = pv.videoWidth, vh = pv.videoHeight; if (!vw) return;
-  let rx = 0, ry = 0, rw = vw, rh = vh; const a = R.mode === 'area' && R.area;
-  if (a) { const k = vw / a.vw; rx = a.x * k; ry = a.y * k; rw = a.w * k; rh = a.h * k; }
-  R.W = Math.round(rw); R.H = Math.round(rh); document.documentElement.style.setProperty('--ar', rw / rh); frame.style.setProperty('--ar', rw / rh); $('#srcbar').style.setProperty('--ar', rw / rh);
-  const fw = $('#vwrap').clientWidth, s = fw / rw; pv.style.width = vw * s + 'px'; pv.style.height = vh * s + 'px'; pv.style.left = -rx * s + 'px'; pv.style.top = -ry * s + 'px';
-  positionBubble(); paintSrc();
+const tabInfo = t => ({ title: t.title, url: t.url, fav: t.favIconUrl });
+async function chooseTab() {
+  const tabs = (await chrome.tabs.query({})).filter(t => okUrl(t.url)).sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+  let pick = null;
+  const list = tabs.length ? h('div', { class: 'tabs' }, tabs.map(t => h('button', { class: 'tabrow', 'aria-current': t.id === R.tabId ? 'true' : null,
+    onclick: e => { pick = t; e.currentTarget.closest('dialog').close(); } },
+    t.favIconUrl ? h('img', { src: t.favIconUrl, alt: '' }) : icon('globe'), h('span', { class: 'grow' }, h('b', {}, t.title || t.url), h('small', {}, host(t.url))), t.id === R.tabId && icon('check'))))
+    : h('p', { class: 'muted' }, 'No tab can be recorded yet. Open the page you want in a tab, then come back.');
+  const v = await dialog({ title: 'Choose a tab to record', body: list, actions: [{ label: 'Use Chrome’s list', value: 'chrome' }, { label: 'Cancel', value: null }] });
+  if (v === 'chrome') return pickViaChrome();
+  if (!pick) return;
+  R.tabId = pick.id; R.tab = tabInfo(pick); R.area = null; paintSrc();
+  await acquire(); if (R.mode === 'area' && R.src === 'live') pickArea();
 }
-new ResizeObserver(() => layoutPreview()).observe(frame);
-function pickRegion() {
+
+/* ---------- area: drawn on the page itself ---------- */
+function pickRegion(acc) {
   return new Promise(res => {
-    const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;cursor:crosshair;background:rgba(0,0,0,.3);user-select:none';
-    const b = document.createElement('div'); b.style.cssText = 'position:fixed;display:none;border:2px solid #118AB2;border-radius:3px;background:rgba(17,138,178,.12);pointer-events:none';
-    const t = document.createElement('div'); t.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);font:13px system-ui;color:#fff;background:#11131a;padding:8px 14px;border-radius:10px;pointer-events:none;box-shadow:0 8px 30px #0008';
-    t.textContent = 'Drag to choose the area to record. Esc to cancel.'; o.append(b, t); document.documentElement.append(o);
-    let sx, sy, r = null; const done = v => { removeEventListener('keydown', key, true); o.remove(); setTimeout(() => res(v), 180); };
-    const key = e => { if (e.key === 'Escape') { e.preventDefault(); done(null); } }; addEventListener('keydown', key, true);
-    o.onmousedown = e => { sx = e.clientX; sy = e.clientY; b.style.display = 'block'; e.preventDefault(); };
-    o.onmousemove = e => { if (sx == null) return; r = { x: Math.min(sx, e.clientX), y: Math.min(sy, e.clientY), w: Math.abs(e.clientX - sx), h: Math.abs(e.clientY - sy) }; Object.assign(b.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); t.textContent = Math.round(r.w) + ' × ' + Math.round(r.h); };
-    o.onmouseup = () => done(r && r.w > 24 && r.h > 24 ? { ...r, vw: innerWidth, vh: innerHeight } : null);
+    const host = document.createElement('attn-area'), root = host.attachShadow({ mode: 'closed' });
+    host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647';
+    root.innerHTML = `<style>
+      .o{position:fixed;inset:0;cursor:crosshair;user-select:none;background:rgb(10 11 14/.42);font:500 13px/1 Inter,system-ui,sans-serif}
+      .o.on{background:none}
+      .b{position:fixed;display:none;border:1.5px solid ${acc};border-radius:3px;box-shadow:0 0 0 100vmax rgb(10 11 14/.42)}
+      .d{position:absolute;right:-1px;top:calc(100% + 6px);padding:4px 7px;border-radius:6px;background:${acc};color:#fff;font:600 11.5px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+      .t{position:fixed;left:50%;top:16px;translate:-50% 0;display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;background:rgb(24 25 30/.88);color:#f2f2f4;
+        box-shadow:0 8px 28px rgb(0 0 0/.3),inset 0 1px 0 rgb(255 255 255/.06);backdrop-filter:blur(16px);pointer-events:none}
+      kbd{padding:3px 6px;border-radius:4px;background:rgb(255 255 255/.12);font:500 11px/1 Inter,system-ui,sans-serif}
+    </style><div class="o"><div class="b"><span class="d"></span></div><div class="t">Drag over the area to record <kbd>Esc</kbd></div></div>`;
+    const o = root.querySelector('.o'), b = root.querySelector('.b'), d = root.querySelector('.d');
+    document.documentElement.append(host);
+    let sx = null, sy, r = null;
+    const done = v => { removeEventListener('keydown', key, true); host.remove(); setTimeout(() => res(v), 120); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); } };
+    addEventListener('keydown', key, true);
+    o.onpointerdown = e => { sx = e.clientX; sy = e.clientY; o.setPointerCapture(e.pointerId); e.preventDefault(); };
+    o.onpointermove = e => {
+      if (sx == null) return;
+      r = { x: Math.min(sx, e.clientX), y: Math.min(sy, e.clientY), w: Math.abs(e.clientX - sx), h: Math.abs(e.clientY - sy) };
+      o.classList.add('on'); Object.assign(b.style, { display: 'block', left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+      d.textContent = `${Math.round(r.w)} × ${Math.round(r.h)}`;
+    };
+    o.onpointerup = () => done(r && r.w > 24 && r.h > 24 ? { ...r, vw: innerWidth, vh: innerHeight } : null);
   });
 }
-async function backToRecorder() { const me = await chrome.tabs.getCurrent(); if (me) { await chrome.windows.update(me.windowId, { focused: true }); await chrome.tabs.update(me.id, { active: true }); } }
+async function backHere() { const me = await chrome.tabs.getCurrent(); if (me) { await chrome.windows.update(me.windowId, { focused: true }); await chrome.tabs.update(me.id, { active: true }); } }
 async function focusTarget() { const t = await chrome.tabs.get(R.tabId); await chrome.windows.update(t.windowId, { focused: true }); await chrome.tabs.update(R.tabId, { active: true }); }
 async function pickArea() {
-  if (!R.tabId) return false;
+  if (!R.tabId) { toast('Choose a tab first'); return false; }
   try {
-    await focusTarget(); const [{ result: r }] = await chrome.scripting.executeScript({ target: { tabId: R.tabId }, func: pickRegion });
-    await backToRecorder(); if (!r) { toast('Area selection cancelled.'); return false; }
-    R.area = r; layoutPreview(); return true;
-  } catch (e) { await backToRecorder(); toast('This page can’t be selected: ' + e.message); return false; }
+    await focusTarget(); const [{ result: r }] = await chrome.scripting.executeScript({ target: { tabId: R.tabId }, func: pickRegion, args: [cssColor('--acc')] });
+    await backHere(); if (!r) return false;
+    R.area = r; srcState('live'); return true;
+  } catch (e) { await backHere(); toast('This page can’t be selected: ' + e.message, { tone: 'err' }); return false; }
 }
 
-/* ---------- tab picker ---------- */
-async function openPicker() {
-  const list = $('#plist'), tabs = (await chrome.tabs.query({})).filter(t => /^(https?|file):/.test(t.url || '')).sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
-  list.replaceChildren(...(tabs.length ? tabs : [{ title: 'No recordable tabs are open.', url: '', id: 0 }]).map((t, i) => {
-    const b = document.createElement('button'); b.className = 'pi'; b.style.setProperty('--i', i);
-    b.innerHTML = `<img alt=""><div><b></b><small></small></div>${t.id === R.tabId ? '<svg class="i"><use href="#i-check"/></svg>' : ''}`;
-    if (t.favIconUrl) b.querySelector('img').src = t.favIconUrl; else b.querySelector('img').remove();
-    b.querySelector('b').textContent = t.title || t.url; b.querySelector('small').textContent = t.url;
-    if (t.id) b.onclick = async () => { $('#picker').hidden = true; R.tabId = t.id; R.tabInfo = { title: t.title, url: t.url, fav: t.favIconUrl }; R.area = null; paintSrc(); await acquire(); if (R.mode === 'area') pickArea(); };
-    return b;
-  }));
-  $('#picker').hidden = false;
+/* ---------- microphone and camera ---------- */
+let DEV = [];
+async function devices() {
+  DEV = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  for (const [k, kind, def] of [['mic', 'audioinput', 'Default microphone'], ['cam', 'videoinput', 'Default camera']]) {
+    const l = DEV.filter(d => d.kind === kind && d.deviceId && d.deviceId !== 'default');
+    $(`#${k}Dev`).replaceChildren(h('option', { value: '' }, def), ...l.map((d, i) => h('option', { value: d.deviceId }, d.label || `${k === 'mic' ? 'Microphone' : 'Camera'} ${i + 1}`)));
+    $(`#${k}Dev`).value = l.some(d => d.deviceId === C.devs[k]) ? C.devs[k] : '';
+  }
 }
-$('#pcancel').onclick = () => $('#picker').hidden = true;
-$('#srcbtn').onclick = async () => { if (R.state !== 'idle') return; if (R.mode === 'screen') acquire(); else if (R.mode === 'area' && R.stream && !R.area) pickArea(); else openPicker(); };
-$$('#modes button').forEach(b => b.onclick = async () => {
-  if (R.state !== 'idle' || b.dataset.m === R.mode) return; R.mode = b.dataset.m; R.area = null; paintModes(); paintSrc(); await acquire(); if (R.mode === 'area' && R.stream) pickArea();
-});
-
-/* ---------- mic and camera ---------- */
+navigator.mediaDevices.addEventListener('devicechange', devices);
+const why = (e, what) => e.name === 'NotAllowedError' || e.name === 'SecurityError' ? `${what} access is blocked. Allow it from the icon at the right of the address bar, then try again.`
+  : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? `No ${what.toLowerCase()} found. Connect one and try again.`
+  : e.name === 'NotReadableError' ? `The ${what.toLowerCase()} is busy in another app. Close it there and try again.` : `The ${what.toLowerCase()} could not start.`;
+function msg(k, text, retry) {
+  const m = $(`#${k}Msg`); m.hidden = !text;
+  m.replaceChildren(...text ? [icon('triangle-alert'), h('span', {}, text), retry && h('button', { class: 'btn sm ghost', onclick: retry }, 'Try again')] : []);
+}
+async function device(k, base) {
+  const want = C.devs[k], key = k === 'mic' ? 'audio' : 'video';
+  try { return await gUM({ [key]: want ? { ...base, deviceId: { exact: want } } : base }); }
+  catch (e) { if (want && e.name === 'OverconstrainedError') return gUM({ [key]: base }); throw e; }
+}
 async function setMic(on) {
-  try { A.micSrc && A.micSrc.disconnect(); } catch { } clearInterval(A.meterT); $('#micS').style.setProperty('--lvl', 0);
-  if (R.mic) { R.mic.getTracks().forEach(t => t.stop()); R.mic = null; }
-  R.micOn = false;
+  try { A.src?.disconnect(); } catch { } A.src = A.an = null;
+  R.mic?.getTracks().forEach(t => t.stop()); R.mic = null; msg('mic', '');
   if (on) {
     try {
-      const a = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
-      try { R.mic = await gUM({ audio: R.devs.mic ? { ...a, deviceId: { exact: R.devs.mic } } : a }); } catch (e) { if (e.name === 'OverconstrainedError') R.mic = await gUM({ audio: a }); else throw e; }
-      R.micOn = true; actx(); A.micSrc = A.ac.createMediaStreamSource(R.mic); A.an = A.ac.createAnalyser(); A.an.fftSize = 256; A.micSrc.connect(A.an);
-      const buf = new Uint8Array(A.an.fftSize), el = $('#micS');
-      A.meterT = setInterval(() => { if (document.hidden) return; A.an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); el.style.setProperty('--lvl', Math.min(1, m / 70).toFixed(2)); }, 100);
-    } catch (e) { toast('Microphone access was blocked. Allow it in the address bar and try again.'); }
+      R.mic = await device('mic', { echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+      A.src = actx().createMediaStreamSource(R.mic); A.an = A.ac.createAnalyser(); A.an.fftSize = 512; A.src.connect(A.an); meter();
+    } catch (e) { msg('mic', why(e, 'Microphone'), () => setMic(true)); }
   }
-  paintToggles(); saveSettings(); devices();
+  paintSetup(); save(); devices();
 }
 async function setCam(on) {
-  if (R.cam) { R.cam.getTracks().forEach(t => t.stop()); R.cam = null; } cvid.srcObject = null; R.camOn = false; bubble.hidden = true; if (R.eng) R.eng.camOn = false;
+  R.fx?.stop(); R.fx = null; R.cam?.getTracks().forEach(t => t.stop()); R.cam = null; msg('cam', '');
   if (on) {
-    try {
-      const v = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } };
-      try { R.cam = await gUM({ video: R.devs.cam ? { ...v, deviceId: { exact: R.devs.cam } } : v }); } catch (e) { if (e.name === 'OverconstrainedError') R.cam = await gUM({ video: v }); else throw e; }
-      R.camOn = true; cvid.srcObject = R.cam; cvid.play().catch(() => { }); bubble.hidden = false; positionBubble();
-    } catch (e) { toast('Camera access was blocked. Allow it in the address bar and try again.'); }
+    try { R.cam = await device('cam', { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }); }
+    catch (e) { msg('cam', why(e, 'Camera'), () => setCam(true)); }
   }
-  paintToggles(); saveSettings(); devices();
+  await camFx(); paintSetup(); save(); devices(); layoutPreview();
 }
-$('#micB').onclick = () => setMic(!R.micOn); $('#camB').onclick = () => setCam(!R.camOn);
-$('#sndB').onclick = async () => { R.sound = !R.sound; paintToggles(); saveSettings(); if (R.state === 'idle' && R.stream && R.mode !== 'screen') acquire(); };
-let DEV = [];
-async function devices() { try { DEV = await navigator.mediaDevices.enumerateDevices(); } catch { DEV = []; } }
-navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', devices);
-function menu(id, build) {
-  const m = $(id); const open = !m.hidden; $$('.menu').forEach(x => x.hidden = true); if (open) return;
-  m.replaceChildren(...build()); m.hidden = false;
+// Blur or a picture behind you: the effect (and MediaPipe) loads only when one is chosen.
+async function camFx() {
+  const cam = R.cam, want = cam && C.bg !== 'none', fx = { bg: C.bg, wall: C.wall, img: C.wall === 'custom' ? R.img : '' };
+  if (!want) { R.fx?.stop(); R.fx = null; }
+  else if (R.fx) R.fx.set(fx);
+  else {
+    const m = await import('./camfx.js'); if (R.cam !== cam || R.fx) return;
+    R.fx = m.camFx(cam.getVideoTracks()[0], fx); $('.thumb .spin').hidden = false;
+    R.fx.ready.then(ok => { $('.thumb .spin').hidden = true; if (!ok && R.cam === cam) msg('cam', 'Backgrounds can’t run on this computer, so the camera is shown as it is.'); });
+  }
+  const s = R.fx?.stream || cam;
+  for (const v of [$('#cv'), $('#ct')]) { v.srcObject = s; s && v.play().catch(() => { }); }
 }
-const mi = (text, on, fn) => { const b = document.createElement('button'); b.className = 'mi' + (on ? ' on' : ''); b.innerHTML = '<span></span><svg class="i"><use href="#i-check"/></svg>'; b.firstChild.textContent = text; b.onclick = fn; return b; };
-const h4 = t => Object.assign(document.createElement('h4'), { textContent: t });
-$('#micD').onclick = async e => { e.stopPropagation(); await devices(); menu('#micM', () => { const l = DEV.filter(d => d.kind === 'audioinput' && d.deviceId); return [h4('Microphone'), mi('System default', !R.devs.mic, () => pickDev('mic', '')), ...l.map((d, i) => mi(d.label || 'Microphone ' + (i + 1), R.devs.mic === d.deviceId, () => pickDev('mic', d.deviceId)))]; }); };
-$('#camD').onclick = async e => {
-  e.stopPropagation(); await devices();
-  menu('#camM', () => {
-    const l = DEV.filter(d => d.kind === 'videoinput' && d.deviceId), row = (opts, cur, fn) => { const r = document.createElement('div'); r.className = 'mrow'; opts.forEach(([v, t]) => r.append(Object.assign(document.createElement('button'), { className: v === cur ? 'on' : '', textContent: t, onclick: ev => { ev.stopPropagation(); fn(v); r.querySelectorAll('button').forEach(b => b.classList.remove('on')); ev.target.classList.add('on'); } }))); return r; };
-    return [h4('Camera'), mi('System default', !R.devs.cam, () => pickDev('cam', '')), ...l.map((d, i) => mi(d.label || 'Camera ' + (i + 1), R.devs.cam === d.deviceId, () => pickDev('cam', d.deviceId))),
-      h4('Bubble size'), row([['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], R.bubble.size, v => { R.bubble.size = v; positionBubble(); saveSettings(); }),
-      h4('Corner'), row([['tl', '↖'], ['tr', '↗'], ['bl', '↙'], ['br', '↘']], '', v => { R.bubble.x = v[1] === 'l' ? .12 : .88; R.bubble.y = v[0] === 't' ? .18 : .82; positionBubble(); saveSettings(); })];
-  });
+async function paintWalls() {
+  const box = $('#walls'); if (box.childElementCount) return;
+  const { WALL } = await import('./wallpapers.js'), names = Object.fromEntries(WALL.list().map(w => [w.id, w.name]));
+  const tile = (v, label, draw) => {
+    const c = h('canvas', { width: 104, height: 64 }); draw(c.getContext('2d'));
+    return h('button', { dataset: { v, tip: label }, 'aria-label': label, onclick: () => { C.wall = v; paintSetup(); save(); camFx(); } }, c);
+  };
+  box.replaceChildren(...WALLS.map(id => tile(id, names[id], g => g.drawImage(WALL.render(id, 104, 64), 0, 0))),
+    h('button', { class: 'add', dataset: { tip: 'Your own picture' }, 'aria-label': 'Your own picture', onclick: () => $('#file').click() }, icon('image-plus')));
+  if (R.img) addCustom();
+  paintSetup();
+}
+async function addCustom() {
+  const img = await createImageBitmap(await (await fetch(R.img)).blob()), k = Math.max(104 / img.width, 64 / img.height), c = h('canvas', { width: 104, height: 64 });
+  c.getContext('2d').drawImage(img, (104 - img.width * k) / 2, (64 - img.height * k) / 2, img.width * k, img.height * k);
+  const old = $('#walls [data-v=custom]'), b = h('button', { dataset: { v: 'custom', tip: 'Your picture' }, 'aria-label': 'Your picture', onclick: () => { C.wall = 'custom'; paintSetup(); save(); camFx(); } }, c);
+  old ? old.replaceWith(b) : $('#walls .add').before(b);
+}
+// Your own picture is kept small (it only fills the camera's background), as a JPEG in chrome.storage.local `camImage`.
+$('#file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const img = await createImageBitmap(f), k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = new OffscreenCanvas(Math.round(img.width * k), Math.round(img.height * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const b = await c.convertToBlob({ type: 'image/jpeg', quality: .86 });
+    R.img = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+    await chrome.storage.local.set({ camImage: R.img }); C.wall = 'custom'; await addCustom(); paintSetup(); save(); camFx();
+  } catch { toast('That picture could not be opened', { tone: 'err' }); }
 };
-function pickDev(kind, id) { R.devs[kind] = id; $$('.menu').forEach(x => x.hidden = true); saveSettings(); if (kind === 'mic' && R.micOn) setMic(true); if (kind === 'cam' && R.camOn) setCam(true); }
-document.addEventListener('click', e => { if (!e.target.closest('.split')) $$('.menu').forEach(x => x.hidden = true); });
-function positionBubble() {
-  if (!R.camOn) return; const fw = frame.clientWidth, fh = frame.clientHeight, d = Math.min(fw, fh) * SZ[R.bubble.size];
-  Object.assign(bubble.style, { width: d + 'px', height: d + 'px', left: R.bubble.x * fw + 'px', top: R.bubble.y * fh + 'px' });
-}
-bubble.addEventListener('pointerdown', e => {
-  bubble.setPointerCapture(e.pointerId); const r = frame.getBoundingClientRect();
-  const mv = ev => { R.bubble.x = clamp((ev.clientX - r.left) / r.width, .08, .92); R.bubble.y = clamp((ev.clientY - r.top) / r.height, .08, .92); positionBubble(); };
-  const up = () => { bubble.removeEventListener('pointermove', mv); bubble.removeEventListener('pointerup', up); saveSettings(); };
-  bubble.addEventListener('pointermove', mv); bubble.addEventListener('pointerup', up);
-});
 
-/* ---------- in-page tools ---------- */
-const pushCfg = () => { if (R.tabId && R.state !== 'idle') chrome.tabs.sendMessage(R.tabId, { type: 'tools-config', cfg: { color: R.color, size: R.pen, speed: R.speed, privacy: R.privacy, log: R.mode !== 'screen' } }).catch(() => { }); };
+/* ---------- captions: only with Chrome's on-device speech recognition ---------- */
+async function speech() {
+  const { speechState } = await import('./captions.js');
+  R.speech = await speechState(); $('#capRow').hidden = R.speech === 'unavailable';
+  $('#capHint').textContent = R.speech === 'available' ? 'On-device, from your microphone' : R.speech === 'downloading' ? 'Downloading the speech model…' : 'Downloads Chrome’s speech model once';
+}
+$('#caps').onchange = async e => {
+  R.captions = e.target.checked; chrome.storage.local.set({ captions: R.captions });
+  if (!R.captions || R.speech !== 'downloadable') return;
+  const { installSpeech } = await import('./captions.js');
+  $('#capHint').textContent = 'Downloading the speech model…';
+  await installSpeech().catch(() => { }); speech();
+};
+
+/* ---------- in-page tools on the recorded tab ---------- */
+const pushCfg = () => { if (R.tabId && R.state !== 'idle') chrome.tabs.sendMessage(R.tabId, { type: 'tools-config', cfg: { color: C.color, size: C.pen, speed: C.speed, privacy: R.privacy, log: R.mode !== 'screen', hue: R.hue } }).catch(() => { }); };
 async function injectTools() {
-  if (!R.tabId) return;
+  if (!R.tabId || R.via === 'screen') return;
   try { await chrome.scripting.executeScript({ target: { tabId: R.tabId }, files: ['tools.js'] }); await sleep(60); pushCfg(); } catch { }
 } // the background page re-injects after the recorded tab navigates
 
-/* ---------- recording (the engine saves it to disk as it goes) ---------- */
-const fmt = s => { s = Math.floor(s); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
-async function countdown() {
-  R.cancel = false; const c = $('#count'), b = $('#count b'); c.hidden = false;
-  for (let i = 3; i > 0; i--) { if (R.cancel) { c.hidden = true; return false; } b.textContent = i; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; await sleep(1000); }
-  c.hidden = true; return !R.cancel;
+/* ---------- recording ---------- */
+function countdown() {
+  return new Promise(res => {
+    const c = $('#count'), num = $('#num'); let n = 3, iv = 0;
+    const end = ok => { clearInterval(iv); removeEventListener('keydown', key, true); c.hidden = true; R.cd = null; res(ok); };
+    const key = e => {
+      if (e.key === 'Escape') { e.preventDefault(); end(false); }
+      else if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); end(true); }
+    };
+    const tick = () => { if (!n) return end(true); num.textContent = n--; num.classList.remove('tick'); void num.offsetWidth; num.classList.add('tick'); };
+    $('#skip').onclick = () => end(true); $('#cancel').onclick = () => end(false);
+    addEventListener('keydown', key, true); R.cd = end;
+    c.classList.remove('go'); c.hidden = false; void c.offsetWidth; c.classList.add('go'); tick(); iv = setInterval(tick, 1000);
+  });
 }
-$('#count').onclick = () => R.cancel = true;
-addEventListener('keydown', e => { if (e.key === 'Escape') { R.cancel = true; $('#picker').hidden = true; $$('.menu').forEach(x => x.hidden = true); } });
+const recName = () => R.mode === 'screen' ? 'Screen recording' : pageName(R.tab?.title, R.tab?.url);
 async function startRecord() {
-  if (R.state !== 'idle') return; const btn = $('#rec'); btn.disabled = true;
+  if (R.state !== 'idle') return;
+  if (R.src !== 'live') { if (R.mode !== 'screen' && !R.tabId) return chooseTab(); await acquire(); if (R.src !== 'live') return; }
+  if (R.mode === 'area' && !R.area && !(await pickArea())) return;
+  const at = C.sound ? R.stream.getAudioTracks()[0] || null : null;
+  if (A.tab || R.mic) await audioReady();
+  setState('countdown'); if (!(await countdown())) return setState('idle');
+  setState('starting'); await injectTools();
   try {
-    if (!R.stream) { await acquire(); if (!R.stream) return; }
-    if (R.mode === 'area' && !R.area && !(await pickArea())) return;
-    const at = R.sound ? R.stream.getAudioTracks()[0] || null : null;
-    if ((at && A.tab) || R.micOn) await audioReady();
-    R.state = 'countdown'; if (!(await countdown())) { R.state = 'idle'; return; }
-    R.state = 'recording'; await injectTools();
-    R.eng = { video: R.stream.getVideoTracks()[0], tabAudio: at, mic: R.micOn ? R.mic : null, cam: R.camOn ? R.cam : null, area: R.mode === 'area' ? R.area : null,
-      bubble: R.bubble, quality: R.quality, fps: R.fps, monitor: false, tabId: R.mode !== 'screen' ? R.tabId : 0, host: 'page', mode: R.mode,
-      page: R.mode !== 'screen' && R.tabInfo ? { url: R.tabInfo.url || '', title: R.tabInfo.title || '' } : null,
-      onState: s => { if (s !== 'idle') R.state = s; ui(); }, onDone: done,
-      name: makeName(((await chrome.storage.local.get('save')).save || {}).pattern, { url: R.mode !== 'screen' && R.tabInfo ? R.tabInfo.url : '', title: R.mode !== 'screen' && R.tabInfo ? R.tabInfo.title : '', kind: 'Recording' }) };
-    await Engine.start(R.eng);
-    if (R.mode !== 'screen' && R.tabId) focusTarget().catch(() => { });
-  } catch (e) { console.error(e); R.state = 'idle'; R.eng = null; ui(); toast('Could not start recording: ' + e.message); }
-  finally { btn.disabled = false; }
+    await Engine.start({ video: R.stream.getVideoTracks()[0], tabAudio: at, mic: R.mic, cam: R.cam && (R.fx?.stream || R.cam), camera: R.cam && { layout: C.layout, bg: C.bg },
+      captions: R.captions, area: R.mode === 'area' ? R.area : null, bubble: C.bubble, quality: C.quality, fps: C.fps, monitor: false, tabId: R.via === 'screen' ? 0 : R.tabId,
+      host: 'page', mode: R.mode, page: R.via !== 'screen' && R.tab?.url ? { url: R.tab.url, title: R.tab.title || '' } : null, name: recName(),
+      onState: s => { if (s !== 'idle') setState(s); }, onDone: done });
+    if (R.via !== 'screen' && R.tabId) focusTarget().catch(() => { });
+  } catch (e) { console.error(e); setState('idle'); toast('Could not start recording: ' + e.message, { tone: 'err' }); }
 }
-function ui() {
-  const live = R.state === 'recording' || R.state === 'paused';
-  frame.classList.toggle('live', live); $('#pill').hidden = !live; $('#pill').classList.toggle('paused', R.state === 'paused'); $('#pz').textContent = R.state === 'paused' ? 'Resume' : 'Pause';
-  $('#rec').classList.toggle('on', live); $('#rec span').textContent = R.state === 'stopping' ? 'Saving…' : live ? 'Stop' : 'Record';
-  $('#dock').classList.toggle('live', live);
+function setState(s) {
+  R.state = s; const on = live(), L = Engine.live, idle = s === 'idle';
+  if (L) C.layout = L.layout;
+  frame.classList.toggle('rec', on); frame.classList.toggle('paused', s === 'paused');
+  $('#opts').inert = !idle; document.querySelector('.setup').classList.toggle('busy', !idle);
+  $('#pill').hidden = !on;
+  if (on) {
+    const p = s === 'paused';
+    $('#pz use').setAttribute('href', `/icons.svg#${p ? 'play' : 'pause'}`); $('#pz').dataset.tip = $('#pz').ariaLabel = p ? 'Resume' : 'Pause';
+    $('#pmic use').setAttribute('href', `/icons.svg#${L.mic ? 'mic' : 'mic-off'}`); $('#pmic').dataset.tip = $('#pmic').ariaLabel = L.mic ? 'Mute microphone' : 'Unmute microphone';
+    $('#pcam use').setAttribute('href', `/icons.svg#${L.cam ? 'video' : 'video-off'}`); $('#pcam').dataset.tip = $('#pcam').ariaLabel = L.cam ? 'Hide camera' : 'Show camera';
+    $('#pmic').classList.toggle('off', !L.mic); $('#pcam').classList.toggle('off', !L.cam);
+    $$('#pill [data-mic]').forEach(e => e.hidden = !L.hasMic); $$('#pill [data-cam]').forEach(e => e.hidden = !L.hasCam);
+    press($('#play'), L.layout); $('#play').classList.toggle('dim', !L.cam);
+  }
+  const rec = $('#rec');
+  rec.disabled = s === 'starting' || s === 'stopping';
+  rec.classList.toggle('on', on); $('#recLab').textContent = s === 'stopping' ? 'Saving…' : s === 'countdown' ? 'Cancel' : on ? 'Stop recording' : 'Record';
+  if (s === 'stopping') note('saving');
+  layoutPreview(); paintSetup();
 }
-setInterval(() => { if (R.state === 'recording' || R.state === 'paused') $('#tm').textContent = fmt(Engine.elapsed()); }, 500);
-const togglePause = () => Engine.toggle(), stopRecord = () => Engine.stop();
+setInterval(() => { if (live()) $('#tm').textContent = clock(Engine.elapsed()); }, 250);
 async function done(id, writeErr) {
-  R.state = 'idle'; R.eng = null; ui(); $('#tm').textContent = '00:00';
+  R.state = 'idle'; setState('idle'); $('#tm').textContent = '0:00';
   if (R.tabId) chrome.tabs.sendMessage(R.tabId, { type: 'tools-destroy' }).catch(() => { });
-  if (!id) { toast(writeErr ? 'The recording could not be saved: ' + writeErr.message : 'Nothing was recorded.'); return; }
-  stopSource(); [R.cam, R.mic].forEach(m => m && m.getTracks().forEach(t => t.stop()));
+  if (!id) { note(null); toast(writeErr ? 'The recording could not be saved: ' + writeErr.message : 'Nothing was recorded', { tone: 'err' }); return; }
+  stopSource(); R.fx?.stop(); [R.cam, R.mic].forEach(m => m?.getTracks().forEach(t => t.stop()));
   location.href = 'editor.html#' + id;
 }
-$('#rec').onclick = () => R.state === 'idle' ? startRecord() : stopRecord();
-$('#pz').onclick = togglePause; $('#st').onclick = stopRecord;
-addEventListener('beforeunload', e => { if (Engine.state !== 'idle') { e.preventDefault(); e.returnValue = ''; } });
+const recordOrStop = () => R.state === 'countdown' ? R.cd?.(false) : R.state === 'idle' ? startRecord() : live() && Engine.stop();
+const nextLayout = () => LAYOUTS[(LAYOUTS.indexOf(Engine.live?.layout || C.layout) + 1) % LAYOUTS.length];
+function setLayout(l) { C.layout = l; save(); Engine.state === 'idle' ? (paintSetup(), layoutPreview()) : Engine.setLayout(l); }
+
+/* ---------- controls ---------- */
+$('#rec').onclick = recordOrStop;
+$('#pz').onclick = () => Engine.toggle(); $('#st').onclick = () => Engine.stop();
+$('#pmic').onclick = () => Engine.setMic(!Engine.live.mic); $('#pcam').onclick = () => Engine.setCam(!Engine.live.cam);
+$('#play').onclick = e => { const b = e.target.closest('button'); if (b) setLayout(b.dataset.v); };
+$('#mode').onclick = async e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.v === R.mode || R.state !== 'idle') return;
+  const was = R.mode; R.mode = b.dataset.v; R.area = null; paintSetup();
+  if (R.mode === 'screen') { stopSource(); srcState('none'); }
+  else if (was === 'screen' || R.src !== 'live') await acquire();
+  else srcState('live');
+  if (R.mode === 'area' && R.src === 'live') pickArea();
+};
+$('#change').onclick = () => R.mode === 'screen' ? acquire() : R.mode === 'area' && R.src === 'live' ? pickArea() : chooseTab();
+$('#retab').onclick = () => chooseTab();
+$('#micOn').onchange = e => setMic(e.target.checked);
+$('#camOn').onchange = e => setCam(e.target.checked);
+$('#micDev').onchange = e => { C.devs.mic = e.target.value; save(); if (R.mic) setMic(true); };
+$('#camDev').onchange = e => { C.devs.cam = e.target.value; save(); if (R.cam) setCam(true); };
+$('#layout').onclick = e => { const b = e.target.closest('button'); if (b) setLayout(b.dataset.v); };
+$('#size').onclick = e => { const b = e.target.closest('button'); if (b) { C.bubble.size = b.dataset.v; save(); paintSetup(); layoutPreview(); } };
+$('#bg').onclick = e => { const b = e.target.closest('button'); if (!b) return; C.bg = b.dataset.v; save(); paintSetup(); if (C.bg === 'image') paintWalls(); camFx(); };
+$('#sound').onchange = e => { C.sound = e.target.checked; save(); if (R.via === 'tab' && R.state === 'idle') acquire(); };
+$('#quality').onclick = e => { const b = e.target.closest('button'); if (b) { C.quality = b.dataset.v; save(); paintSetup(); } };
+$('#fps').onchange = e => { C.fps = +e.target.value; save(); hw(); };
+$('#speed').onclick = e => { const b = e.target.closest('button'); if (b) { C.speed = b.dataset.v; save(); paintSetup(); pushCfg(); } };
+$('#colors').onclick = e => { const b = e.target.closest('button'); if (b) { C.color = b.dataset.v; save(); paintSetup(); pushCfg(); } };
+$('#pens').onclick = e => { const b = e.target.closest('button'); if (b) { C.pen = +b.dataset.v; save(); paintSetup(); pushCfg(); } };
+$('#self').onchange = e => { C.self = e.target.checked; save(); };
+$('#priv').onchange = e => { R.privacy = e.target.checked; chrome.storage.local.set({ privacy: R.privacy }); pushCfg(); };
+$('#find').onclick = () => openPalette();
+$('#help').onclick = () => showKeys();
+addEventListener('keydown', e => {
+  if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
+  const run = { KeyP: live() && (() => Engine.toggle()), KeyL: R.cam && (() => setLayout(nextLayout())),
+    KeyM: live() && Engine.live.hasMic && (() => Engine.setMic(!Engine.live.mic)), KeyH: live() && Engine.live.hasCam && (() => Engine.setCam(!Engine.live.cam)) }[e.code];
+  if (run) { e.preventDefault(); run(); }
+});
+// The global Start/Stop shortcut, pressed while this page is the active tab.
+chrome.runtime.onMessage.addListener(async m => { if (m.type === 'recorder-go' && m.tabId === (await chrome.tabs.getCurrent())?.id) recordOrStop(); });
+addEventListener('beforeunload', e => { if (Engine.state !== 'idle') e.preventDefault(); });
+
+/* ---------- keys ---------- */
+let cmds = [];
+const shortcut = n => cmds.find(c => c.name === n)?.shortcut || '';
+const split = s => s.includes('+') ? s.split('+') : [...s];
+async function recKeys() {
+  cmds = await chrome.commands.getAll().catch(() => []);
+  const k = shortcut('stop-recording'); $('#recKeys').replaceChildren(...k ? keys(split(k)) : []);
+  $('#st').dataset.keys = k ? split(k).join(' ') : '';
+}
+function showKeys() {
+  const row = (label, ks, sub) => h('div', { class: 'krow' }, h('span', { class: 'grow' }, label, sub && h('small', {}, sub)), h('span', { class: 'kk' }, ks.length ? keys(ks) : h('small', {}, 'Not set')));
+  const alt = k => ['Alt', 'Shift', k], start = shortcut('stop-recording'), pause = shortcut('pause-recording');
+  dialog({ title: 'Keyboard shortcuts', text: 'Drawing, blur and auto-scroll work on the recorded tab.', wide: true, body: h('div', { class: 'klist' },
+    row('Start or stop recording', start ? split(start) : []), row('Pause or resume', pause ? split(pause) : alt('P')),
+    row('Switch camera layout', alt('L')), row('Mute microphone', alt('M')), row('Hide camera', alt('H')),
+    row('Draw with a pen', alt('A'), 'Each mark fades after a moment'), row('Draw an ellipse', alt('C')), row('Draw a rectangle', alt('X')),
+    row('Blur something on the page', alt('B'), 'Then click it'), row('Auto-scroll', alt('S'), 'Press again or Esc to stop'),
+    row('Start now during the countdown', ['Space']), row('Cancel the countdown', ['Esc'])),
+  actions: [{ label: 'Change shortcuts', value: 'edit' }, { label: 'Done', value: null, primary: true }] })
+    .then(v => v === 'edit' && chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
+}
 
 /* ---------- boot ---------- */
 (async () => {
-  await loadSettings(); applyTheme(); buildDraw(); paintToggles(); hw(); keysInfo(); await new Promise(r => requestAnimationFrame(r)); paintModes();
-  if (!R.tabId) { const t = (await chrome.tabs.query({})).filter(t => /^(https?|file):/.test(t.url || '')).sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0]; if (t) R.tabId = t.id; }
-  if (R.tabId) { try { const t = await chrome.tabs.get(R.tabId); R.tabInfo = { title: t.title, url: t.url, fav: t.favIconUrl }; } catch { R.tabId = 0; } }
-  paintSrc(); devices(); RecStore.recover().then(ids => ids.length && toast(`Recovered ${ids.length} unfinished recording${ids.length > 1 ? 's' : ''}. Find ${ids.length > 1 ? 'them' : 'it'} in Recordings.`, 6000));
-  if (H.get('why')) toast('One-click recording couldn’t start here (' + H.get('why') + '). Set it up below.', 7000);
-  if (R.micWant) setMic(true); if (R.camWant) setCam(true);
-  if (R.mode === 'screen') showEmpty('Choose what to share', 'Click Record, or Screen, and pick a screen or window.');
-  else { showEmpty('Connecting…', 'Getting a live preview of the tab.'); await acquire(); if (R.mode === 'area' && R.stream && H.get('auto') !== '1') pickArea(); }
+  build(); await load(); paintSetup(); recKeys();
+  if (!R.tabId) R.tabId = (await chrome.tabs.query({})).filter(t => okUrl(t.url)).sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0]?.id || 0;
+  if (R.tabId) { try { R.tab = tabInfo(await chrome.tabs.get(R.tabId)); } catch { R.tabId = 0; } }
+  paintSrc(); devices(); speech();
+  if (C.bg === 'image') paintWalls();
+  RecStore.recover().then(ids => ids.length && toast(`Recovered ${ids.length} unfinished recording${ids.length > 1 ? 's' : ''}. ${ids.length > 1 ? 'They are' : 'It is'} in Recordings.`, { ms: 6000 }));
+  if (H.get('why')) toast(`One-click recording couldn’t start here (${H.get('why')}). Set it up and record from this page.`, { tone: 'err', ms: 7000 });
+  if (C.mic) setMic(true); if (C.cam) setCam(true);
+  if (R.mode === 'screen') srcState('none');
+  else { await acquire(); if (R.mode === 'area' && R.src === 'live' && H.get('auto') !== '1') pickArea(); }
   if (H.get('auto') === '1' && (R.mode !== 'screen' || navigator.userActivation.isActive)) startRecord();
 })();
 
-/* ---------- command palette ---------- */
 initPalette({
-  trigger: '.ttl', triggerClass: 'icon-only',
-  actions: () => {
-    const go = document.querySelector('.recbtn');
-    return go ? [{ id: 'recorder-go', title: go.textContent.trim() || 'Start recording', group: 'Recorder', icon: 'record', kw: 'start stop record', run: () => go.click() }] : [];
-  },
+  actions: () => [
+    { id: 'recorder-go', title: R.state === 'idle' ? 'Start recording' : 'Stop recording', group: 'Recorder', icon: R.state === 'idle' ? 'record' : 'stop', kw: 'start stop record', run: recordOrStop },
+    { id: 'recorder-layout', title: `Camera layout: ${LAYOUT[nextLayout()][0]}`, group: 'Recorder', icon: 'panel', kw: 'camera bubble side full', hidden: !R.cam, run: () => setLayout(nextLayout()) },
+    { id: 'recorder-keys', title: 'Recorder shortcuts', group: 'Recorder', icon: 'keyboard', kw: 'keys help', run: showKeys },
+  ],
 });
 
-// Hook for the engine benchmark (module scope is not global).
+// Hook for the engine benchmark and tests (module scope is not global).
 Object.assign(globalThis, { Engine });
