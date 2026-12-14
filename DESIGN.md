@@ -3,6 +3,25 @@
 Attention should feel like a paid, professionally designed app from the first click: simple, calm, fast and exact.
 Reference points: CleanShot X, Screen Studio, Linear, Raycast.
 
+## Look (2.0)
+
+The most balanced hybrid of **obsidian black**, **liquid glass** and **minimal pro**:
+
+- **Neutrals** are a cool graphite (hue `--n` 262) independent of the accent: obsidian surfaces in dark, clean paper in light.
+- **Primary actions use ink**: white on obsidian, black on paper (`.btn.primary`). Recording is the one red element (`.btn.rec`).
+- **One accent, Glacier** (hue 238), used sparingly: focus, selection, the active tool, the playhead, progress. Never for large fills.
+- **Liquid glass** only for floating chrome (`.glass`, `.hud`, menus, dialogs, toasts, the capture card): `--glass`, `--glass-blur`,
+  `--glass-line`, `--glass-spec`. Panels and sidebars stay solid. Pictures and video sit on `--stage`; overlays on them use `--media-scrim`.
+- **Type**: bundled Inter, set unlayered on `:root body` because Chrome injects its own font sheet into extension pages.
+- **App icon**: a black "A" monogram whose crossbar is a Glacier dot, on a paper-white squircle (`npm run app-icon`).
+- Every page has one search button (from `initPalette`) that opens the command palette with `Ctrl K` / `⌘ K`.
+
+## Capture style
+
+New screenshots get the saved capture style (`chrome.storage.local.capStyle`, a look settings object, see `capstyle.js`):
+rounded corners (12 px) and no padding by default. It is applied to the clipboard copy, the capture card, saved files and the
+shot's look in Studio. Change it in Settings > Capture style or with Studio's "Use as my capture style".
+
 ## Principles
 
 - **Content first.** The screenshot or video is the hero. Controls sit on quiet surfaces and step back.
