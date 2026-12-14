@@ -1247,7 +1247,7 @@ async function smartRename() {
 }
 nameIn.onchange = () => { const v = nameIn.value.trim(); if (!v) { nameIn.value = S.rec.name; return; } S.rec.name = v; S.rec.named = true; REC.put(S.rec); };
 nameIn.onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') nameIn.value = S.rec.name; nameIn.blur(); } };
-for (const [id, k] of [['undo', `${MOD} Z`], ['redo', `${MOD} Shift Z`], ['find', `${MOD} K`]]) $('#' + id).dataset.keys = k;
+for (const [id, k] of [['undo', `${MOD} Z`], ['redo', `${MOD} Shift Z`]]) $('#' + id).dataset.keys = k;
 function missing() { $('#app').hidden = $('#edit').hidden = nameIn.hidden = true; $('#empty').hidden = false; }
 addEventListener('hashchange', () => location.reload()); // another recording opened in this tab
 (async () => {

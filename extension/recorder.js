@@ -1,4 +1,4 @@
-import { $, $$, h, icon, keys, dialog, toast, clock, clamp, MOD } from './ui.js';
+import { $, $$, h, icon, keys, dialog, toast, clock, clamp } from './ui.js';
 import { cssColor, getUI } from './theme.js';
 import { initPalette } from './palette.js';
 import { RecStore, pageName } from './db.js';
@@ -55,7 +55,6 @@ function build() {
   $('#colors').append(...COLORS.map(c => h('button', { dataset: { v: c }, style: `--c:${c}`, 'aria-label': c })));
   $('#pens').append(...PENS.map((w, i) => h('button', { dataset: { v: i }, 'aria-label': `Stroke ${w} px` }, h('i', { style: `--w:${w + 1}px` }))));
   $$('.keys').forEach(k => k.append(...keys('Alt', 'Shift', k.dataset.k)));
-  $('#find').dataset.keys = `${MOD} K`;
 }
 
 /* ---------- the one message in the preview ---------- */
