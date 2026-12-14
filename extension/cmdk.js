@@ -52,7 +52,7 @@ async function globalActions() {
   nav('go-library', 'Open Library', 'library-big', 'library.html', () => openPage('library.html'), 'screenshots recordings captures history gallery all');
   A.push({ id: 'go-shots', title: 'Library: Screenshots', group: 'Go to', icon: 'image', kw: 'images pictures captures', run: () => openPage('library.html#shots') });
   A.push({ id: 'go-recordings', title: 'Library: Recordings', group: 'Go to', icon: 'film', kw: 'videos', run: () => openPage('library.html#recordings') });
-  A.push({ id: 'go-pinned', title: 'Library: Pinned and kept', group: 'Go to', icon: 'pin', kw: 'saved starred favourites', run: () => openPage('library.html#pinned') });
+  A.push({ id: 'go-pinned', title: 'Library: Pinned', group: 'Go to', icon: 'pin', kw: 'saved starred favourites', run: () => openPage('library.html#pinned') });
   nav('go-studio', 'Open Studio', 'pencil', 'studio.html', () => studio(''), 'editor screenshots images photos');
   nav('go-import', 'Import a file', 'upload', '-', () => studio('import'), 'open upload image picture');
   nav('go-recorder', 'Open the recorder', 'circle', 'recorder.html', () => openPage('recorder.html'), 'record screen video camera');

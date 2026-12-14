@@ -28,7 +28,7 @@ const words = it => isRec(it) ? (it.r.transcript || []).map(p => p.text).join(' 
 const nameOf = it => it.r.name || (isRec(it) ? 'Recording' : 'Screenshot');
 const bytes = it => isRec(it) ? it.r.size || it.r.blob?.size || 0 : (it.r.src?.size || 0) + (it.r.thumb?.size || 0);
 const mb = n => n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
-const pinWord = (list, on) => list.every(isRec) ? (on ? 'Don’t keep' : 'Keep') : (on ? 'Unpin' : 'Pin');
+const pinWord = on => on ? 'Unpin' : 'Pin';
 
 // A site's letter mark, tinted by a hue taken from its name so each site keeps its colour.
 function fav(s) {
@@ -46,7 +46,7 @@ function when(t) {
   return `${dt.toLocaleDateString(undefined, d < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short', ...(dt.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })}, ${time(t)}`;
 }
 
-// When the hourly clean-up removes an item, from the retention chosen in Settings; null for pinned and kept items.
+// When the hourly clean-up removes an item, from the retention chosen in Settings; null for pinned items.
 function expiry(it) {
   const k = (isRec(it) ? S.keep.recKeep : S.keep.imgKeep) || 'day';
   if (kept(it) || k === 'never') return null;
@@ -88,13 +88,13 @@ function hit(it) {
   return [];
 }
 function paint(it) {
-  const { el } = it, x = expiry(it), on = kept(it), pb = $('[data-act=pin]', el), word = pinWord([it], on), ex = $('.exp', el);
+  const { el } = it, x = expiry(it), on = kept(it), pb = $('[data-act=pin]', el), word = pinWord(on), ex = $('.exp', el);
   el.classList.toggle('kept', on);
   $('.name', el).replaceChildren(...marked(nameOf(it)));
   $('.hit', el).replaceChildren(...hit(it));
   $('.when', el).textContent = when(it.r.created);
   ex.hidden = !x; ex.classList.toggle('soon', !!x?.soon);
-  if (x) { ex.replaceChildren(icon('hourglass'), x.short); ex.dataset.tip = `${x.tip}. ${pinWord([it], false)} it to keep it.`; }
+  if (x) { ex.replaceChildren(icon('hourglass'), x.short); ex.dataset.tip = `${x.tip}. Pin it to keep it.`; }
   pb.dataset.tip = word; pb.setAttribute('aria-label', word); pb.setAttribute('aria-pressed', String(on));
 }
 function setThumb(it) {
@@ -186,7 +186,7 @@ const EMPTY = {
   all: ['images', 'Your library is empty', 'Screenshots and recordings you take appear here, grouped by day.'],
   shots: ['image', 'No screenshots yet', 'Everything you capture is kept here for a while, ready to copy, download or polish in Studio.'],
   recordings: ['film', 'No recordings yet', 'Record a tab, a window or your whole screen. Recordings appear here.'],
-  pinned: ['pin', 'Nothing pinned', 'Pin a screenshot or keep a recording and it stays here until you delete it.'],
+  pinned: ['pin', 'Nothing pinned', 'Pin a screenshot or a recording and it stays here until you delete it.'],
 };
 function empty() {
   const searching = S.terms.length || S.site, [ic, title, text] = searching ? ['search', S.terms.length ? `No matches for “${q.value.trim()}”` : 'Nothing from this site here',
@@ -315,7 +315,7 @@ function paintSel() {
     h('span', { class: 'vr' }),
     list.length === 1 && !isRec(list[0]) && btn('Copy', 'copy', () => copy(list[0])),
     S.packing ? h('span', { class: 'packing' }, h('span', { class: 'spin' }), 'Packing…') : btn(list.length > 1 ? 'Download ZIP' : 'Download', 'download', () => download(list)),
-    btn(pinWord(list, on), on ? 'pin-off' : 'pin', () => pin(list, !on)),
+    btn(pinWord(on), on ? 'pin-off' : 'pin', () => pin(list, !on)),
     canShare && btn('Share', 'share-2', () => share(list)),
     h('span', { class: 'vr' }), btn('Delete', 'trash-2', () => remove(list), 'danger')].filter(Boolean));
 }
@@ -398,7 +398,7 @@ function more(it) {
     isRec(it) ? { label: 'Copy transcript', icon: 'captions', disabled: !it.r.transcript?.length, run: () => copyTranscript(it) } : { label: 'Copy', icon: 'copy', keys: `${MOD} C`, run: () => copy(it) },
     { label: 'Download', icon: 'download', run: () => download([it]) },
     { label: 'Rename', icon: 'text-cursor-input', keys: 'F2', run: () => rename(it) },
-    { label: pinWord([it], kept(it)), icon: kept(it) ? 'pin-off' : 'pin', keys: 'P', run: () => pin([it]) },
+    { label: pinWord(kept(it)), icon: kept(it) ? 'pin-off' : 'pin', keys: 'P', run: () => pin([it]) },
     { label: 'Open the page', icon: 'external-link', disabled: !/^https?:/.test(urlOf(it)), run: () => chrome.tabs.create({ url: urlOf(it) }) },
     'sep', { label: 'Delete', icon: 'trash-2', keys: 'Del', danger: true, run: () => ACT.del(it) },
   ], { end: true });
@@ -510,7 +510,7 @@ initPalette({
         icon: 'arrow-down-up', kw: 'order', run: () => setSort(k) })),
       { id: 'lib-select', title: 'Select all', group: 'Library', icon: 'square-stack', keys: [MOD, 'A'], hidden: !S.view.length, run: selectAll },
       { id: 'lib-dl', title: list.length > 1 ? `Download ${list.length} items as a ZIP` : 'Download the selected item', group: 'Library', icon: 'download', hidden: !list.length, run: () => download(list) },
-      { id: 'lib-pin', title: `${pinWord(list, on)} ${list.length} selected`, group: 'Library', icon: 'pin', hidden: !list.length, run: () => pin(list, !on) },
+      { id: 'lib-pin', title: `${pinWord(on)} ${list.length} selected`, group: 'Library', icon: 'pin', hidden: !list.length, run: () => pin(list, !on) },
       { id: 'lib-del', title: `Delete ${list.length} selected`, group: 'Library', icon: 'trash-2', hidden: !list.length, run: () => remove(list) },
       ...sites().slice(0, 8).map(([s]) => ({ id: 'lib-site-' + s, title: s === 'Screen' ? 'Show screen recordings' : `Show captures from ${s}`, group: 'Library',
         icon: s === 'Screen' ? 'monitor' : 'globe', kw: 'site domain filter', transient: true, run: () => setFilter({ site: s }) })),
