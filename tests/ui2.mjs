@@ -1,4 +1,4 @@
-// Video side: makes a short real recording from a canvas, then opens Recordings and the video editor; dark recorder too.
+// Video side: makes a short real recording from a canvas, then opens the Library and the video editor; dark recorder too.
 import { chromium } from './pw.mjs';
 import { recStore } from './vrec.mjs';
 const ext = process.argv[2], out = '/tmp/ui';

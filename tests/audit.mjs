@@ -1,4 +1,4 @@
-// Workflow audit: card buttons, all-tabs, privacy, Studio copy/download, video export, GIF, migration of old settings.
+// Workflow audit: card buttons, all-tabs, privacy, Studio copy/download, video export, migration of old settings.
 import { chromium } from './pw.mjs';
 import fs from 'fs';
 const ext = process.argv[2], dl = '/tmp/attn-dl'; fs.rmSync(dl, { recursive: true, force: true }); fs.mkdirSync(dl);
@@ -65,8 +65,8 @@ R.privacyLeftovers = await page.evaluate(() => document.querySelectorAll('[data-
 // (data: URLs are not capturable by extensions; that path must fail cleanly without a card)
 R.dataUrlHandled = await page.evaluate(() => !document.querySelector('[data-attn-prog]'));
 
-// 6. video: export WebM from the editor and make a GIF on Recordings
-await page.goto(`chrome-extension://${id}/recordings.html`);
+// 6. video: a recording put in through the Library, exported from the editor
+await page.goto(`chrome-extension://${id}/library.html`);
 await page.evaluate(async () => {
   const c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 }), g = c.getContext('2d'), st = c.captureStream(30);
   const rec = new MediaRecorder(st, { mimeType: 'video/webm;codecs=vp8' }), parts = []; rec.ondataavailable = e => parts.push(e.data);
@@ -75,9 +75,6 @@ await page.evaluate(async () => {
   const blob = new Blob(parts, { type: 'video/webm' });
   await REC.put({ id: 'testrec', name: 'Test recording', blob, mime: 'video/webm', duration: 1.5, size: blob.size, created: Date.now(), w: 640, h: 360, events: [], cssW: 640, fps: 30, mode: 'tab' });
 });
-await page.reload(); await page.waitForTimeout(800);
-await page.getByRole('button', { name: 'Make GIF' }).click();
-R.gif = await until(() => page.evaluate(() => /GIF ready|GIF failed/.exec(document.querySelector('.st').textContent)?.[0]), 60000);
 await page.goto(`chrome-extension://${id}/editor.html#testrec`); await page.waitForTimeout(2500);
 await page.getByRole('button', { name: 'Export', exact: true }).click();
 await page.click('.xc[data-id=webm]'); R.exportFormat = await page.$eval('.xc[aria-checked=true]', b => b.dataset.id);

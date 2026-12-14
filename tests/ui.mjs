@@ -12,7 +12,7 @@ page.on('pageerror', e => errs.push(`[pageerror] ${page.url().split('/').pop()}:
 await page.goto('http://127.0.0.1:8765/sticky.html'); await page.bringToFront(); await page.waitForTimeout(300);
 await sw.evaluate(() => go('visible')); await page.waitForTimeout(2500);
 await page.screenshot({ path: `${out}_card.png`, clip: { x: 900, y: 600, width: 500, height: 300 } });
-const shots = [['popup.html', 344, 640], ['options.html', 1400, 900], ['studio.html', 1400, 900], ['help.html', 1400, 900], ['recordings.html', 1400, 900], ['recorder.html', 1400, 900]];
+const shots = [['popup.html', 344, 640], ['options.html', 1400, 900], ['studio.html', 1400, 900], ['help.html', 1400, 900], ['library.html', 1400, 900], ['recorder.html', 1400, 900]];
 for (const [p, w, h] of shots) {
   await page.setViewportSize({ width: w, height: h });
   await page.goto(`chrome-extension://${id}/${p}`); await page.waitForTimeout(1200);
