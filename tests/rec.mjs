@@ -36,7 +36,7 @@ const id = sw.url().split('/')[2], base = `chrome-extension://${id}/`, page = ct
 page.on('pageerror', e => /recorder\.html/.test(page.url()) && errs.push(e.message)); // the editor it opens at the end is tested elsewhere
 const wait = ms => page.waitForTimeout(ms);
 const until = async (fn, ms = 8000) => { for (const t = Date.now() + ms; Date.now() < t; await wait(100)) if (await page.evaluate(fn)) return true; return false; };
-const fx = () => page.evaluate(() => document.querySelector('#cv').srcObject?.getVideoTracks()[0] instanceof MediaStreamTrackGenerator); // the effect's output
+const fx = () => page.evaluate(() => { const t = document.querySelector('#cv').srcObject?.getVideoTracks()[0]; return !!t && !t.getSettings().deviceId; }); // the effect's own track, not the camera's
 
 /* ---------- setup on the recorder page ---------- */
 await page.goto(base + 'recorder.html'); await wait(900);
