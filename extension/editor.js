@@ -444,10 +444,10 @@ const playIcon = () => { const b = $('#play'); if (!b) return; b.replaceChildren
 /* ---------- history ---------- */
 const snap = () => JSON.stringify({ segs: S.segs, zooms: S.zooms, texts: S.texts, marks: S.marks, tr: S.tr, look: S.look, fx: S.fx, cap: S.cap, guide: S.guide, music: S.music }, (k, v) => k[0] === '_' ? undefined : v);
 let saveT;
-const saved = $('#saved');
+const saveNote = $('#saved');
 const persist = o => {
-  clearTimeout(saveT); saved.textContent = 'Saving…';
-  saveT = setTimeout(async () => { await chrome.storage.local.set({ ['edit_' + S.rec.id]: { ...o, view: S.view } }); saved.textContent = 'Saved'; }, 500);
+  clearTimeout(saveT); saveNote.textContent = 'Saving…';
+  saveT = setTimeout(async () => { await chrome.storage.local.set({ ['edit_' + S.rec.id]: { ...o, view: S.view } }); saveNote.textContent = 'Saved'; }, 500);
 };
 function commit() {
   const s = snap(); S.ver++;
@@ -1264,7 +1264,7 @@ function missing() { $('#app').hidden = $('#edit').hidden = nameIn.hidden = true
   if (S.music && rec.music) mus.src = URL.createObjectURL(rec.music); else S.music = null;
   await Promise.all([S.segs[0].card ? null : seeked(vid, S.segs[0].s), document.fonts.load(`700 16px Inter`)]);
   S.hist = [snap()]; S.hi = 0; S.ver++;
-  $('#info').textContent = `${S.vw} × ${S.vh} · ${S.fps} fps`; saved.textContent = 'Saved';
+  $('#info').textContent = `${S.vw} × ${S.vh} · ${S.fps} fps`; saveNote.textContent = 'Saved';
   $('#load').hidden = true; $('#app').inert = false; $('#exp').disabled = false; views.hidden = false; setView(S.view);
   renderAll(); requestAnimationFrame(frame);
   addEventListener('resize', () => { buildTL(); redraw(); });
