@@ -276,7 +276,7 @@ async function attnCard(o) {
     stack.addEventListener('focusin', () => hold(true)); stack.addEventListener('focusout', e => stack.contains(e.relatedTarget) || stack.matches(':hover') || hold(false));
   }
   S.css.replaceSync(`*{box-sizing:border-box;margin:0}
-  .stack{color-scheme:${scheme};--h:${H};--n:262;position:relative;width:348px;font:400 13px/1.4 ${font};color:var(--text);-webkit-font-smoothing:antialiased;
+  .stack{color-scheme:${scheme};--h:${H};--n:262;position:relative;width:360px;font:400 13px/1.4 ${font};color:var(--text);-webkit-font-smoothing:antialiased;
     --acc:light-dark(oklch(56% .14 var(--h)),oklch(74% .12 var(--h)));--acc-text:light-dark(oklch(50% .14 var(--h)),oklch(80% .1 var(--h)));
     --text:light-dark(oklch(19% .006 var(--n)),oklch(97% .002 var(--n)));--mute:light-dark(oklch(52% .008 var(--n)),oklch(66% .006 var(--n)));
     --ink:light-dark(oklch(19% .006 var(--n)),oklch(97% .002 var(--n)));--on-ink:light-dark(oklch(99% 0 0),oklch(15% .005 var(--n)));
@@ -305,11 +305,11 @@ async function attnCard(o) {
   .st svg{width:13px;height:13px;stroke-width:2.4}.st.ok svg{color:var(--ok)}.st.warn{color:var(--warn)}
   .st button{all:unset;cursor:pointer;color:var(--acc-text);font-weight:600}.st button:hover{text-decoration:underline}
   svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-  .acts{display:flex;gap:6px;margin-top:10px}
-  .b{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;background:var(--fill);
+  .acts{display:flex;gap:5px;margin-top:10px}
+  .b{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;gap:5px;height:30px;padding:0 9px;border-radius:8px;background:var(--fill);
     color:var(--text);font:500 12.5px/1 ${font};white-space:nowrap;cursor:pointer;transition:background-color .12s,color .12s,transform .35s var(--spring)}
   .b:hover{background:var(--fill-hi)}.b:active{transform:scale(.95)}.b:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-  .b.p{flex:1;color:var(--on-ink);font-weight:560;background:var(--ink);box-shadow:inset 0 1px 0 oklch(100% 0 0 / .16),0 1px 2px oklch(0% 0 0 / .2)}
+  .b.p{flex:1;min-width:0;color:var(--on-ink);font-weight:560;background:var(--ink);box-shadow:inset 0 1px 0 oklch(100% 0 0 / .16),0 1px 2px oklch(0% 0 0 / .2)}
   .b.p:hover{background:light-dark(oklch(28% .006 var(--n)),oklch(100% 0 0))}
   .b.i{width:30px;padding:0}.b.x{width:26px;height:26px;padding:0;background:none;color:var(--mute);align-self:flex-start}.b.x:hover{background:var(--fill);color:var(--text)}
   .b[aria-pressed=true]{color:var(--acc-text);background:oklch(from var(--acc) l c h / .16)}
