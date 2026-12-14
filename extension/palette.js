@@ -1,7 +1,7 @@
 // Command palette entry point: Ctrl+K / ⌘K on every Attention page.
 // Kept tiny on purpose: the palette UI (cmdk.js + its styles) loads when the page goes idle, off the critical path.
 // Usage: initPalette({ actions: () => [...actions], trigger: '#element-to-put-the-button-after', triggerClass: 'icon-only' })
-import { MOD } from './ui.js';
+import { MOD, h, icon, keys } from './ui.js';
 export { MOD };
 
 let ui = null, actions = null;
@@ -18,11 +18,10 @@ export function initPalette({ actions: fn, trigger, triggerClass = '' } = {}) {
   // Fetch the palette once the page is idle, so even the first Ctrl+K is instant without delaying first paint.
   (window.requestIdleCallback || setTimeout)(() => load().then(m => m.warm()), { timeout: 2500 });
   const at = trigger && document.querySelector(trigger);
-  if (at) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'cmdk-trigger ' + triggerClass; b.title = `Search commands (${MOD}+K)`; b.setAttribute('aria-label', 'Search commands');
-    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><span>Search</span><kbd>${MOD} K</kbd>`;
-    b.onclick = () => openPalette(); b.onpointerenter = load; // warm up on hover
-    at.after(b);
-  }
+  if (!at) return;
+  // Icon-only triggers show the ⌘ glyph, so they never read as a second search field next to a page's own.
+  const only = triggerClass.includes('icon');
+  at.after(h('button', { type: 'button', class: 'btn ghost cmdk-trigger' + (only ? ' icon' : ''), 'aria-label': 'Search commands',
+    dataset: { tip: 'Search commands', keys: `${MOD} K` }, onclick: () => openPalette(), onpointerenter: load },
+  icon(only ? 'command' : 'search'), !only && h('span', {}, 'Search'), !only && keys(MOD, 'K')));
 }

@@ -14,7 +14,7 @@ const mediapipe = {
     for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) this.emitFile({ type: 'asset', fileName: `mediapipe/${f}`, source: readFileSync(resolve(dir, f)) });
   },
 };
-const pages = ['popup', 'studio', 'editor', 'recorder', 'recordings', 'library', 'welcome', 'options', 'help', 'offscreen'];
+const pages = ['popup', 'studio', 'editor', 'recorder', 'library', 'welcome', 'options', 'help', 'offscreen'];
 
 export default defineConfig(({ mode }) => ({
   root: src,

@@ -1022,8 +1022,19 @@ async function migrate() {
   if (drop.length) await chrome.storage.local.remove(drop);
   if (all.shot) await chrome.storage.local.remove('shot'); // "open Studio after capture" and "don't copy" are gone: capture always copies and shows the card
 }
-chrome.runtime.onInstalled.addListener(async () => { await migrate().catch(e => console.warn(e)); boot(false); });
+// A first install opens the welcome page. An update to a new feature release (major or minor) leaves `whatsNew` for the popup's
+// chip, which opens help.html#whats-new (that page clears it). A headless browser (the end-to-end tests) has nobody to welcome,
+// and the tab would take focus from the page under test.
+const release = v => { const [major = 0, minor = 0] = String(v || '').split('.').map(Number); return major * 1e3 + minor; };
+async function installed({ reason, previousVersion }) {
+  await migrate().catch(e => console.warn(e));
+  boot(false);
+  const { version } = chrome.runtime.getManifest();
+  if (reason === 'install' && !/HeadlessChrome/.test(navigator.userAgent)) chrome.tabs.create({ url: 'welcome.html' });
+  else if (reason === 'update' && release(version) > release(previousVersion)) await chrome.storage.local.set({ whatsNew: version });
+}
+chrome.runtime.onInstalled.addListener(installed);
 chrome.alarms.onAlarm.addListener(a => a.name === 'purge' && purge());
 
 // Module workers have no implicit globals; expose the entry points the end-to-end tests drive.
-Object.assign(globalThis, { go, run, DB, migrate, logUse });
+Object.assign(globalThis, { go, run, DB, migrate, logUse, installed });
