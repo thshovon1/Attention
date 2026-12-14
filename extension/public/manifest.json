@@ -57,6 +57,9 @@
     "capture-responsive": {
       "description": "Capture the page on a phone, a tablet and a desktop"
     },
+    "capture-again": {
+      "description": "Capture the same area again"
+    },
     "stop-recording": {
       "suggested_key": {
         "default": "Alt+Shift+Q"
