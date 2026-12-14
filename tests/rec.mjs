@@ -5,7 +5,8 @@
 import { chromium } from './pw.mjs';
 const [, , ext] = process.argv;
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null,
-  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1440,900', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1440,900', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
+    '--auto-select-tab-capture-source-by-title=Element'] }); // Chrome's own tab picker answers with the “Element” tab
 // On-device speech recognition stand-in: says a numbered phrase every 0.6 s while started, and records how it was asked to run.
 await ctx.addInitScript(() => {
   if (!location.protocol.startsWith('chrome-extension')) return;
@@ -35,7 +36,7 @@ const id = sw.url().split('/')[2], base = `chrome-extension://${id}/`, page = ct
 page.on('pageerror', e => errs.push(e.message));
 const wait = ms => page.waitForTimeout(ms);
 const until = async (fn, ms = 8000) => { for (const t = Date.now() + ms; Date.now() < t; await wait(100)) if (await page.evaluate(fn)) return true; return false; };
-const mp = () => page.evaluate(() => performance.getEntriesByType('resource').some(e => /vision_wasm_internal|selfie_segmenter/.test(e.name)));
+const mp = () => page.evaluate(() => performance.getEntriesByType('resource').some(e => /camfx/.test(e.name))); // the effect and its MediaPipe worker
 
 /* ---------- setup on the recorder page ---------- */
 await page.goto(base + 'recorder.html'); await wait(900);
@@ -79,8 +80,11 @@ const site = await ctx.newPage(); await site.goto('http://127.0.0.1:8765/element
 const tabId = await sw.evaluate(async () => (await chrome.tabs.query({ url: 'http://127.0.0.1:8765/*' }))[0].id);
 await page.bringToFront(); await page.goto('about:blank'); await page.goto(base + `recorder.html#tab=${tabId}`); await wait(1500);
 R.tabLive = await until(() => document.querySelector('#frame').classList.contains('live'), 4000);
-if (!R.tabLive) R.tabNote = await page.textContent('#note');
-else {
+if (!R.tabLive) { // Chrome hands a tab to an extension page directly only after the extension was invoked on it; otherwise its picker is used
+  R.tabNote = await page.textContent('#note h3'); await page.click('#note .btn');
+  R.tabLive = await until(() => document.querySelector('#frame').classList.contains('live'), 6000);
+}
+if (R.tabLive) {
   await page.click('#rec'); R.countdown = await page.isVisible('#count');
   await page.keyboard.press('Space'); // starts now
   R.recording = await until(() => document.querySelector('#frame').classList.contains('rec') && !document.querySelector('#pill').hidden, 6000);
