@@ -1068,7 +1068,7 @@ function drawRuler() {
   for (let t = Math.floor(x0 / pps / minor) * minor; t <= Math.min(T, (x0 + w) / pps); t += minor) g.fillRect(Math.round(t * pps - x0), RULER - 6, 1, 6);
   g.fillStyle = cssColor('--mute');
   for (let t = Math.floor(x0 / pps / step) * step; t <= Math.min(T, (x0 + w) / pps) + 1e-6; t += step) {
-    const x = Math.round(t * pps - x0); g.fillRect(x, RULER - 10, 1, 10); g.fillText(step < 1 ? fmtT(t) : stamp(t, 0), x + 4, 9);
+    const x = Math.round(t * pps - x0); g.fillRect(x, RULER - 10, 1, 10); g.fillText(step < 1 ? fmtT(t) : stamp(t, 0), x + 8, 9);
   }
 }
 function drawVideoLane() {
