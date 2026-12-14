@@ -83,7 +83,7 @@ function hit(it) {
     const at = Math.min(...S.terms.map(t => s.toLowerCase().indexOf(t)).filter(i => i >= 0));
     if (!Number.isFinite(at)) continue;
     const a = s.lastIndexOf(' ', at - 24) + 1;
-    return [t0 != null && h('span', { class: 'at' }, clock(t0)), a ? '…' : '', ...marked(s.slice(a, a + 140))];
+    return [...t0 != null ? [h('span', { class: 'at' }, clock(t0))] : [], a ? '…' : '', ...marked(s.slice(a, a + 140))];
   }
   return [];
 }
@@ -225,9 +225,9 @@ function side() {
   const row = ([s, n]) => h('button', { class: 'it', type: 'button', 'aria-current': String(S.site === s), onclick: () => setFilter({ site: S.site === s ? '' : s }) },
     fav(s), h('span', { class: 'lbl' }, siteLabel(s)), h('span', { class: 'n tnum' }, n));
   $('#sites-h').hidden = !top.length;
-  $('#sites').replaceChildren(...top.map(row), more.length > 0 && h('button', { class: 'it', type: 'button', 'aria-haspopup': 'menu',
+  $('#sites').replaceChildren(...top.map(row), ...more.length ? [h('button', { class: 'it', type: 'button', 'aria-haspopup': 'menu',
     onclick: e => menu(e.currentTarget, more.filter(([s]) => s !== S.site).map(([s, n]) => ({ label: siteLabel(s), sub: String(n), run: () => setFilter({ site: s }) }))) },
-  icon('ellipsis'), h('span', { class: 'lbl' }, `${more.length} more`)));
+  icon('ellipsis'), h('span', { class: 'lbl' }, `${more.length} more`))] : []);
   meter(all);
   $('#sort span').textContent = SORTS[S.sort][0]; $('#sort').setAttribute('aria-label', `Sort: ${SORTS[S.sort][0]}`);
   $$('#layout button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layout === S.layout)));
@@ -310,14 +310,14 @@ function paintSel() {
   bar.hidden = !list.length;
   if (!list.length) return;
   const btn = (label, ic, run, cls = '') => h('button', { class: 'btn ghost sm ' + cls, type: 'button', onclick: run }, icon(ic, 'i sm'), label);
-  bar.replaceChildren(h('span', { class: 'n tnum' }, `${list.length} selected`),
+  bar.replaceChildren(...[h('span', { class: 'n tnum' }, `${list.length} selected`),
     h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': 'Clear selection', dataset: { tip: 'Clear selection', keys: 'Esc' }, onclick: clearSel }, icon('x', 'i sm')),
     h('span', { class: 'vr' }),
     list.length === 1 && !isRec(list[0]) && btn('Copy', 'copy', () => copy(list[0])),
     S.packing ? h('span', { class: 'packing' }, h('span', { class: 'spin' }), 'Packing…') : btn(list.length > 1 ? 'Download ZIP' : 'Download', 'download', () => download(list)),
     btn(pinWord(list, on), on ? 'pin-off' : 'pin', () => pin(list, !on)),
     canShare && btn('Share', 'share-2', () => share(list)),
-    h('span', { class: 'vr' }), btn('Delete', 'trash-2', () => remove(list), 'danger'));
+    h('span', { class: 'vr' }), btn('Delete', 'trash-2', () => remove(list), 'danger')].filter(Boolean));
 }
 
 /* ---------- actions ---------- */

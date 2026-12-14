@@ -4,7 +4,7 @@ main{max-width:1080px;margin:0 auto;padding:72px 32px 96px}
 
 .hero{display:grid;justify-items:center;text-align:center}
 .hero .app{width:88px;height:88px;border-radius:21px;margin-bottom:28px;box-shadow:0 0 0 1px var(--line-hi),0 24px 48px -16px var(--sh-c),0 0 80px -12px oklch(from var(--acc) l c h / .45)}
-.hero h1{max-width:18ch;margin-top:12px;font-size:44px;line-height:1.08;font-weight:650;letter-spacing:-.03em}
+.hero h1{max-width:21ch;margin-top:12px;font-size:42px;line-height:1.1;font-weight:640;letter-spacing:-.03em}
 .hero .lead{max-width:54ch;margin-top:16px;color:var(--mute);font-size:16px;line-height:1.55}
 .go{display:flex;gap:10px;margin-top:28px}
 

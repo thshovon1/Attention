@@ -5,6 +5,7 @@ const [, , ext, shots] = process.argv;
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null,
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1400,900'], permissions: ['clipboard-read', 'clipboard-write'] });
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+process.on('uncaughtException', e => { console.log('Error: ' + e.message.split('\n').slice(0, 3).join(' | '), JSON.stringify(R)); process.exit(1); });
 const id = sw.url().split('/')[2], R = {}, errs = [];
 const page = ctx.pages()[0] || await ctx.newPage();
 page.on('console', m => { if (m.type() === 'error') errs.push(`${page.url().split('/').pop()}: ${m.text()}`); });

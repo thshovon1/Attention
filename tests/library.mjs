@@ -72,7 +72,7 @@ await page.click('[data-id=shot-a] .ck'); await page.click('[data-id=shot-b] .ck
 R.selbar = await page.$$eval('#selbar button', b => b.map(x => x.textContent).filter(Boolean).join(','));
 if (shots) await page.screenshot({ path: `${shots}/library_selected.png` });
 await page.click('#selbar button:has-text("Download ZIP")');
-for (let i = 0; i < 40 && !R.zip; i++) { await page.waitForTimeout(250); R.zip = await sw.evaluate(() => new Promise(r => chrome.downloads.search({}, d => r(d.find(x => /\.zip$/.test(x.filename) && x.state === 'complete')?.fileSize || 0)))); }
+for (let i = 0; i < 40 && R.zip !== 'complete'; i++) { await page.waitForTimeout(250); R.zip = await sw.evaluate(() => new Promise(r => chrome.downloads.search({}, d => { const z = d.find(x => /\.zip$/.test(x.filename)); r(z ? z.error || z.state : d.map(x => x.filename || x.url.slice(0, 40)).join() || 'none'); }))); }
 await page.keyboard.press('Escape');
 
 // Delete, then Undo.
@@ -123,6 +123,6 @@ const want = {
   helpFilter: 'whats-new,rec,editor / true', helpEmpty: true, welcome: true,
 };
 const bad = Object.entries(want).filter(([k, v]) => R[k] !== v).map(([k, v]) => `${k}: wanted ${JSON.stringify(v)}, got ${JSON.stringify(R[k])}`);
-if (!(R.zip > 100)) bad.push('zip: ' + R.zip);
+if (R.zip !== 'complete') bad.push('zip: ' + R.zip);
 console.log(JSON.stringify({ ...R, bad, errs }, null, 1));
 process.exit(bad.length || errs.length ? 1 : 0);

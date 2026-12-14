@@ -112,7 +112,8 @@ main{position:relative;display:flex;flex-direction:column;min-width:0;min-height
 .list .item{display:grid;grid-template-columns:84px minmax(0,1fr) auto auto;align-items:center;gap:16px;margin:0 -12px;padding:6px 12px 6px 44px;contain-intrinsic-size:auto 66px}
 .list .thumb{grid-column:1;border-radius:var(--r-sm)}.list .meta{grid-column:2}.list .facts{grid-column:3}.list .qa{grid-column:4}
 .list .item>:not(.ck){grid-row:1}
-.list .meta{padding:0}
+.list .meta{position:relative;padding:0 72px 0 0}
+.list .exp{position:absolute;right:0;top:50%;translate:0 -50%}
 .list .dur,.list .badge-pin,.list .hit:empty{display:none}
 .list .ck{left:12px;top:50%;translate:0 -50%;background:var(--field);box-shadow:inset 0 0 0 1.5px var(--line-hi);backdrop-filter:none}
 .list .ck:checked{background:var(--acc);box-shadow:none}
