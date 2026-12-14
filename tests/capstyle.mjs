@@ -68,7 +68,7 @@ R.bgHiddenAtZero = await opt.evaluate(() => document.querySelector('#capBgRow').
 await slide('#capRadius', 20); await opt.waitForTimeout(300); R.afterRadius = (await stored())?.radius;
 await slide('#capPad', 24); await opt.waitForTimeout(300); R.afterPad = (await stored())?.pad;
 R.bgShownWithPad = await opt.evaluate(() => !document.querySelector('#capBgRow').hidden);
-await opt.click('#capBgRow [data-bg="solid"]'); await opt.waitForTimeout(300); R.afterBg = (await stored())?.bg?.type;
+await opt.click('#capBgRow [data-bg="white"]'); await opt.waitForTimeout(300); R.afterBg = (await stored())?.bg?.type;
 await opt.click('#capOriginal'); await opt.waitForTimeout(300); const o = await stored();
 R.original = o && { radius: o.radius, pad: o.pad, bg: o.bg.type };
 R.settingsOk = R.bgHiddenAtZero && R.afterRadius === 20 && R.afterPad?.join() === '24,24,24,24' && R.bgShownWithPad && R.afterBg === 'solid'
