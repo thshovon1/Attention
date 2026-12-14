@@ -1,0 +1,36 @@
+# Builds the extension, runs every end-to-end check in headless Chromium with the extension loaded,
+# and uploads the packed extension so each run can be installed and tried.
+name: CI
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install pillow
+      - run: npm ci
+      - name: Playwright and Chromium
+        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: npm test
+      - name: Pack the extension
+        run: cd dist && zip -qr ../attention.zip .
+      - uses: actions/upload-artifact@v4
+        with: { name: attention-extension, path: attention.zip }
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: failed-test-logs, path: /tmp/attn-fail-*.txt, if-no-files-found: ignore }
