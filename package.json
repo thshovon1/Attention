@@ -15,6 +15,7 @@
     "app-icon": "node scripts/app-icon.mjs"
   },
   "devDependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
     "@resvg/resvg-js": "2.6.2",
     "lucide-static": "0.468.0",
     "mediabunny": "1.65.2",

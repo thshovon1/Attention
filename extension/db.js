@@ -37,7 +37,8 @@ let DB, REC, CHUNKS, LIVE, RecStore;
     const name = meta.name || 'Recording ' + new Date(meta.created || Date.now()).toLocaleString();
     await REC.put({ id, name, blob, mime: type, duration: meta.acc || meta.duration || parts.length, size: blob.size, created: meta.created || Date.now(),
       w: meta.w || 0, h: meta.h || 0, mic: !!meta.mic, cam: !!meta.cam, events: meta.events || [], cssW: meta.cssW || 0, fps: meta.fps || 30,
-      mode: meta.mode || '', page: meta.page || null, recovered: !!meta.recovered });
+      mode: meta.mode || '', page: meta.page || null, recovered: !!meta.recovered,
+      ...meta.camera && { camera: meta.camera }, ...meta.transcript?.length && { transcript: meta.transcript } });
     await CHUNKS.del(range(id)); await LIVE.del(id);
     return id;
   }
