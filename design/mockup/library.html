@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Attention library</title>
+<link rel="stylesheet" href="../../extension/theme.css">
+<link rel="stylesheet" href="mockup.css">
+<link rel="stylesheet" href="scenes.css">
+<link rel="stylesheet" href="library.css">
+</head>
+<body>
+<aside class="side">
+  <div class="brand"><img class="appmark" src="assets/app.png" alt=""><b>Attention</b></div>
+  <nav>
+    <a class="it on" href="#"><svg class="i"><use href="icons.svg#layout-grid"/></svg>All captures<span>248</span></a>
+    <a class="it" href="#"><svg class="i"><use href="icons.svg#image"/></svg>Screenshots<span>196</span></a>
+    <a class="it" href="#"><svg class="i"><use href="icons.svg#video"/></svg>Recordings<span>52</span></a>
+    <a class="it" href="#"><svg class="i"><use href="icons.svg#pin"/></svg>Pinned<span>12</span></a>
+  </nav>
+  <div class="eyebrow">Sites</div>
+  <nav>
+    <a class="it" href="#"><i class="fav n">N</i>app.northwind.io<span>64</span></a>
+    <a class="it" href="#"><i class="fav f">F</i>figma.com<span>41</span></a>
+    <a class="it" href="#"><i class="fav l">L</i>linear.app<span>37</span></a>
+    <a class="it" href="#"><i class="fav r">R</i>relay.dev<span>22</span></a>
+    <a class="it" href="#"><i class="fav c">C</i>cal.com<span>9</span></a>
+    <a class="it" href="#"><i class="fav u">U</i>usefathom.com<span>6</span></a>
+  </nav>
+  <div class="store">
+    <div class="sl"><span>Storage</span><span class="tnum">1.8 GB</span></div>
+    <progress class="bar" value="36" max="100"></progress>
+    <small>On this device. Nothing is uploaded.</small>
+  </div>
+  <a class="it set" href="#"><svg class="i"><use href="icons.svg#settings-2"/></svg>Settings</a>
+</aside>
+
+<main>
+  <div class="toolbar">
+    <h1>All captures</h1>
+    <span class="count tnum">248</span>
+    <span class="grow"></span>
+    <label class="search"><svg class="i sm"><use href="icons.svg#search"/></svg><input class="field" placeholder="Search names, sites and text"><kbd>/</kbd></label>
+    <button class="btn ghost sort"><svg class="i sm"><use href="icons.svg#arrow-down-up"/></svg>Newest</button>
+    <div class="seg view">
+      <button aria-pressed="true" aria-label="Grid"><svg class="i sm"><use href="icons.svg#layout-grid"/></svg></button>
+      <button aria-label="List"><svg class="i sm"><use href="icons.svg#layout-list"/></svg></button>
+    </div>
+    <div class="split">
+      <button class="btn primary"><svg class="i sm"><use href="icons.svg#plus"/></svg>New capture</button>
+      <button class="btn primary" aria-label="More ways to capture"><svg class="i sm"><use href="icons.svg#chevron-down"/></svg></button>
+    </div>
+  </div>
+
+  <div class="scroll">
+    <section>
+      <h2 class="grp">Today</h2>
+      <div class="grid">
+        <article class="cap sel">
+          <div class="shot thumb" data-scene="dash"><span class="ck"><svg class="i"><use href="icons.svg#check"/></svg></span></div>
+          <div class="meta"><b>Revenue dashboard</b><span><i class="fav n">N</i>app.northwind.io<em>·</em>2 min ago</span></div>
+        </article>
+        <article class="cap hover">
+          <div class="shot thumb" data-scene="design"><span class="ck"><svg class="i"><use href="icons.svg#check"/></svg></span><span class="qa"><button class="on-pic" aria-label="Copy"><svg class="i"><use href="icons.svg#copy"/></svg></button><button class="on-pic" aria-label="Download"><svg class="i"><use href="icons.svg#download"/></svg></button><button class="on-pic" aria-label="More"><svg class="i"><use href="icons.svg#ellipsis"/></svg></button></span></div>
+          <div class="meta"><b>Checkout redesign</b><span><i class="fav f">F</i>figma.com<em>·</em>18 min ago</span></div>
+        </article>
+        <article class="cap">
+          <div class="shot thumb" data-scene="board" data-cursor="640,330" data-cam><span class="dur on-pic"><svg class="i"><use href="icons.svg#play"/></svg>1:42</span></div>
+          <div class="meta"><b>Sprint board walkthrough</b><span><i class="fav l">L</i>linear.app<em>·</em>41 min ago</span></div>
+        </article>
+        <article class="cap sel">
+          <div class="shot thumb" data-scene="docs"><span class="ck"><svg class="i"><use href="icons.svg#check"/></svg></span></div>
+          <div class="meta"><b>Create a webhook endpoint</b><span><i class="fav r">R</i>relay.dev<em>·</em>1 hr ago</span></div>
+        </article>
+      </div>
+    </section>
+    <section>
+      <h2 class="grp">Yesterday</h2>
+      <div class="grid">
+        <article class="cap">
+          <div class="shot thumb" data-scene="pricing"></div>
+          <div class="meta"><b>Pricing</b><span><i class="fav u">U</i>usefathom.com<em>·</em>Yesterday, 18:20</span></div>
+        </article>
+        <article class="cap">
+          <div class="shot thumb" data-scene="calendar"></div>
+          <div class="meta"><b>Week 51</b><span><i class="fav c">C</i>cal.com<em>·</em>Yesterday, 16:05</span></div>
+        </article>
+        <article class="cap">
+          <div class="shot thumb" data-scene="team" data-cursor="930,250"><span class="dur on-pic"><svg class="i"><use href="icons.svg#play"/></svg>3:08</span></div>
+          <div class="meta"><b>Inviting members</b><span><i class="fav n">N</i>app.northwind.io<em>·</em>Yesterday, 11:47</span></div>
+        </article>
+        <article class="cap">
+          <div class="shot thumb" data-scene="dash"><span class="pinned on-pic"><svg class="i"><use href="icons.svg#pin"/></svg></span></div>
+          <div class="meta"><b>Revenue, full page</b><span><i class="fav n">N</i>app.northwind.io<em>·</em>Yesterday, 09:12</span></div>
+        </article>
+      </div>
+    </section>
+    <section>
+      <h2 class="grp">Last week</h2>
+      <div class="grid">
+        <article class="cap">
+          <div class="shot thumb" data-scene="board"></div>
+          <div class="meta"><b>Platform board</b><span><i class="fav l">L</i>linear.app<em>·</em>Fri, 15:30</span></div>
+        </article>
+        <article class="cap">
+          <div class="shot thumb" data-scene="docs" data-cursor="700,420"><span class="dur on-pic"><svg class="i"><use href="icons.svg#play"/></svg>0:57</span></div>
+          <div class="meta"><b>Webhook retries</b><span><i class="fav r">R</i>relay.dev<em>·</em>Fri, 11:02</span></div>
+        </article>
+        <article class="cap">
+          <div class="shot thumb" data-scene="design"></div>
+          <div class="meta"><b>Order placed state</b><span><i class="fav f">F</i>figma.com<em>·</em>Thu, 17:44</span></div>
+        </article>
+        <article class="cap">
+          <div class="shot thumb" data-scene="team"></div>
+          <div class="meta"><b>Members</b><span><i class="fav n">N</i>app.northwind.io<em>·</em>Thu, 10:15</span></div>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <div class="selbar glass">
+    <span class="n tnum">2 selected</span>
+    <button class="btn ghost icon sm" aria-label="Clear selection"><svg class="i sm"><use href="icons.svg#x"/></svg></button>
+    <span class="vr"></span>
+    <button class="btn ghost sm"><svg class="i sm"><use href="icons.svg#copy"/></svg>Copy</button>
+    <button class="btn ghost sm"><svg class="i sm"><use href="icons.svg#download"/></svg>Download</button>
+    <button class="btn ghost sm"><svg class="i sm"><use href="icons.svg#pin"/></svg>Pin</button>
+    <button class="btn ghost sm"><svg class="i sm"><use href="icons.svg#share-2"/></svg>Share</button>
+    <span class="vr"></span>
+    <button class="btn ghost sm danger"><svg class="i sm"><use href="icons.svg#trash-2"/></svg>Delete</button>
+  </div>
+</main>
+<script type="module" src="scenes.js"></script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Attention popup</title>
+<link rel="stylesheet" href="../../extension/theme.css">
+<link rel="stylesheet" href="mockup.css">
+<link rel="stylesheet" href="scenes.css">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="head">
+  <img class="appmark" src="assets/app.png" alt="">
+  <b>Attention</b>
+  <span class="grow"></span>
+  <button class="btn ghost icon sm" aria-label="Library"><svg class="i"><use href="icons.svg#images"/></svg></button>
+  <button class="btn ghost icon sm" aria-label="Search"><svg class="i"><use href="icons.svg#search"/></svg></button>
+  <button class="btn ghost icon sm" aria-label="Settings"><svg class="i"><use href="icons.svg#settings-2"/></svg></button>
+</header>
+
+<main>
+  <div class="seg block mode">
+    <button aria-pressed="true"><svg class="i sm"><use href="icons.svg#camera"/></svg>Capture</button>
+    <button><svg class="i sm"><use href="icons.svg#video"/></svg>Record</button>
+  </div>
+
+  <div class="tiles">
+    <button class="tile">
+      <span class="ic"><svg class="i"><use href="icons.svg#app-window"/></svg></span>
+      <b>Visible area</b>
+      <span class="keys"><kbd>Alt</kbd><kbd>⇧</kbd><kbd>V</kbd></span>
+    </button>
+    <button class="tile">
+      <span class="ic"><svg class="i"><use href="icons.svg#unfold-vertical"/></svg></span>
+      <b>Full page</b>
+      <span class="keys"><kbd>Alt</kbd><kbd>⇧</kbd><kbd>F</kbd></span>
+    </button>
+    <button class="tile">
+      <span class="ic"><svg class="i"><use href="icons.svg#square-dashed"/></svg></span>
+      <b>Select area</b>
+      <span class="keys"><kbd>Alt</kbd><kbd>⇧</kbd><kbd>R</kbd></span>
+    </button>
+  </div>
+
+  <div class="more">
+    <button class="btn sm"><svg class="i sm"><use href="icons.svg#square-dashed-mouse-pointer"/></svg>Element</button>
+    <button class="btn sm"><svg class="i sm"><use href="icons.svg#monitor-smartphone"/></svg>Responsive</button>
+    <button class="btn sm"><svg class="i sm"><use href="icons.svg#square-stack"/></svg>All tabs</button>
+  </div>
+
+  <div class="opts">
+    <div class="row">
+      <svg class="i lead"><use href="icons.svg#timer"/></svg>
+      <span class="grow">Delay</span>
+      <span class="chips"><button class="chip" aria-pressed="true">Off</button><button class="chip">3s</button><button class="chip">5s</button><button class="chip">10s</button></span>
+    </div>
+    <label class="row">
+      <svg class="i lead"><use href="icons.svg#eye-off"/></svg>
+      <span class="grow">Hide private info<small>Blurs emails, names and card numbers</small></span>
+      <span class="toggle"><input type="checkbox" checked><i></i></span>
+    </label>
+  </div>
+
+  <section class="recent">
+    <div class="rh"><span>Recent</span><a href="#">See all<svg class="i sm"><use href="icons.svg#chevron-right"/></svg></a></div>
+    <div class="strip">
+      <div class="shot thumb" data-scene="dash"></div>
+      <div class="shot thumb" data-scene="board" data-cursor="610,300"><span class="dur on-pic"><svg class="i"><use href="icons.svg#play"/></svg>0:42</span></div>
+      <div class="shot thumb" data-scene="design"></div>
+      <div class="shot thumb" data-scene="docs"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <svg class="i sm"><use href="icons.svg#lock-keyhole"/></svg>
+  <span class="grow">Saved on this device</span>
+  <span class="tnum">248 captures</span>
+</footer>
+<script type="module" src="scenes.js"></script>
+</body>
+</html>

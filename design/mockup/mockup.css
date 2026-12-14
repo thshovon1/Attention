@@ -1,0 +1,20 @@
+/* Shared pieces of the three mockups. Built only from theme.css tokens and components; page files add layout. */
+html,body{height:100%}
+body{overflow:hidden}
+.i{display:inline-block}
+.appmark{width:20px;height:20px;border-radius:5px;flex:none}
+.vr{width:1px;height:18px;margin:0 6px;background:var(--line-hi);flex:none}
+
+/* letter favicons for sites */
+.fav{display:inline-grid;place-items:center;flex:none;width:16px;height:16px;border-radius:4px;font:650 9.5px/1 var(--font);color:#fff;font-style:normal}
+.fav.n{background:#3b6cf6}.fav.f{background:#1e1e1e;box-shadow:inset 0 0 0 1px oklch(100% 0 0 / .14)}.fav.r{background:#14915f}
+.fav.l{background:#5e6ad2}.fav.c{background:#e0452b}.fav.u{background:#0b0d12;box-shadow:inset 0 0 0 1px oklch(100% 0 0 / .14)}
+
+/* a picture: thin inner ring so light pictures hold their edge on light chrome and dark ones on dark chrome */
+.thumb{border-radius:var(--r);background:var(--stage)}
+.thumb::after{content:"";position:absolute;inset:0;z-index:6;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--canvas-ring);pointer-events:none}
+
+/* glass pill on top of pictures (durations, quick actions) */
+.on-pic{background:oklch(16% .005 262 / .58);color:#fff;backdrop-filter:blur(12px) saturate(1.6);box-shadow:inset 0 0 0 1px oklch(100% 0 0 / .14),inset 0 1px 0 oklch(100% 0 0 / .12)}
+.dur{position:absolute;z-index:7;right:8px;bottom:8px;display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:var(--r-full);font:600 11px/1 var(--font);font-variant-numeric:tabular-nums}
+.dur .i{width:11px;height:11px;fill:currentColor;stroke:none}

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Attention Studio</title>
+<link rel="stylesheet" href="../../extension/theme.css">
+<link rel="stylesheet" href="mockup.css">
+<link rel="stylesheet" href="scenes.css">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header class="topbar">
+  <span class="mark"><img src="assets/app.png" alt=""></span>
+  <button class="btn ghost sm back"><svg class="i sm"><use href="icons.svg#chevron-left"/></svg>Library</button>
+  <span class="vr"></span>
+  <input class="doc-name" value="Revenue dashboard" aria-label="Name">
+  <span class="saved">Saved</span>
+  <span class="grow"></span>
+  <button class="btn ghost icon" aria-label="Undo"><svg class="i"><use href="icons.svg#undo-2"/></svg></button>
+  <button class="btn ghost icon" aria-label="Redo" disabled><svg class="i"><use href="icons.svg#redo-2"/></svg></button>
+  <span class="vr"></span>
+  <button class="btn ghost"><svg class="i sm"><use href="icons.svg#share-2"/></svg>Share</button>
+  <button class="btn"><svg class="i sm"><use href="icons.svg#copy"/></svg>Copy</button>
+  <div class="split">
+    <button class="btn primary">Export</button>
+    <button class="btn primary" aria-label="Export options"><svg class="i sm"><use href="icons.svg#chevron-down"/></svg></button>
+  </div>
+</header>
+
+<div class="stage">
+  <div class="hud tools">
+    <button aria-label="Select"><svg class="i"><use href="icons.svg#mouse-pointer-2"/></svg></button>
+    <span class="vr"></span>
+    <button aria-label="Arrow"><svg class="i"><use href="icons.svg#move-up-right"/></svg></button>
+    <button aria-label="Box" aria-pressed="true"><svg class="i"><use href="icons.svg#square"/></svg></button>
+    <button aria-label="Text"><svg class="i"><use href="icons.svg#type"/></svg></button>
+    <button aria-label="Highlight"><svg class="i"><use href="icons.svg#highlighter"/></svg></button>
+    <button aria-label="Blur"><svg class="i"><use href="icons.svg#droplet"/></svg></button>
+    <button aria-label="Steps"><svg class="i"><use href="icons.svg#list-ordered"/></svg></button>
+    <span class="vr"></span>
+    <button aria-label="Crop"><svg class="i"><use href="icons.svg#crop"/></svg></button>
+  </div>
+
+  <div class="art">
+    <div class="shot pic" data-scene="dash" data-h="auto">
+      <div class="ann blur" data-on=".mail" data-pad="6"></div>
+      <div class="ann mark" data-on=".tbl .tr:nth-child(3)" data-pad="0"></div>
+      <div class="ann box" id="box" data-on=".kpi:first-child" data-pad="8">
+        <i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i>
+        <span class="step">1</span>
+      </div>
+      <div class="ann arrow" data-on=".chart" data-pad="0">
+        <svg width="100%" height="100%"><defs><marker id="head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#ff453a"/></marker></defs>
+          <line x1="71%" y1="66%" x2="97.6%" y2="9%" stroke="#ff453a" stroke-width="5" stroke-linecap="round" marker-end="url(#head)"/></svg>
+        <span class="step" style="left:calc(71% - 40px);top:calc(66% + 4px)">2</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud ctx" id="ctx">
+    <button class="sw" style="--s:#ff453a" aria-pressed="true" aria-label="Red"></button>
+    <button class="sw" style="--s:#ff9f0a" aria-label="Orange"></button>
+    <button class="sw" style="--s:#ffd60a" aria-label="Yellow"></button>
+    <button class="sw" style="--s:#30d158" aria-label="Green"></button>
+    <button class="sw" style="--s:#0a84ff" aria-label="Blue"></button>
+    <button class="sw" style="--s:#f5f5f7" aria-label="White"></button>
+    <span class="vr"></span>
+    <button class="wt" aria-label="Thin"><i style="height:1.5px"></i></button>
+    <button class="wt" aria-pressed="true" aria-label="Medium"><i style="height:3px"></i></button>
+    <button class="wt" aria-label="Thick"><i style="height:5px"></i></button>
+    <span class="vr"></span>
+    <button aria-label="Delete"><svg class="i"><use href="icons.svg#trash-2"/></svg></button>
+  </div>
+
+  <div class="info">2400 × 1590 <span>PNG</span></div>
+  <div class="hud zoom">
+    <button aria-label="Zoom out"><svg class="i"><use href="icons.svg#zoom-out"/></svg></button>
+    <span class="tnum">72%</span>
+    <button aria-label="Zoom in"><svg class="i"><use href="icons.svg#zoom-in"/></svg></button>
+    <span class="vr"></span>
+    <button aria-label="Fit"><svg class="i"><use href="icons.svg#maximize"/></svg></button>
+  </div>
+</div>
+
+<aside class="inspector">
+  <header><h2>Frame</h2><p>Background and finish for the export</p></header>
+
+  <div class="sec">
+    <span class="eyebrow">Canvas</span>
+    <div class="seg block"><button aria-pressed="true">Auto</button><button>16:9</button><button>4:3</button><button>1:1</button></div>
+  </div>
+
+  <div class="sec">
+    <span class="eyebrow">Background</span>
+    <div class="seg block"><button>None</button><button aria-pressed="true">Wallpaper</button><button>Colour</button><button>Image</button></div>
+    <div class="walls">
+      <button class="wp w1" aria-pressed="true" aria-label="Glacier"></button>
+      <button class="wp w2" aria-label="Graphite"></button>
+      <button class="wp w3" aria-label="Sand"></button>
+      <button class="wp w4" aria-label="Sage"></button>
+      <button class="wp w5" aria-label="Dusk"></button>
+      <button class="wp w6" aria-label="Paper"></button>
+      <button class="wp w7" aria-label="Obsidian"></button>
+      <button class="wp w8" aria-label="Fog"></button>
+      <button class="wp w9" aria-label="Clay"></button>
+      <button class="wp w10" aria-label="Moss"></button>
+      <button class="wp w11" aria-label="Night"></button>
+      <button class="wp add" aria-label="Add image"><svg class="i sm"><use href="icons.svg#plus"/></svg></button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="lab"><span class="eyebrow">Padding</span><span class="val tnum">64 px</span></div>
+    <input type="range" value="40" style="--p:40%">
+    <label class="row"><span class="grow">Balance padding<small>Even space around off-centre pictures</small></span><span class="toggle"><input type="checkbox" checked><i></i></span></label>
+  </div>
+
+  <div class="sec">
+    <div class="lab"><span class="eyebrow">Corners</span><span class="val tnum">12 px</span></div>
+    <input type="range" value="30" style="--p:30%">
+  </div>
+
+  <div class="sec">
+    <div class="lab"><span class="eyebrow">Shadow</span><span class="val tnum">40%</span></div>
+    <div class="seg block"><button>None</button><button aria-pressed="true">Soft</button><button>Deep</button><button>Float</button></div>
+    <input type="range" value="40" style="--p:40%">
+  </div>
+
+  <footer class="foot">
+    <button class="btn ghost sm"><svg class="i sm"><use href="icons.svg#rotate-ccw"/></svg>Reset</button>
+    <button class="btn sm">Save as preset</button>
+  </footer>
+</aside>
+
+<nav class="rail" aria-label="Panels">
+  <button aria-selected="true" aria-label="Frame"><svg class="i"><use href="icons.svg#palette"/></svg></button>
+  <button aria-label="Annotations"><svg class="i"><use href="icons.svg#layers"/></svg></button>
+  <button aria-label="Text in picture"><svg class="i"><use href="icons.svg#scan-text"/></svg></button>
+  <button aria-label="History"><svg class="i"><use href="icons.svg#history"/></svg></button>
+</nav>
+
+<script type="module" src="scenes.js"></script>
+<script type="module">
+  // float the selected annotation's style bar just above it
+  const box = document.getElementById('box').getBoundingClientRect(), stage = document.querySelector('.stage').getBoundingClientRect();
+  const ctx = document.getElementById('ctx');
+  ctx.style.left = `${box.left - stage.left}px`;
+  ctx.style.top = `${box.top - stage.top - ctx.offsetHeight - 10}px`;
+</script>
+</body>
+</html>
