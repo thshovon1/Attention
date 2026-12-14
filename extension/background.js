@@ -823,7 +823,10 @@ async function withPrivacy(tab, fn) {
   const { privacy } = await chrome.storage.local.get('privacy');
   if (!privacy || !okUrl(tab.url)) return fn();
   const st = await recState(), mine = st && st.tabId === tab.id;
-  try { await inject(tab.id); await run(tab.id, () => window.__srTools && window.__srTools.privacyNow(true)); await sleep(120); } catch { }
+  // Fail closed: with "Hide private info" on, nothing is captured unless the blur is really on the page.
+  const on = await inject(tab.id).then(() => run(tab.id, () => { if (!window.__srTools) return false; window.__srTools.privacyNow(true); return true; })).catch(() => false);
+  if (!on) throw new Error('Hide private info could not run on this page, so nothing was captured');
+  await sleep(120);
   try { return await fn(); }
   finally { if (!mine) run(tab.id, () => window.__srTools && window.__srTools.destroy()).catch(() => { }); }
 }
