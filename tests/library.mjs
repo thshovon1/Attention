@@ -3,6 +3,7 @@
 // the update hook that leaves `whatsNew`.
 // Usage: node tests/library.mjs <extension-dir> [screenshot-dir]
 import { chromium } from './pw.mjs';
+import { readFile } from 'node:fs/promises';
 const [, , ext, shots] = process.argv;
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null, acceptDownloads: true,
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1440,900'] });
@@ -72,7 +73,10 @@ await page.click('[data-id=shot-a] .ck'); await page.click('[data-id=shot-b] .ck
 R.selbar = await page.$$eval('#selbar button', b => b.map(x => x.textContent).filter(Boolean).join(','));
 if (shots) await page.screenshot({ path: `${shots}/library_selected.png` });
 await page.click('#selbar button:has-text("Download ZIP")');
-for (let i = 0; i < 40 && R.zip !== 'complete'; i++) { await page.waitForTimeout(250); R.zip = await sw.evaluate(() => new Promise(r => chrome.downloads.search({}, d => { const z = d.find(x => /\.zip$/.test(x.filename)); r(z ? z.error || z.state : d.map(x => x.filename || x.url.slice(0, 40)).join() || 'none'); }))); }
+let zip; // Playwright keeps downloads under a generated name, so the file itself is read: a ZIP that names both pictures.
+for (let i = 0; i < 40 && zip?.state !== 'complete'; i++) { await page.waitForTimeout(250); zip = await sw.evaluate(() => new Promise(r => chrome.downloads.search({ orderBy: ['-startTime'], limit: 1 }, ([d]) => r(d)))); }
+const zipText = zip?.state === 'complete' ? (await readFile(zip.filename)).toString('latin1') : '';
+R.zip = [zipText.slice(0, 2), ...['Revenue dashboard', 'Checkout redesign'].map(n => zipText.includes(n))].join();
 await page.keyboard.press('Escape');
 
 // Delete, then Undo.
@@ -123,6 +127,6 @@ const want = {
   helpFilter: 'whats-new,rec,editor / true', helpEmpty: true, welcome: true,
 };
 const bad = Object.entries(want).filter(([k, v]) => R[k] !== v).map(([k, v]) => `${k}: wanted ${JSON.stringify(v)}, got ${JSON.stringify(R[k])}`);
-if (R.zip !== 'complete') bad.push('zip: ' + R.zip);
+if (R.zip !== 'PK,true,true') bad.push('zip: ' + R.zip);
 console.log(JSON.stringify({ ...R, bad, errs }, null, 1));
 process.exit(bad.length || errs.length ? 1 : 0);
