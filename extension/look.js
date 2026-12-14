@@ -23,7 +23,8 @@ export const LOOK = (() => {
   const norm = (s, base) => merge(base || preset('plain'), s && s.shadowKind === undefined && s.shadow !== undefined ? { ...s, shadowKind: 'soft' } : s);
   const isPlain = (st, anns) => !(anns && anns.length) && st.bg.type === 'none' && !st.pad.some(Boolean) && st.mockup === 'none' && !st.border && !st.crop && !st.brand.text && st.ratio === 'auto' && (st.size === 100 || !st.size);
   const FONTS = { sans: 'system-ui,-apple-system,"Segoe UI",sans-serif', serif: 'Georgia,"Times New Roman",serif', mono: '"Cascadia Code",Consolas,"SF Mono",Menlo,monospace',
-    hand: '"Segoe Print","Bradley Hand","Comic Sans MS",cursive', round: '"Arial Rounded MT Bold","Nunito","Segoe UI",system-ui,sans-serif' };
+    hand: '"Segoe Print","Bradley Hand","Comic Sans MS",cursive', round: '"Arial Rounded MT Bold","Nunito","Segoe UI",system-ui,sans-serif',
+    emoji: '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif' };
   const SHADOWS = { none: [0, 0, 0], soft: [1, .25, .5], medium: [.6, .3, .6], hard: [.15, .35, .75], glow: [1.2, 0, .85] }; // blur, offset, alpha
   const hexA = (hex, a) => { const n = parseInt((hex || '#000000').slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
   const mk = (w, h) => typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : new OffscreenCanvas(w, h);
@@ -39,7 +40,6 @@ export const LOOK = (() => {
     else if (b.type === 'image') { if (bgi) cover(c, bgi, W, H); else { c.fillStyle = '#16181d'; c.fillRect(0, 0, W, H); } }
     else if (b.type === 'wall' && typeof WALL !== 'undefined') { const s = Math.min(1, 2400 / Math.max(W, H)); c.drawImage(WALL.render(b.wall, W * s, H * s), 0, 0, W, H); }
   }
-  // Draws frame f (its settings and annotations) onto canvas cv. o.full ignores the crop (used while cropping), o.flat lays the image on white (JPEG).
   // The finished picture's size in picture pixels, without drawing it (o.full: ignore the crop, as the Crop panel shows it).
   function size(f, img, o = {}) {
     const st = f.settings, dpr = f.dpr || 1, cr = o.full ? { w: img.width, h: img.height } : (st.crop || { w: img.width, h: img.height });
@@ -50,6 +50,8 @@ export const LOOK = (() => {
     if (R) { if (W / H < R) W = H * R; else H = W / R; }
     return { W: Math.round(W), H: Math.round(H) };
   }
+  // Draws frame f (its settings and visible annotations) onto canvas cv. o.full ignores the crop (used while cropping), o.flat lays the
+  // image on white (JPEG), o.scale exports bigger than the picture (2 for a 2× export).
   function render(f, cv, img, bgi, o = {}) {
     const st = f.settings, dpr = f.dpr || 1;
     const full = { x: 0, y: 0, w: img.width, h: img.height }, cr = o.full ? full : (st.crop || full);
@@ -67,7 +69,7 @@ export const LOOK = (() => {
     // o.view {w, h, s, ox, oy}: a viewport. The canvas is w×h device pixels and shows the picture at s device pixels per picture pixel,
     // its top-left corner at (ox, oy). Only what is visible gets drawn, so zooming into a 30,000 px page costs the same as fitting it.
     const v = o.view, fit = o.fit ? Math.min(o.fit.w / W, o.fit.h / H) : Infinity;
-    const fs = v ? v.s : Math.min(1, 16000 / Math.max(W, H), Math.sqrt(2.6e8 / (W * H)), fit), ox = v ? v.ox : 0, oy = v ? v.oy : 0;
+    const fs = v ? v.s : Math.min(o.scale || 1, 16000 / Math.max(W, H), Math.sqrt(2.6e8 / (W * H)), fit), ox = v ? v.ox : 0, oy = v ? v.oy : 0;
     const cwPx = v ? Math.max(1, Math.round(v.w)) : Math.max(1, Math.round(W * fs)), chPx = v ? Math.max(1, Math.round(v.h)) : Math.max(1, Math.round(H * fs));
     if (cv.width !== cwPx) cv.width = cwPx; if (cv.height !== chPx) cv.height = chPx;
     const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cwPx, chPx);
@@ -96,7 +98,7 @@ export const LOOK = (() => {
     const L = { W, H, x, y, k, barH, bez, cr, u: dpr * k, fs, ox, oy, ix, iy, iw, ih };
     cv._L = L;
     const M = (ax, ay) => [ix + (ax - cr.x) * k, iy + (ay - cr.y) * k];
-    const anns = f.annotations || [];
+    const anns = (f.annotations || []).filter(a => !a.hidden);
     // spotlights first: one dim layer over the picture with a hole for each
     const spots = anns.filter(a => a.t === 'spot');
     if (spots.length) {
@@ -128,6 +130,7 @@ export const LOOK = (() => {
     ctx.fillText(title, x + cw / 2, y + 18.5 * u);
   }
   let tmp;
+  const lum = hex => { const n = parseInt(String(hex).slice(1), 16); return ((n >> 16 & 255) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114) / 255; };
   const midOf = (p1, p2, c) => c ? [.25 * p1[0] + .5 * c[0] + .25 * p2[0], .25 * p1[1] + .5 * c[1] + .25 * p2[1]] : [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
   function drawAnn(ctx, a, M, L, img) {
     const u = L.u, lw = a.w * u;
@@ -159,21 +162,42 @@ export const LOOK = (() => {
       if (a.bg) { ctx.save(); ctx.shadowColor = 'transparent'; ctx.fillStyle = a.bg; rr(ctx, p1[0] - fz * .35, p1[1] - fz * .25, w + fz * .7, h + fz * .3, fz * .3); ctx.fill(); ctx.restore(); }
       else { ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = fz * .15 * L.fs; }
       lines.forEach((l, i) => ctx.fillText(l, p1[0], p1[1] + i * fz * 1.25));
-      a._cb = [p1[0], p1[1], p1[0] + w, p1[1] + h];
+      a._cb = [p1[0], p1[1], p1[0] + w, p1[1] + h]; a._t = { x: p1[0], y: p1[1], fz, lh: fz * 1.25 };
     } else if (T === 'step') {
       const r = a.size * .6 * u; ctx.beginPath(); ctx.arc(p1[0], p1[1], r, 0, 7); ctx.fill();
       ctx.shadowColor = 'transparent'; ctx.fillStyle = '#fff'; ctx.font = `700 ${r * 1.1}px ${FONTS.sans}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(a.n, p1[0], p1[1] + r * .06);
       a._cb = [p1[0] - r, p1[1] - r, p1[0] + r, p1[1] + r];
-    } else if (T === 'blur') {
-      const sx = Math.min(a.x1, a.x2), sy = Math.min(a.y1, a.y2), sw = Math.abs(a.x2 - a.x1), sh = Math.abs(a.y2 - a.y1);
+    } else if (T === 'blur' || T === 'pixelate') {
+      const sx = Math.max(0, Math.min(a.x1, a.x2)), sy = Math.max(0, Math.min(a.y1, a.y2)), sw = Math.min(img.width, Math.max(a.x1, a.x2)) - sx, sh = Math.min(img.height, Math.max(a.y1, a.y2)) - sy;
       if (sw > 1 && sh > 1) {
-        const blk = Math.max(2, (a.w + 4) * (L.u / L.k)), tw = Math.max(1, Math.ceil(sw / blk)), th = Math.max(1, Math.ceil(sh / blk));
-        tmp = tmp || mk(1, 1); tmp.width = tw; tmp.height = th;
-        const t = tmp.getContext('2d'); t.imageSmoothingEnabled = true; t.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
-        ctx.beginPath(); ctx.rect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); ctx.clip();
-        ctx.imageSmoothingEnabled = false; ctx.drawImage(tmp, 0, 0, tw, th, bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]);
+        ctx.beginPath(); ctx.rect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); ctx.clip(); ctx.shadowColor = 'transparent';
+        const dpx = L.u / L.k; // picture pixels per CSS pixel of the page
+        if (T === 'blur') { // pixels around the area are drawn too, so its edges don't fade to transparent
+          const r = (a.w + 2) * 1.5 * dpx, m = 2 * r, x0 = Math.max(0, sx - m), y0 = Math.max(0, sy - m), x1 = Math.min(img.width, sx + sw + m), y1 = Math.min(img.height, sy + sh + m), p = M(x0, y0);
+          ctx.filter = `blur(${r * L.k * L.fs}px)`; ctx.drawImage(img, x0, y0, x1 - x0, y1 - y0, p[0], p[1], (x1 - x0) * L.k, (y1 - y0) * L.k);
+        } else { // blocks are counted in picture pixels, so the export looks exactly like the preview
+          const blk = Math.max(2, (a.w * 2 + 4) * dpx), tw = Math.max(1, Math.ceil(sw / blk)), th = Math.max(1, Math.ceil(sh / blk)), p = M(sx, sy);
+          tmp = tmp || mk(1, 1); tmp.width = tw; tmp.height = th;
+          const t = tmp.getContext('2d'); t.imageSmoothingQuality = 'medium'; t.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
+          ctx.imageSmoothingEnabled = false; ctx.drawImage(tmp, 0, 0, tw, th, p[0], p[1], sw * L.k, sh * L.k);
+        }
       }
       a._cb = bx;
+    } else if (T === 'callout') { // a speech bubble; its tail points at (tx, ty)
+      const fz = a.size * u, lines = String(a.text || '').split('\n'), pad = fz * .6, lh = fz * 1.3;
+      ctx.font = `600 ${fz}px ${FONTS[a.font] || FONTS.sans}`; ctx.textBaseline = 'top';
+      const w = Math.max(fz * 2, ...lines.map(l => ctx.measureText(l).width)) + 2 * pad, h = lines.length * lh - (lh - fz) + 2 * pad;
+      const [x, y] = p1, tip = M(a.tx, a.ty), c = [x + w / 2, y + h / 2], d = Math.hypot(tip[0] - c[0], tip[1] - c[1]) || 1, bw = Math.min(w, h) * .42;
+      let b1 = [c[0] - (tip[1] - c[1]) / d * bw / 2, c[1] + (tip[0] - c[0]) / d * bw / 2], b2 = [2 * c[0] - b1[0], 2 * c[1] - b1[1]];
+      // bubble and tail are one path wound the same way, so they fill (and cast a shadow) as one shape
+      if ((tip[0] - b1[0]) * (b2[1] - b1[1]) - (tip[1] - b1[1]) * (b2[0] - b1[0]) > 0) [b1, b2] = [b2, b1];
+      rr(ctx, x, y, w, h, Math.min(h / 2, fz * .8)); ctx.moveTo(...b1); ctx.lineTo(...tip); ctx.lineTo(...b2); ctx.closePath(); ctx.fill();
+      ctx.shadowColor = 'transparent'; ctx.fillStyle = lum(a.color) > .6 ? '#15171c' : '#fff';
+      lines.forEach((l, i) => ctx.fillText(l, x + pad, y + pad + i * lh));
+      a._cb = [x, y, x + w, y + h]; a._h = { tail: tip }; a._t = { x: x + pad, y: y + pad, fz, lh };
+    } else if (T === 'emoji') {
+      const fz = a.size * u; ctx.font = `${fz}px ${FONTS.emoji}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(a.e, p1[0], p1[1]);
+      a._cb = [p1[0] - fz * .6, p1[1] - fz * .6, p1[0] + fz * .6, p1[1] + fz * .6];
     } else if (T === 'mag') { // round magnifier: the area under the lens, enlarged
       const R = Math.max(8 * u, Math.hypot(p2[0] - p1[0], p2[1] - p1[1])), mag = a.mag || 2, sr = R / L.k / mag;
       ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 14 * u * L.fs; ctx.beginPath(); ctx.arc(p1[0], p1[1], R, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
