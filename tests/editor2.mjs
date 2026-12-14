@@ -1,16 +1,17 @@
 // Video editor: chapters from page changes, removing pauses, and the interactive HTML page.
 // Usage: node tests/editor2.mjs <extension-dir> [shots-dir]
 import { chromium } from './pw.mjs';
+import { recStore } from './vrec.mjs';
 import fs from 'fs';
 const [, , ext, shots] = process.argv;
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1400,900', '--autoplay-policy=no-user-gesture-required'] });
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
 const id = sw.url().split('/')[2], page = ctx.pages()[0], errs = [], R = {};
-page.on('pageerror', e => errs.push(e.message));
+page.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(recStore);
 
 // A 7 s recording with sound: tone 0–1.5, quiet 1.5–3.5, tone 3.5–5, quiet 5–6.2, tone 6.2–7. Pages: Home at 0, Pricing at 3,
 // a redirect to "Pricing — Plans" at 3.4. Clicks at 1 s and 4 s.
-await page.goto(`chrome-extension://${id}/recordings.html`);
+await page.goto(`chrome-extension://${id}/help.html`);
 await page.evaluate(async () => {
   const c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 }), g = c.getContext('2d'), vs = c.captureStream(30);
   const ac = new AudioContext(), dest = ac.createMediaStreamDestination(), osc = ac.createOscillator(), gain = ac.createGain(); osc.frequency.value = 330; osc.connect(gain).connect(dest); gain.gain.value = 0; osc.start();
@@ -36,7 +37,7 @@ R.rulerFlags = await page.evaluate(() => document.querySelectorAll('#ruler .chap
 // pauses
 const before = await page.evaluate(() => ({ T: ATTN.total(), hi: ATTN.S.hi }));
 await page.evaluate(() => ATTN.removePauses());
-await page.waitForFunction(() => ATTN.lastPauses || /no sound|No pauses/.test(document.querySelector('#bar .t')?.textContent || ''), null, { timeout: 30000 });
+await page.waitForFunction(() => ATTN.lastPauses || /no sound|No pauses/.test(document.querySelector('.toasts')?.textContent || ''), null, { timeout: 30000 });
 const after = await page.evaluate(() => ({ T: ATTN.total(), p: ATTN.lastPauses, text: ATTN.S.texts[0] && [ATTN.S.texts[0].t0, ATTN.S.texts[0].t1], segs: ATTN.S.segs.map(g => [+g.s.toFixed(2), +g.e.toFixed(2)]), ch: ATTN.chapters().map(c => +c.t.toFixed(2)) }));
 R.pauses = after;
 R.twoPausesRemoved = after.p?.count === 2 && Math.abs(after.p.removed - 2.4) < .35 && Math.abs(after.T - (before.T - after.p.removed)) < .05;
@@ -49,9 +50,8 @@ await page.keyboard.press('Control+y'); await page.waitForTimeout(200);
 
 // interactive page
 R.editorSteps = await page.evaluate(() => ATTN.steps().filter(s => !s.off).map(s => ({ t: ATTN.tlOf(s.t), text: s.text })).filter(s => s.t != null));
-await page.selectOption('#fmt', 'html'); await page.click('#exp');
-await page.waitForFunction(() => /^Ready|failed/i.test(document.querySelector('#bar .t')?.textContent || ''), null, { timeout: 180000, polling: 300 });
-R.exportText = await page.$eval('#bar .t', e => e.textContent);
+await page.evaluate(() => ATTN.runExport('html'));
+R.exportText = await page.$eval('.toasts', e => e.textContent);
 const html = await page.evaluate(async () => await ATTN.lastExport.blob.text());
 R.htmlMB = +(html.length / 1048576).toFixed(2);
 const out = '/tmp/attn-interactive.html'; fs.writeFileSync(out, html);

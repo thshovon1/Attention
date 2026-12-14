@@ -13,7 +13,7 @@ skip-back skip-forward slash sliders-horizontal smartphone smile sparkles square
 swatch-book tablet tag text-cursor-input timer trash-2 triangle-alert type undo-2 upload user-round video video-off volume-2 volume-x wand-sparkles
 x zoom-in zoom-out
 bring-to-front clipboard-paste columns-3 copy-plus droplet grid-3x3 lock-open paint-bucket panel-left-close panel-left-open rows-3 send-to-back text-select rewind fast-forward ban circle-user-round columns-2 square-user-round hourglass library-big puzzle text-search
-unfold-vertical square-dashed lock-keyhole squircle a-arrow-down a-arrow-up`.trim().split(/\s+/);
+unfold-vertical square-dashed lock-keyhole squircle a-arrow-down a-arrow-up scan-eye`.trim().split(/\s+/);
 const dir = new URL('../node_modules/lucide-static/icons/', import.meta.url);
 const body = NAMES.map(n => {
   const inner = readFileSync(new URL(n + '.svg', dir), 'utf8').replace(/<!--.*?-->/s, '').replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '').replace(/\s*\n\s*/g, '');

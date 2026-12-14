@@ -1,7 +1,8 @@
-// Frame merging must not change the picture. Records a mostly still screen scene, edits it (cursor, clicks, a key badge, a zoom,
+// Frame merging must not change the picture. Records a mostly still screen scene (a canvas, as a tab recording would look), edits it (cursor, clicks, a key badge, a zoom,
 // a text and a box), exports MP4 with and without merging, then compares both videos frame by frame at 60 moments.
 // Usage: node tests/merge.mjs <extension-dir>
 import { chromium } from './pw.mjs';
+import { recStore } from './vrec.mjs';
 
 const ext = process.argv[2];
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: { width: 1400, height: 900 },
@@ -10,10 +11,11 @@ let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('servicewo
 const id = sw.url().split('/')[2], page = ctx.pages()[0] || await ctx.newPage(), errs = [];
 page.on('pageerror', e => errs.push(e.message));
 
-await page.goto(`chrome-extension://${id}/recorder.html`); await page.waitForTimeout(600);
+await ctx.addInitScript(recStore);
+await page.goto(`chrome-extension://${id}/help.html`);
 const recId = await page.evaluate(async () => {
   const W = 1280, H = 720, c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d');
-  document.body.append(c); c.style.cssText = 'position:fixed;left:0;top:0;width:10px;height:10px;opacity:.01';
+  const mr = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm;codecs=vp8', videoBitsPerSecond: 6e6 }), parts = []; mr.ondataavailable = e => parts.push(e.data);
   let run = true, y = 0, last = -1; const t0 = performance.now();
   const draw = now => { // scrolls during 1–2 s and 4–4.6 s, a clock ticks every second, otherwise still
     if (!run) return; const t = (now - t0) / 1000, moving = (t > 1 && t < 2) || (t > 4 && t < 4.6);
@@ -25,20 +27,15 @@ const recId = await page.evaluate(async () => {
     }
     requestAnimationFrame(draw);
   };
-  requestAnimationFrame(draw);
-  let fin; const done = new Promise(r => fin = r);
-  await Engine.start({ video: c.captureStream(30).getVideoTracks()[0], quality: 'balanced', fps: 30, name: 'Merge test', mode: 'tab', onDone: fin });
-  await new Promise(r => setTimeout(r, 6000)); Engine.stop(); const id = await done; run = false;
+  requestAnimationFrame(draw); mr.start(200); await new Promise(r => setTimeout(r, 6000)); mr.stop(); await new Promise(r => mr.onstop = r); run = false;
   // pointer and keyboard activity, in recording time: moves 0.5–1.5 s and 3–3.5 s, clicks at 1.2 and 3.3 s, a shortcut at 2.4 s
   const ev = [];
   for (let t = .5; t <= 1.5; t += .05) ev.push({ k: 'move', t: +t.toFixed(2), x: .2 + t * .3, y: .3 + t * .1 });
   for (let t = 3; t <= 3.5; t += .05) ev.push({ k: 'move', t: +t.toFixed(2), x: .7 - (t - 3), y: .6 });
   ev.push({ k: 'click', t: 1.2, x: .56, y: .42 }, { k: 'click', t: 3.3, x: .4, y: .6 }, { k: 'key', t: 2.4, s: 'Ctrl+S' });
-  const db = await new Promise(r => { const q = indexedDB.open('snapreel'); q.onsuccess = () => r(q.result); });
-  const rec = await new Promise(r => { const q = db.transaction('recordings').objectStore('recordings').get(id); q.onsuccess = () => r(q.result); });
-  rec.events = ev.sort((a, b) => a.t - b.t); rec.cssW = 1280;
-  await new Promise(r => { const t = db.transaction('recordings', 'readwrite'); t.objectStore('recordings').put(rec); t.oncomplete = r; });
-  return id;
+  const blob = new Blob(parts, { type: 'video/webm' });
+  await REC.put({ id: 'merge', name: 'Merge test', blob, mime: 'video/webm', duration: 6, size: blob.size, created: Date.now(), w: W, h: H, events: ev.sort((a, b) => a.t - b.t), cssW: W, fps: 30, mode: 'tab' });
+  return 'merge';
 });
 
 await page.goto(`chrome-extension://${id}/editor.html#${recId}`);
@@ -51,8 +48,7 @@ await page.evaluate(() => {
   S.fx.cursor = true; S.fx.clicks = true; S.fx.keys = true; ATTN.commit(); ATTN.renderAll();
 });
 const exportMp4 = async () => {
-  await page.selectOption('#fmt', 'mp4'); await page.click('#exp');
-  await page.waitForFunction(() => /^Ready|failed/i.test(document.querySelector('#bar .t')?.textContent || ''), null, { timeout: 180000, polling: 300 });
+  await page.evaluate(() => { ATTN.lastExport = null; return ATTN.runExport('mp4'); });
   return page.evaluate(() => { const e = ATTN.lastExport; (window.__out = window.__out || []).push(e.blob); return { drawn: e.drawn, frames: e.frames }; });
 };
 const merged = await exportMp4();

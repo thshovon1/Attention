@@ -1,12 +1,13 @@
 // A mark that follows content: a blur placed on a "secret" stays on it while the page scrolls.
 // Usage: node tests/track.mjs <extension-dir> [shots-dir]
 import { chromium } from './pw.mjs';
+import { recStore } from './vrec.mjs';
 const [, , ext, shots] = process.argv;
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1400,900'] });
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
 const id = sw.url().split('/')[2], page = ctx.pages()[0], errs = [], R = {};
-page.on('pageerror', e => errs.push(e.message));
-await page.goto(`chrome-extension://${id}/recordings.html`);
+page.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(recStore);
+await page.goto(`chrome-extension://${id}/help.html`);
 // 5 s: a page of text with a dark box holding an email; everything scrolls up 180 px between 1.5 s and 3 s
 await page.evaluate(async () => {
   const W = 640, H = 360, c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d');
