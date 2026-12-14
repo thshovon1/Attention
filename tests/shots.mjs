@@ -46,6 +46,10 @@ const views = [
   ['studio', `studio.html#${shot}`, 1440, 900], ['editor', 'editor.html#shotrec', 1440, 900], ['recorder', 'recorder.html', 1440, 900],
   ['options', 'options.html', 1440, 900], ['help', 'help.html', 1440, 900], ['welcome', 'welcome.html', 1440, 900],
 ].filter(([, url]) => has(url.split('#')[0]));
+// Font check: the bundled Inter must be the face the pages use.
+await page.goto(base + 'popup.html'); await wait(800);
+log.push('fonts: ' + JSON.stringify(await page.evaluate(async () => { let loaded; try { loaded = (await document.fonts.load('600 13px Inter')).length; } catch (e) { loaded = e.message; }
+  return { loaded, faces: [...document.fonts].map(f => `${f.family} ${f.status}`), check: document.fonts.check('13px Inter'), body: getComputedStyle(document.body).fontFamily }; })));
 const only = process.env.PAGES?.split(',');
 for (const theme of ['dark', 'light']) {
   await sw.evaluate(u => chrome.storage.local.set({ appearance: u }), { theme });
