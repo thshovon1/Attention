@@ -4,7 +4,7 @@ import { defineConfig } from 'vite';
 import { resolve } from 'path';
 
 const src = resolve(import.meta.dirname, 'extension');
-const pages = ['popup', 'studio', 'editor', 'recorder', 'recordings', 'library', 'welcome', 'options', 'help', 'offscreen'];
+const pages = ['popup', 'studio', 'editor', 'recorder', 'library', 'welcome', 'options', 'help', 'offscreen'];
 
 export default defineConfig(({ mode }) => ({
   root: src,

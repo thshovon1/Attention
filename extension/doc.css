@@ -1,0 +1,26 @@
+/* Settings and Help: a sticky top bar, a sticky contents column on the left, and one readable column of sections. */
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+.topbar{position:sticky;top:0;z-index:10}
+.topbar h1{font-size:14px;font-weight:600;margin-left:2px}
+.page{display:grid;grid-template-columns:200px minmax(0,700px);gap:56px;justify-content:center;padding:36px 32px 160px}
+.toc{position:sticky;top:84px;align-self:start;display:grid;gap:2px}
+.toc a{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:var(--r);color:var(--soft);font-weight:500;text-decoration:none;
+  transition:background-color var(--d-1),color var(--d-1)}
+.toc a .i{color:var(--mute);transition:color var(--d-1)}
+.toc a:hover{background:var(--raise);color:var(--text)}
+.toc a[aria-current=true]{background:var(--hi);color:var(--text)}.toc a[aria-current=true] .i{color:var(--acc-text)}
+.toc a[aria-disabled=true]{opacity:.4}
+main>section{scroll-margin-top:80px;margin-bottom:44px}
+main>section>header{margin-bottom:14px}
+main>section>header h2{font-size:18px;font-weight:620}
+main>section>header p{margin-top:4px;color:var(--mute);max-width:62ch}
+.card>.row{padding:14px 18px}.card>.row+.row,.card>.row+.block,.card>.block+.row{border-top:1px solid var(--line)}
+.card>.block{padding:16px 18px}
+.row .lbl{font-weight:500}
+.row>.grow>small{margin-top:2px}
+
+@media (max-width:860px){
+  .page{grid-template-columns:minmax(0,1fr);gap:0;padding:20px 16px 120px}
+  .toc{position:sticky;top:48px;z-index:5;display:flex;overflow-x:auto;margin:-20px -16px 20px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line);scrollbar-width:none}
+  .toc a{flex:none}
+}
