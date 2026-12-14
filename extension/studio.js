@@ -7,6 +7,7 @@ import { initPalette, openPalette } from './palette.js';
 import { DB, makeThumb } from './db.js';
 import { LOOK } from './look.js';
 import { saveBlob } from './save.js';
+import { panel as stylePanel, applyPreset, applyMine, saveMine } from './studio-style.js';
 
 /* ---------- state ---------- */
 // Tools by dock group: id, name, icon, key.
@@ -19,15 +20,15 @@ const TOOLS = [
 export const TOOL = Object.fromEntries(TOOLS.flat().map(([id, name, ic, key]) => [id, { id, name, icon: ic, key }]));
 const BOXES = ['rect', 'ellipse', 'hl', 'blur', 'pixelate', 'spot'], SIZED = ['text', 'callout', 'step', 'emoji'], STROKED = ['arrow', 'line', 'rect', 'ellipse', 'pen', 'mag'];
 const coloured = t => !['blur', 'pixelate', 'spot', 'emoji'].includes(t);
-export const SWATCH = ['#ff3b5c', '#ff9f0a', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#111111', '#ffffff'];
+export const SWATCH = ['#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#1c1c1e', '#f5f5f7'];
 const EMOJI = ['👉', '👆', '👇', '👈', '✅', '❌', '⚠️', '❗', '❓', '💡', '🔥', '⭐', '❤️', '👍', '👎', '👀', '🎉', '🚀', '🐛', '🔒', '⏱️', '💬', '📌', '✨'];
 // Panels: id, label, icon. Crop, Colours and Text take over the stage while they are open (MODES).
-const TABS = [['style', 'Style', 'sparkles'], ['annotate', 'Annotate', 'pencil'], ['crop', 'Crop', 'crop'], ['colors', 'Colours', 'pipette'], ['text', 'Text', 'scan-text'], ['layers', 'Layers', 'layers']];
+const TABS = [['style', 'Style', 'palette'], ['annotate', 'Annotate', 'pencil'], ['crop', 'Crop', 'crop'], ['colors', 'Colours', 'pipette'], ['text', 'Text', 'scan-text'], ['layers', 'Layers', 'layers']];
 const MODE_TABS = ['crop', 'colors', 'text'];
 
 export const S = { frames: [], cur: null, bmp: {}, bgi: {}, tab: 'style', tool: TOOL[localStorage.getItem('studio-tool')] ? localStorage.getItem('studio-tool') : 'arrow',
   sel: null, hist: [], hi: -1, drag: null, guides: [], picked: new Set(), kit: null, urls: {},
-  ann: { color: '#ff3b5c', w: 4, fill: false, size: 28, font: 'sans', shadow: false, mag: 2, tbg: '', emoji: '👉' } };
+  ann: { color: '#ff453a', w: 4, fill: false, size: 28, font: 'sans', shadow: false, mag: 2, tbg: '', emoji: '👉' } };
 // V.z: CSS pixels per layout unit. (V.x, V.y): the layout point under the stage's top-left corner. mode 'fit' shows the whole picture,
 // 'width' fills the width (tall pages scroll), 'free' is wherever you zoomed or panned.
 export const V = { mode: 'fit', z: 1, x: 0, y: 0, W: 1, H: 1, id: null };
@@ -58,12 +59,12 @@ export function draw() {
   }
   ctx.restore();
   cv.style.cursor = m ? m.cursor || '' : S.tool === 'select' ? '' : 'crosshair';
-  paintZoom(); paintMini(); paintSelbar(); paintEditor();
+  paintZoom(); paintMini(); paintSelbar(); paintEditor(); paintInfo();
 }
 // Pointer moves can arrive several times per frame; draw once per frame instead.
 let drawQ = 0;
 export const drawSoon = () => { drawQ ||= requestAnimationFrame(() => { drawQ = 0; draw(); }); };
-new ResizeObserver(() => { placeHuds(); if (S.cur) drawSoon(); }).observe(stageEl);
+new ResizeObserver(() => { if (S.cur) drawSoon(); }).observe(stageEl);
 
 function paintSel(ctx, px, acc) {
   const a = S.sel; if (!a?._cb || a.hidden) return;
@@ -157,6 +158,7 @@ addEventListener('keydown', e => {
   else if (e.key === '=' || e.key === '+') { e.preventDefault(); zoomBy(1.25); }
   else if (e.key === '-') { e.preventDefault(); zoomBy(1 / 1.25); }
 });
+stageEl.addEventListener('mouseleave', () => mode()?.leave?.());
 addEventListener('keyup', e => { if (e.code === 'Space') { space = false; stageEl.classList.remove('can-pan'); } });
 addEventListener('blur', () => { space = false; stageEl.classList.remove('can-pan'); });
 
@@ -169,16 +171,10 @@ zoomHud.addEventListener('click', e => {
   ], { up: true, end: true });
   else ({ out: () => zoomBy(1 / 1.25), in: () => zoomBy(1.25), fit: () => viewTo('fit') })[b.dataset.z]?.();
 });
-for (const [sel, tip, k] of [['[data-z=out]', 'Zoom out', `${MOD} -`], ['[data-z=in]', 'Zoom in', `${MOD} +`], ['[data-z=fit]', 'Fit the picture', `${MOD} 0`], ['#zpct', 'Zoom']]) Object.assign($(sel, zoomHud).dataset, { tip, keys: k || '' });
+for (const [sel, tip, k] of [['[data-z=out]', 'Zoom out', `${MOD} -`], ['[data-z=in]', 'Zoom in', `${MOD} +`], ['[data-z=fit]', 'Fit the picture', `${MOD} 0`], ['#zpct', 'Zoom presets']]) Object.assign($(sel, zoomHud).dataset, { tip, keys: k || '' });
 function paintZoom() {
   $('#zpct').textContent = Math.round(V.z / actual() * 100) + '%';
   $('[data-z=fit]', zoomHud).setAttribute('aria-pressed', String(V.mode === 'fit'));
-}
-// The dock sits in the middle of the stage, moved left when the zoom controls need the room; on narrow stages they sit above it.
-function placeHuds() {
-  if (dock.hidden) return;
-  const W = stageEl.clientWidth, dw = dock.offsetWidth, room = W - zoomHud.offsetWidth - 44, x = Math.max(16, Math.min((W - dw) / 2, room - dw));
-  dock.style.left = x + 'px'; zoomHud.classList.toggle('up', x + dw > room);
 }
 
 // Minimap: the whole picture with the visible part framed, for pictures bigger than the stage. Drag it to move around.
@@ -187,7 +183,7 @@ let miniKey = '', miniT = 0, M = null;
 function paintMini() {
   const b = box(), show = V.W * V.z > b.w + 1 || V.H * V.z > b.h + 1;
   mini.hidden = !show; if (!show) return;
-  const s = Math.min(120 / V.W, (b.h - 120) / V.H), w = Math.max(8, Math.round(V.W * s)), h = Math.max(8, Math.round(V.H * s));
+  const s = Math.min(120 / V.W, (b.h - 160) / V.H), w = Math.max(8, Math.round(V.W * s)), h = Math.max(8, Math.round(V.H * s));
   M = { s }; mini.style.width = w + 'px'; mini.style.height = h + 'px';
   const x0 = clamp(V.x, 0, V.W), y0 = clamp(V.y, 0, V.H), x1 = clamp(V.x + b.w / V.z, 0, V.W), y1 = clamp(V.y + b.h / V.z, 0, V.H);
   Object.assign(miniVp.style, { left: x0 * s + 'px', top: y0 * s + 'px', width: Math.max(4, (x1 - x0) * s) + 'px', height: Math.max(4, (y1 - y0) * s) + 'px' });
@@ -417,7 +413,7 @@ function paintSelbar() {
   $('[data-a=fill]', selbar)?.setAttribute('aria-pressed', String(!!a.fill));
   // above the mark, or below it when there's no room; always inside the stage
   const st = box(), w = selbar.offsetWidth, h = selbar.offsetHeight, c = a._cb, gap = 14, sx = v => (v - V.x) * V.z, sy = v => (v - V.y) * V.z;
-  let top = sy(c[1]) - h - gap; if (top < 8) top = sy(c[3]) + gap; if (top + h > st.h - 64) top = clamp(sy(c[1]) + 8, 8, st.h - h - 64);
+  let top = sy(c[1]) - h - gap; if (top < 68) top = sy(c[3]) + gap; if (top + h > st.h - 64) top = clamp(sy(c[1]) + 8, 68, st.h - h - 64);
   selbar.style.transform = `translate(${Math.round(clamp((sx(c[0]) + sx(c[2])) / 2 - w / 2, 8, st.w - w - 8))}px, ${Math.round(top)}px)`;
 }
 
@@ -440,14 +436,17 @@ function buildDock() {
   const strokeBtn = h('button', { class: 'btn ghost icon quick', id: 'qstroke', 'aria-label': 'Stroke', dataset: { tip: 'Stroke' }, 'aria-haspopup': 'true',
     onclick: e => { const p = pop(e.currentTarget, h('div', { class: 'seg' }, [[2, 'Thin'], [4, 'Medium'], [8, 'Thick'], [14, 'Heavy']].map(([w, label]) => h('button', { 'aria-pressed': String(S.ann.w === w), 'aria-label': label, dataset: { tip: label }, onclick: () => { quick('w', w); p.hidePopover(); } }, h('i', { class: 'wline', style: `--w:${w / 2 + .5}px` }))))); } }, h('i', { class: 'wline' }));
   dock.replaceChildren(...TOOLS.flatMap((g, n) => [n ? vr() : null, ...g.map(([id, name, ic, key]) => h('button', { class: 'btn ghost icon', 'aria-label': name, dataset: { tool: id, tip: name, keys: key },
-    onclick: () => { if (id === 'emoji' && S.tool === 'emoji') { const p = pop($('[data-tool=emoji]', dock), emojiGrid(e => { p.hidePopover(); })); } setTool(id); } },
-    id === 'emoji' ? h('span', { class: 'emo' }) : icon(ic)))]), vr(), colourBtn, strokeBtn);
+    onclick: () => { if (id === 'emoji' && S.tool === 'emoji') { const p = pop($('[data-tool=emoji]', dock), emojiGrid(() => p.hidePopover())); } setTool(id); } },
+    id === 'emoji' ? h('span', { class: 'emo' }) : icon(ic)))]),
+  vr(), h('button', { class: 'btn ghost icon', id: 'qcrop', 'aria-label': 'Crop', dataset: { tip: 'Crop' }, onclick: () => showTab(S.tab === 'crop' ? 'style' : 'crop') }, icon('crop')),
+  vr(), colourBtn, strokeBtn);
   paintDock();
 }
 // The dock's colour and stroke change new marks, and the selected mark too.
 function quick(k, v, live) { S.ann[k] = v; if (S.sel && k in S.sel) { S.sel[k] = v; if (!live) commit(); } paintDock(); if (!live) buildPanel(); drawSoon(); }
 function paintDock() {
   for (const b of $$('[data-tool]', dock)) b.setAttribute('aria-pressed', String(b.dataset.tool === S.tool && !inMode()));
+  $('#qcrop').setAttribute('aria-pressed', String(S.tab === 'crop'));
   $('.emo', dock).textContent = S.ann.emoji;
   dock.style.setProperty('--c', S.ann.color); dock.style.setProperty('--w', S.ann.w / 2 + .5 + 'px');
 }
@@ -467,7 +466,11 @@ function restore(i) {
 }
 const syncUndo = () => { $('#undo').disabled = !S.cur || S.hi <= 0; $('#redo').disabled = !S.cur || S.hi >= S.hist.length - 1; };
 let saveT;
-export function save() { clearTimeout(saveT); const f = S.cur; if (f) saveT = setTimeout(() => DB.put(f), 400); }
+const saved = $('#saved');
+export function save() {
+  clearTimeout(saveT); const f = S.cur; if (!f) return;
+  saved.textContent = 'Saving…'; saveT = setTimeout(async () => { await DB.put(f); if (f === S.cur) saved.textContent = 'Saved'; }, 400);
+}
 export const commit = () => { pushHist(); save(); };
 // Every screenshot starts exactly as captured: no padding, frame, shadow or backdrop until you add them.
 export async function ensure(f) {
@@ -486,8 +489,9 @@ export async function select(f) {
 function renderAll() {
   const none = !S.cur;
   document.body.classList.toggle('none', none); cv.hidden = none; dock.hidden = zoomHud.hidden = none; $('#empty').hidden = !none;
-  if (none) { mini.hidden = selbar.hidden = true; paintEmpty(); }
-  paintTop(); buildSide(); buildPanel(); paintRail(); paintDock(); syncUndo(); placeHuds(); draw();
+  if (none) { mini.hidden = selbar.hidden = $('#info').hidden = true; paintEmpty(); }
+  saved.textContent = none ? '' : 'Saved';
+  paintTop(); buildSide(); buildPanel(); paintRail(); paintDock(); syncUndo(); draw();
 }
 
 /* ---------- inspector ---------- */
@@ -496,11 +500,11 @@ rail.append(...TABS.map(([k, label, ic]) => h('button', { role: 'tab', 'aria-lab
 const paintRail = () => { for (const b of rail.children) b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)); };
 export function showTab(k) {
   if (k === S.tab) return;
-  finishEdit(true);
+  finishEdit(true); mode()?.leave?.();
   transition(() => { S.tab = k; if (MODE_TABS.includes(k)) S.sel = null; paintRail(); paintDock(); buildPanel(); draw(); });
 }
-const PANELS = { annotate: annotatePanel, crop: cropPanel };
-const LAZY = { style: () => import('./studio-style.js'), colors: () => import('./studio-colours.js'), text: () => import('./studio-text.js'), layers: () => import('./studio-layers.js') };
+const PANELS = { style: stylePanel, annotate: annotatePanel, crop: cropPanel };
+const LAZY = { colors: () => import('./studio-colours.js'), text: () => import('./studio-text.js'), layers: () => import('./studio-layers.js') };
 async function need(k) { if (!PANELS[k] && LAZY[k]) { const m = await LAZY[k](); PANELS[k] = m.panel; if (m.mode) MODES[k] = m.mode; } }
 export function buildPanel() {
   const k = S.tab;
@@ -512,11 +516,11 @@ export function buildPanel() {
 export const head = (title, text) => h('header', {}, h('h2', {}, title), text && h('p', {}, text));
 export const sec = (label, ...kids) => h('section', { class: 'sec' }, label && h('span', { class: 'eyebrow' }, label), ...kids);
 export function change(fn) { fn(); commit(); buildPanel(); draw(); }
-export function slider(label, get, set, min, max, unit = 'px', step = 1) {
+export function slider(label, get, set, min, max, unit = 'px', step = 1, cls = '') {
   const v = get(), r = h('input', { type: 'range', min, max, step, value: v, 'aria-label': label }), n = h('input', { class: 'field num tnum', type: 'number', min, max: max * 4, step, value: v, 'aria-label': label });
   const apply = (x, cap) => { x = clamp(+x || 0, min, cap); set(x); r.value = n.value = x; r.style.setProperty('--p', (r.value - min) / (max - min) * 100 + '%'); drawSoon(); };
   r.oninput = () => apply(r.value, max); n.oninput = () => apply(n.value, max * 4); r.onchange = n.onchange = commit; // typed numbers may go past the slider
-  return h('div', { class: 'ctl' }, h('label', {}, h('span', {}, label), h('span', { class: 'val' }, n, unit)), r);
+  return h('div', { class: 'ctl ' + cls }, h('label', {}, h('span', {}, label), h('span', { class: 'val' }, n, unit)), r);
 }
 export const tog = (label, get, set, hint) => h('label', { class: 'row' }, h('span', { class: 'grow' }, label, hint && h('small', {}, hint)),
   h('span', { class: 'toggle' }, h('input', { type: 'checkbox', checked: !!get(), onchange: e => change(() => set(e.target.checked)) }), h('i')));
@@ -591,25 +595,6 @@ MODES.crop = {
   },
 };
 const eval2 = r => { const [a, b] = r.split(':'); return a / b; };
-
-/* ---------- looks: presets, my style, every screenshot ---------- */
-export function applyPreset(id) {
-  const st = S.cur.settings; S.cur.settings = { ...LOOK.preset(id), crop: st.crop, mockTitle: st.mockTitle, brand: st.brand }; commit(); buildPanel(); draw();
-}
-// My style: a look you saved (backdrop, layout, frame, watermark). Only applied when you ask: captures stay plain.
-const KIT = ['pad', 'link', 'ratio', 'size', 'radius', 'bdRadius', 'shadow', 'shadowKind', 'shadowColor', 'border', 'borderColor', 'mockup', 'bg', 'brand'];
-chrome.storage.local.get('brandKit').then(o => { S.kit = o.brandKit || null; });
-export async function saveMine() {
-  const st = S.cur.settings, kit = { settings: strip(Object.fromEntries(KIT.map(k => [k, st[k]]))), bgImg: st.bg.type === 'image' ? S.cur.bgImg || null : null };
-  try { await chrome.storage.local.set({ brandKit: kit }); S.kit = kit; toast('Saved as my style', { tone: 'ok' }); buildPanel(); }
-  catch { toast('Couldn’t save this style. Try a smaller backdrop image.', { tone: 'err' }); }
-}
-export async function applyMine() {
-  const f = S.cur, kit = S.kit; if (!f || !kit) return;
-  f.settings = { ...LOOK.norm(strip(kit.settings)), crop: f.settings.crop, mockTitle: f.settings.mockTitle };
-  if (kit.bgImg) { f.bgImg = kit.bgImg; delete S.bgi[f.id]; await ensure(f); }
-  commit(); buildPanel(); draw();
-}
 
 /* ---------- the sidebar of screenshots ---------- */
 const shotsEl = $('#shots'), items = new Map();
@@ -692,8 +677,9 @@ function paintTop() {
   if (document.activeElement !== name) name.value = f ? f.name : '';
   name.disabled = !f; $('#upd').hidden = !f?.live; if (f?.live) $('#upd').dataset.tip = `Capture it again from ${host(f.live.url)}`;
   pin.setAttribute('aria-pressed', String(!!f?.pinned)); pin.dataset.tip = f?.pinned ? 'Pinned: kept until you delete it' : 'Pin to keep it';
-  for (const s of ['#copy', '#dl', '#dlmenu', '#pin']) $(s).disabled = !f;
-  $('#dl').dataset.tip = `Download ${FMT[out.fmt][2]}${out.scale > 1 ? ` at ${out.scale}×` : ''}`; $('#dl').dataset.keys = `${MOD} S`; $('#copy').dataset.keys = `${MOD} C`; $('#copy').dataset.tip = 'Copy the picture';
+  for (const s of ['#share', '#copy', '#dl', '#dlmenu', '#pin']) $(s).disabled = !f;
+  Object.assign($('#dl').dataset, { tip: `Download as ${FMT[out.fmt][2]}${out.scale > 1 ? ` at ${out.scale}×` : ''}`, keys: `${MOD} S` });
+  Object.assign($('#copy').dataset, { tip: 'Copy the picture', keys: `${MOD} C` });
 }
 $('#name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); else if (e.key === 'Escape') { e.target.value = S.cur?.name || ''; e.target.blur(); } };
 $('#name').onchange = e => { const f = S.cur, v = e.target.value.trim(); if (!f || !v) { e.target.value = f?.name || ''; return; } f.name = v; f.named = true; save(); buildSide(); };
@@ -733,8 +719,15 @@ async function zipAll() {
     await saveBlob(makeZip(files), 'attention-export.zip'); done(); toast(`Exported ${files.length} screenshot${files.length > 1 ? 's' : ''}`, { tone: 'ok' });
   } catch { done(); toast('Couldn’t build the ZIP', { tone: 'err' }); }
 }
-const setOut = o => { Object.assign(out, o); chrome.storage.local.set({ shotFmt: out.fmt, shotScale: out.scale }); paintTop(); };
+// Bottom left of the stage: the size the export will have, and its format.
+function paintInfo() {
+  const f = S.cur, info = $('#info'); info.hidden = !f || !S.bmp[f.id]; if (info.hidden) return;
+  const p = LOOK.size(f, S.bmp[f.id]);
+  info.replaceChildren(`${p.W * out.scale} × ${p.H * out.scale}`, h('span', { class: 'badge' }, FMT[out.fmt][2]));
+}
+const setOut = o => { Object.assign(out, o); chrome.storage.local.set({ shotFmt: out.fmt, shotScale: out.scale }); paintTop(); paintInfo(); };
 $('#copy').onclick = copy;
+$('#share').onclick = share;
 $('#dl').onclick = download;
 $('#dlmenu').onclick = e => {
   const f = S.cur, p = f && LOOK.size(f, S.bmp[f.id]);
@@ -855,14 +848,14 @@ async function load() {
 addEventListener('hashchange', load);
 buildDock();
 chrome.runtime.sendMessage({ type: 'studio-open' }).catch(() => { });
-chrome.storage.local.get(['shotFmt', 'shotScale']).then(o => { if (FMT[o.shotFmt]) out.fmt = o.shotFmt; if (o.shotScale === 2) out.scale = 2; load().then(() => need('style')); });
+chrome.storage.local.get(['shotFmt', 'shotScale']).then(o => { if (FMT[o.shotFmt]) out.fmt = o.shotFmt; if (o.shotScale === 2) out.scale = 2; load(); });
 
 // Hooks for the end-to-end tests (module scope is not global).
-Object.assign(globalThis, { S, V, LOOK, draw, select, setTool, compareWith, compareVersion, updateFromPage });
+Object.assign(globalThis, { S, V, LOOK, draw, select, setTool, selectMark, showTab, compareWith, compareVersion, updateFromPage });
 
 /* ---------- command palette ---------- */
 initPalette({
-  trigger: '#pin', triggerClass: 'btn ghost',
+  trigger: '#pin', triggerClass: 'icon',
   actions: () => {
     const f = S.cur, live = f?.live;
     return f ? [

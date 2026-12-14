@@ -42,16 +42,16 @@ const mb = await page.$eval('#mini', m => { const r = m.getBoundingClientRect();
 await page.mouse.click(...mb); await page.waitForTimeout(150); v = await st();
 R.minimapMoves = v.y + v.sh / v.z > v.H - 50;
 // keys: Ctrl+0 fits everything, Ctrl+1 is actual pixels, Ctrl+2 fills the width
-await page.evaluate(() => { S.tab = 'backdrop'; draw(); });
+await page.evaluate(() => setTool('select'));
 await page.keyboard.press('Control+0'); await page.waitForTimeout(400); v = await st();
 R.fitAll = v.mode === 'fit' && v.H * v.z <= v.sh - 50 && !v.mini;
 await page.keyboard.press('Control+1'); await page.waitForTimeout(400); R.actual = (await st()).pct === '100%';
 await page.keyboard.press('Control+2'); await page.waitForTimeout(400); R.widthKey = (await st()).mode === 'width';
-// plain drag pans in a panel where dragging draws nothing
+// with the Select tool, dragging an empty part of the picture pans
 v = await st(); await page.mouse.move(v.sl + 400, v.stp + 500); await page.mouse.down(); await page.mouse.move(v.sl + 400, v.stp + 200, { steps: 4 }); await page.mouse.up();
 R.dragPans = Math.abs((await st()).y - v.y - 300 / v.z) < 2;
 // a normal screenshot opens fitted, no minimap
-await page.click('#strip .th:not(.on)'); await page.waitForTimeout(500); v = await st();
+await page.click('#shots .shot:not([aria-selected=true])'); await page.waitForTimeout(500); v = await st();
 R.normalFits = v.mode === 'fit' && !v.mini;
 if (shots) await page.screenshot({ path: `${shots}/vp_normal.png` });
 await ctx.close();

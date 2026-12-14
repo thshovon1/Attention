@@ -58,6 +58,19 @@ for (const theme of ['dark', 'light']) {
         await page.keyboard.press('Control+K'); await wait(500);
         await page.screenshot({ path: `${out}/${name}-palette_${theme}.png` }); await page.keyboard.press('Escape');
       }
+      if (name === 'studio') { // Studio's panels, with a look and a few marks (nothing here is saved)
+        await page.evaluate(() => {
+          const w = S.cur.w, h = S.cur.h, red = '#ff453a';
+          S.cur.settings = LOOK.preset('wall');
+          S.cur.annotations = [{ id: 's1', t: 'rect', x1: w * .06, y1: h * .2, x2: w * .4, y2: h * .38, color: red, w: 4 }, { id: 's2', t: 'arrow', x1: w * .72, y1: h * .72, x2: w * .5, y2: h * .45, color: red, w: 4 },
+            { id: 's3', t: 'step', x1: w * .06, y1: h * .2, x2: w * .06, y2: h * .2, n: 1, size: 26, color: red }, { id: 's4', t: 'callout', x1: w * .55, y1: h * .08, x2: w * .55, y2: h * .08, tx: w * .45, ty: h * .2, text: 'New layout', size: 22, color: '#0a84ff', font: 'sans' }];
+          draw();
+        });
+        await wait(900); await page.screenshot({ path: `${out}/studio-style_${theme}.png` });
+        await page.evaluate(() => selectMark(S.cur.annotations[0])); await wait(600); await page.screenshot({ path: `${out}/studio-annotate_${theme}.png` });
+        for (const tab of ['layers', 'colors', 'text', 'crop']) { await page.evaluate(t => showTab(t), tab); await wait(700); await page.screenshot({ path: `${out}/studio-${tab}_${theme}.png` }); }
+        await page.evaluate(() => { S.cur = null; return select(null); }); await wait(500); await page.screenshot({ path: `${out}/studio-empty_${theme}.png` });
+      }
     } catch (e) { log.push(`${name}: ${e.message.split('\n')[0]}`); }
   }
   // the capture card on a web page

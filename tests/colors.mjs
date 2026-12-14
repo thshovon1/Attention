@@ -9,7 +9,7 @@ page.on('pageerror', e => errs.push(e.message));
 await page.goto('http://127.0.0.1:8765/element.html'); await page.bringToFront(); await page.waitForTimeout(300);
 await sw.evaluate(() => { go('visible'); }); await page.waitForTimeout(2500);
 await page.goto(`chrome-extension://${id}/studio.html`); await page.waitForFunction(() => window.S?.cur && window.V?.id); await page.waitForTimeout(300);
-await page.click('#rail button:has-text("Colours")'); await page.waitForTimeout(500);
+await page.click('#rail [data-tab=colors]'); await page.waitForTimeout(500);
 // where a picture pixel is on screen
 const at = (x, y) => page.evaluate(([x, y]) => { const L = document.querySelector('#cv')._L, r = document.querySelector('#stage').getBoundingClientRect();
   return [r.left + (L.ix + (x - L.cr.x) * L.k - V.x) * V.z, r.top + (L.iy + (y - L.cr.y) * L.k - V.y) * V.z]; }, [x, y]);
@@ -24,7 +24,7 @@ R.swatches = await page.evaluate(() => [...document.querySelectorAll('.swrow .fm
 if (shots) await page.screenshot({ path: `${shots}/colors_panel.png` });
 await page.click('.swrow >> nth=0 >> .fmts button >> nth=3'); await page.waitForTimeout(200);
 R.copied = await page.evaluate(() => navigator.clipboard.readText());
-await page.reload(); await page.waitForFunction(() => window.S?.cur); await page.click('#rail button:has-text("Colours")'); await page.waitForTimeout(500);
+await page.reload(); await page.waitForFunction(() => window.S?.cur); await page.click('#rail [data-tab=colors]'); await page.waitForTimeout(500);
 R.persisted = (await page.$$eval('.swrow', r => r.length)) === 2;
 await page.click('.cswap'); await page.waitForTimeout(150);
 R.swap = await page.$eval('.cprev', e => e.getAttribute('style'));

@@ -39,7 +39,7 @@ if (studio) {
   await studio.bringToFront();
   await studio.getByRole('button', { name: 'Clean' }).click(); await studio.waitForTimeout(300);
   await studio.click('#copy'); await studio.waitForTimeout(800);
-  R.studioToast = await studio.evaluate(() => document.querySelector('#toast').textContent);
+  R.studioToast = await studio.evaluate(() => [...document.querySelectorAll('.toast:not(.out) > span')].at(-1)?.textContent);
   R.studioClipboard = await studio.evaluate(async () => { const [it] = await navigator.clipboard.read(); const b = await createImageBitmap(await it.getType('image/png')); return [b.width, b.height]; });
   await studio.click('#dl'); await studio.waitForTimeout(1500);
   R.studioDownloads = (await downloads()).filter(d => d.s === 'complete').length;
