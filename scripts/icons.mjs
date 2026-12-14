@@ -12,7 +12,7 @@ rectangle-horizontal rectangle-vertical redo-2 refresh-cw rotate-ccw save scan s
 skip-back skip-forward slash sliders-horizontal smartphone smile sparkles square square-dashed-mouse-pointer square-stack sun sun-moon
 swatch-book tablet tag text-cursor-input timer trash-2 triangle-alert type undo-2 upload user-round video video-off volume-2 volume-x wand-sparkles
 x zoom-in zoom-out
-bring-to-front clipboard-paste columns-3 copy-plus droplet grid-3x3 lock-open paint-bucket panel-left-close panel-left-open rows-3 send-to-back text-select`.trim().split(/\s+/);
+bring-to-front clipboard-paste columns-3 copy-plus droplet grid-3x3 lock-open paint-bucket panel-left-close panel-left-open rows-3 send-to-back text-select rewind fast-forward`.trim().split(/\s+/);
 const dir = new URL('../node_modules/lucide-static/icons/', import.meta.url);
 const body = NAMES.map(n => {
   const inner = readFileSync(new URL(n + '.svg', dir), 'utf8').replace(/<!--.*?-->/s, '').replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '').replace(/\s*\n\s*/g, '');
