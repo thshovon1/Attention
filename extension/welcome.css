@@ -1,0 +1,75 @@
+/* Welcome: a hero, three steps with small drawn scenes, shortcuts and appearance side by side, and a floating pin hint. */
+body{background:radial-gradient(1200px 520px at 50% -180px,oklch(from var(--acc) l c h / .14),transparent 70%),var(--bg)}
+main{max-width:1080px;margin:0 auto;padding:72px 32px 96px}
+
+.hero{display:grid;justify-items:center;text-align:center}
+.hero .app{width:88px;height:88px;border-radius:21px;margin-bottom:28px;box-shadow:0 0 0 1px var(--line-hi),0 24px 48px -16px var(--sh-c),0 0 80px -12px oklch(from var(--acc) l c h / .45)}
+.hero h1{max-width:18ch;margin-top:12px;font-size:44px;line-height:1.08;font-weight:650;letter-spacing:-.03em}
+.hero .lead{max-width:54ch;margin-top:16px;color:var(--mute);font-size:16px;line-height:1.55}
+.go{display:flex;gap:10px;margin-top:28px}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:72px 0 0;padding:0;list-style:none}
+.steps .card{overflow:hidden}
+.txt{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;padding:18px 20px 22px}
+.txt .n{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--raise);color:var(--soft);font:600 11.5px/1 var(--font);box-shadow:inset 0 0 0 1px var(--line)}
+.txt h2{font-size:15px}
+.txt p{grid-column:1/-1;color:var(--mute);line-height:1.55}
+.txt kbd{vertical-align:1px;margin:0 1px}
+
+/* drawn scenes: a page in a window, then a selection, annotations or a recording on top */
+.ill{position:relative;aspect-ratio:16/10;overflow:hidden;background:var(--stage) radial-gradient(var(--dot) 1px,transparent 1.2px) 0 0/16px 16px;border-bottom:1px solid var(--line)}
+.win{position:absolute;inset:18% 12% -8%;display:flex;flex-direction:column;gap:9px;padding:26px 18px;border-radius:10px;background:var(--panel);box-shadow:0 0 0 1px var(--line),var(--sh-2)}
+.win .dots{position:absolute;left:12px;top:10px;width:6px;height:6px;border-radius:50%;background:var(--hi);box-shadow:10px 0 var(--hi),20px 0 var(--hi)}
+.win .ln{display:block;height:7px;border-radius:4px;background:var(--hi)}
+.w40{width:40%}.w45{width:45%}.w50{width:50%}.w55{width:55%}.w60{width:60%}.w65{width:65%}.w70{width:70%}
+.row2{display:flex;gap:8px}.row2 i{flex:1;height:34px;border-radius:6px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line)}
+.sel{position:absolute;left:24%;top:34%;width:46%;height:40%;border:1.5px solid var(--acc);border-radius:2px;box-shadow:0 0 0 999px var(--scrim)}
+.sel::before,.sel::after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px var(--acc)}
+.sel::before{left:-4px;top:-4px}.sel::after{right:-4px;bottom:-4px}
+.sel b{position:absolute;left:50%;top:calc(100% + 8px);translate:-50% 0;padding:3px 7px;border-radius:var(--r-sm);background:var(--inverse);color:var(--on-inverse);font:600 10.5px/1 var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pol{background:linear-gradient(135deg,oklch(72% .12 var(--h)),oklch(58% .14 calc(var(--h) + 40)))}
+.pol .win{inset:16% 14% 16%;box-shadow:0 18px 40px -12px oklch(20% .05 var(--h) / .55)}
+.arrow{position:absolute;left:44%;top:30%;width:30%;fill:none;stroke:oklch(64% .22 26);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.step{position:absolute;left:26%;top:56%;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:oklch(64% .22 26);color:#fff;font:700 12px/1 var(--font);box-shadow:0 2px 6px oklch(0% 0 0 / .3)}
+.rec .win{box-shadow:0 0 0 2px oklch(from var(--rec) l c h / .55),var(--sh-2)}
+.pill{position:absolute;left:50%;top:7%;translate:-50% 0;display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;border-radius:var(--r-full);
+  background:var(--glass-sheen),var(--glass);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);box-shadow:var(--glass-spec),var(--sh-2);color:var(--soft)}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 3px oklch(from var(--rec) l c h / .25)}
+.pill b{color:var(--text);font:600 11.5px/1 var(--font);font-variant-numeric:tabular-nums}
+.cam{position:absolute;left:8%;bottom:9%;width:54px;height:54px;border-radius:50%;border:2px solid #fff;
+  background:radial-gradient(circle at 50% 38%,oklch(78% .05 60) 0 16%,transparent 17%),radial-gradient(ellipse 40% 30% at 50% 92%,oklch(42% .06 250) 0 99%,transparent),linear-gradient(oklch(88% .02 var(--h)),oklch(74% .03 var(--h)));
+  box-shadow:0 6px 18px -4px oklch(0% 0 0 / .4)}
+
+/* shortcuts and appearance */
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:20px}
+.duo .card{padding:20px 22px 22px}
+.duo header{margin-bottom:14px}.duo h2{font-size:15px}.duo header p{margin-top:3px;color:var(--mute)}
+#keys{display:grid;margin:0}
+#keys>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px;border-top:1px solid var(--line)}
+#keys dt{color:var(--soft)}#keys dd{display:flex;gap:3px;margin:0}
+.unset{color:var(--mute);font-size:12px}
+.pick{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;border-top:1px solid var(--line)}
+.pick .lbl{color:var(--soft)}.pick small{margin-left:6px;color:var(--mute);font-size:12px}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.swatches button{width:22px;height:22px;padding:0;border:0;border-radius:50%;cursor:pointer;
+  background:light-dark(oklch(56% calc(var(--sw-c) * 1.15) var(--sw-h)),oklch(74% var(--sw-c) var(--sw-h)));
+  box-shadow:inset 0 0 0 1px oklch(0% 0 0 / .14);transition:transform var(--d-3) var(--spring),box-shadow var(--d-2)}
+.swatches button:hover{transform:scale(1.12)}
+.swatches button[aria-pressed=true]{box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--text)}
+
+.end{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:20px;padding:18px 22px;border-radius:var(--r-lg);border:1px dashed var(--line-hi);color:var(--soft)}
+
+/* the pin hint floats under Chrome's toolbar, where the puzzle button is */
+.pin{position:fixed;z-index:5;top:16px;right:16px;display:flex;align-items:flex-start;gap:12px;max-width:340px;padding:12px 8px 12px 12px;border-radius:var(--r-lg);
+  animation:pin-in .5s var(--ease-out) .4s both}
+@keyframes pin-in{from{opacity:0;translate:0 -8px}}
+.pin .ic{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:var(--r);background:var(--acc-lo);color:var(--acc-text);box-shadow:inset 0 0 0 1px var(--acc-line)}
+.pin b{display:block;font-weight:560}.pin small{display:block;margin-top:2px;color:var(--mute);font-size:12.5px;line-height:1.5}
+.pin small .i{display:inline;vertical-align:-2px;color:var(--soft)}
+
+@media (max-width:900px){
+  main{padding:96px 20px 64px}.hero h1{font-size:34px}
+  .steps,.duo{grid-template-columns:minmax(0,1fr)}
+  .end{flex-direction:column;align-items:flex-start}
+}

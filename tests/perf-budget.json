@@ -5,9 +5,9 @@
     "studio": 95,
     "editor": 110,
     "recorder": 70,
-    "recordings": 35,
+    "library": 85,
     "options": 30,
-    "help": 25,
+    "help": 60,
     "background": 65,
     "total": 800
   },
@@ -24,6 +24,7 @@
   },
   "_history": [
     "1.3.0: studio 75 -> 95 KB for zoom/pan, minimap, the floating toolbar and the shared shell, all needed when Studio opens; open time unchanged and within budget.",
-    "1.4.0: background 55 -> 65 KB for element and responsive capture (the picker and device emulation run from the service worker); the interactive-page template moved to a lazy module to keep the editor inside 110 KB."
+    "1.4.0: background 55 -> 65 KB for element and responsive capture (the picker and device emulation run from the service worker); the interactive-page template moved to a lazy module to keep the editor inside 110 KB.",
+    "2.0.0: the Library (76 KB measured) replaces Recordings (35 KB) with search, views, sites and bulk actions; help 25 -> 60 KB because every page now loads the shared design system (about 25 KB of CSS) and Help carries the 2.0 release notes."
   ]
 }

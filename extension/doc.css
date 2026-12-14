@@ -1,16 +1,17 @@
 /* Settings and Help: a sticky top bar, a sticky contents column on the left, and one readable column of sections. */
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
-.topbar{position:sticky;top:0;z-index:10}
-.topbar h1{font-size:14px;font-weight:600;margin-left:2px}
-.page{display:grid;grid-template-columns:200px minmax(0,700px);gap:56px;justify-content:center;padding:36px 32px 160px}
-.toc{position:sticky;top:84px;align-self:start;display:grid;gap:2px}
+.topbar{position:sticky;top:0;z-index:10;height:56px;padding:0 16px 0 18px;gap:10px;background:color-mix(in oklch,var(--bg) 82%,transparent);backdrop-filter:var(--glass-blur)}
+.topbar .mark img{width:22px;height:22px;border-radius:6px;box-shadow:0 0 0 1px var(--line-hi)}
+.topbar h1{font-size:14px;font-weight:620}
+.page{display:grid;grid-template-columns:212px minmax(0,720px);gap:64px;justify-content:center;padding:40px 32px 160px}
+.toc{position:sticky;top:96px;align-self:start;display:grid;gap:1px}
 .toc a{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:var(--r);color:var(--soft);font-weight:500;text-decoration:none;
-  transition:background-color var(--d-1),color var(--d-1)}
+  transition:background-color var(--d-1),color var(--d-1),opacity var(--d-1)}
 .toc a .i{color:var(--mute);transition:color var(--d-1)}
 .toc a:hover{background:var(--raise);color:var(--text)}
-.toc a[aria-current=true]{background:var(--hi);color:var(--text)}.toc a[aria-current=true] .i{color:var(--acc-text)}
-.toc a[aria-disabled=true]{opacity:.4}
-main>section{scroll-margin-top:80px;margin-bottom:44px}
+.toc a[aria-current=true]{background:var(--hi);color:var(--text);box-shadow:inset 0 1px 0 var(--edge)}.toc a[aria-current=true] .i{color:var(--acc-text)}
+.toc a[aria-disabled=true]{opacity:.35;pointer-events:none}
+main>section{scroll-margin-top:88px;margin-bottom:48px}
 main>section>header{margin-bottom:14px}
 main>section>header h2{font-size:18px;font-weight:620}
 main>section>header p{margin-top:4px;color:var(--mute);max-width:62ch}
@@ -19,8 +20,29 @@ main>section>header p{margin-top:4px;color:var(--mute);max-width:62ch}
 .row .lbl{font-weight:500}
 .row>.grow>small{margin-top:2px}
 
+/* Help: a filter above the contents, prose cards, and the release notes as a grid of tiles */
+.filter{position:relative;display:flex;align-items:center;margin-bottom:12px}
+.filter>.i{position:absolute;left:10px;color:var(--mute);pointer-events:none}
+.filter .field{padding-left:32px;background:var(--raise);border-color:var(--line)}
+.filter .field::-webkit-search-cancel-button{appearance:none}
+.prose{padding:6px 22px 18px;font-size:13.5px;line-height:1.6}
+.prose h3{margin:16px 0 4px;font-size:13px;font-weight:600;color:var(--text)}
+.prose p,.prose li{color:var(--soft)}.prose p{margin:12px 0 0;max-width:66ch}
+.prose ul{margin:6px 0 0;padding-left:18px}.prose li{margin:4px 0;padding-left:2px}.prose li::marker{color:var(--faint)}
+.prose b{color:var(--text);font-weight:560}
+.prose kbd{vertical-align:1px}
+.prose .sub+.sub{margin-top:6px;padding-top:4px;border-top:1px solid var(--line)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;overflow:hidden}
+.tile{outline:1px solid var(--line);display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-content:start;padding:18px 20px;background:var(--panel)}
+.tile>.i{grid-row:span 2;width:32px;height:32px;padding:7px;border-radius:var(--r);background:var(--raise);color:var(--soft);box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--edge)}
+.tile b{font-weight:560}.tile p{margin:0;color:var(--mute);font-size:12.5px;line-height:1.5}
+.tile.lead{grid-column:1/-1;background:var(--glass-sheen),var(--panel)}.tile.lead>.i{color:var(--acc-text);background:var(--acc-lo);box-shadow:inset 0 0 0 1px var(--acc-line)}
+.release{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+::highlight(find){background-color:var(--acc-lo);color:var(--acc-text)}
+
 @media (max-width:860px){
   .page{grid-template-columns:minmax(0,1fr);gap:0;padding:20px 16px 120px}
-  .toc{position:sticky;top:48px;z-index:5;display:flex;overflow-x:auto;margin:-20px -16px 20px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line);scrollbar-width:none}
-  .toc a{flex:none}
+  .toc{position:sticky;top:56px;z-index:5;display:flex;align-items:center;overflow-x:auto;margin:-20px -16px 20px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line);scrollbar-width:none}
+  .toc a{flex:none}.filter{flex:none;width:180px;margin:0 6px 0 0}
+  .tiles{grid-template-columns:minmax(0,1fr)}
 }

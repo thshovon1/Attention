@@ -10,7 +10,7 @@ page.on('pageerror', e => errs.push(e.message));
 
 // A 7 s recording with sound: tone 0–1.5, quiet 1.5–3.5, tone 3.5–5, quiet 5–6.2, tone 6.2–7. Pages: Home at 0, Pricing at 3,
 // a redirect to "Pricing — Plans" at 3.4. Clicks at 1 s and 4 s.
-await page.goto(`chrome-extension://${id}/recordings.html`);
+await page.goto(`chrome-extension://${id}/library.html`);
 await page.evaluate(async () => {
   const c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 }), g = c.getContext('2d'), vs = c.captureStream(30);
   const ac = new AudioContext(), dest = ac.createMediaStreamDestination(), osc = ac.createOscillator(), gain = ac.createGain(); osc.frequency.value = 330; osc.connect(gain).connect(dest); gain.gain.value = 0; osc.start();

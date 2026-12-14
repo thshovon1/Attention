@@ -97,7 +97,7 @@ function build() {
     h('div', { class: 'cmdk-box' },
       h('label', { class: 'cmdk-in' }, icon('search', 'i lg'), input),
       list,
-      h('footer', { class: 'cmdk-foot' }, h('img', { src: '/icons/32.png', alt: '' }), h('b', {}, 'Attention'),
+      h('footer', { class: 'cmdk-foot' }, h('img', { src: '/icons/48.png', alt: '' }), h('b', {}, 'Attention'),
         h('span', { class: 'grow' }), hint(['Up', 'Down'], 'Move'), hint('Enter', 'Run'), hint('Esc', 'Close'))));
   document.body.append(dlg);
   input.addEventListener('keydown', e => {

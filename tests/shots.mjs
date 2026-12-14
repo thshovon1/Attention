@@ -60,6 +60,16 @@ for (const theme of ['dark', 'light']) {
       }
     } catch (e) { log.push(`${name}: ${e.message.split('\n')[0]}`); }
   }
+  // the Library as a list, with two items selected
+  if (!only || only.includes('library')) {
+    try {
+      await page.goto(base + 'library.html'); await wait(600);
+      await page.evaluate(() => localStorage.setItem('attn-library', JSON.stringify({ layout: 'list' }))); await page.reload(); await wait(800);
+      for (const c of (await page.$$('#grid .ck')).slice(0, 2)) await c.click();
+      await wait(300); await page.screenshot({ path: `${out}/library-list_${theme}.png` });
+      await page.evaluate(() => localStorage.removeItem('attn-library'));
+    } catch (e) { log.push(`library-list: ${e.message.split('\n')[0]}`); }
+  }
   // the capture card on a web page
   if (!only || only.includes('card')) {
     await page.setViewportSize({ width: 1440, height: 900 });

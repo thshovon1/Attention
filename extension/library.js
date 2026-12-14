@@ -1,14 +1,19 @@
-// Library: every screenshot and recording in one place, grouped by day, with search, filters, multi-select and bulk actions.
-// Each item's card is built once and moved between views, so typing in the search box never rebuilds hundreds of thumbnails.
-import { $, $$, h, icon, keys, menu, toast, clock, MOD } from './ui.js';
+// Library: every screenshot and recording in one place, grouped by day, as a grid or a list, with search, views, sites,
+// multi-select and bulk actions. Each item's card is built once and moved between views, so typing in the search box never
+// rebuilds hundreds of thumbnails.
+import { $, $$, h, icon, keys, menu, toast, clock, ago, MOD } from './ui.js';
 import { initPalette } from './palette.js';
 import { DB, REC, RecStore, makeThumb } from './db.js';
 import { saveBlob } from './save.js';
 
-const DAY = 864e5, HOUR = 36e5;
+const DAY = 864e5, HOUR = 36e5, PREFS = 'attn-library';
 const grid = $('#grid'), q = $('#q');
 // items: id → { id, kind: 'shot' | 'rec', r: the stored record, el: its card, url: thumbnail object URL, head, hay: search text }
-const S = { items: new Map(), view: [], kind: 'all', pinned: false, site: '', terms: [], re: null, sel: new Set(), last: null, cur: null, packing: false, keep: {}, fmt: 'png', keys: {} };
+const S = { items: new Map(), view: [], show: 'all', site: '', terms: [], re: null, sel: new Set(), last: null, cur: null, packing: false,
+  keep: {}, fmt: 'png', keys: {}, sort: 'newest', layout: 'grid' };
+try { Object.assign(S, JSON.parse(localStorage.getItem(PREFS))); } catch { }
+// Hooks for the end-to-end tests (module scope is not global).
+Object.assign(globalThis, { DB, REC, S });
 
 /* ---------- what an item is ---------- */
 const isRec = it => it.kind === 'rec';
@@ -18,32 +23,55 @@ const urlOf = it => (isRec(it) ? it.r.page?.url : it.r.url) || '';
 const titleOf = it => (isRec(it) ? it.r.page?.title : it.r.title) || '';
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const site = it => hostOf(urlOf(it)) || (isRec(it) && it.r.mode === 'screen' ? 'Screen' : '');
+const siteLabel = s => s === 'Screen' ? 'Screen recordings' : s;
 const words = it => isRec(it) ? (it.r.transcript || []).map(p => p.text).join(' ') : (it.r.text || []).map(l => l.s).join(' ');
 const nameOf = it => it.r.name || (isRec(it) ? 'Recording' : 'Screenshot');
 const bytes = it => isRec(it) ? it.r.size || it.r.blob?.size || 0 : (it.r.src?.size || 0) + (it.r.thumb?.size || 0);
 const mb = n => n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 const pinWord = (list, on) => list.every(isRec) ? (on ? 'Don’t keep' : 'Keep') : (on ? 'Unpin' : 'Pin');
 
+// A site's letter mark, tinted by a hue taken from its name so each site keeps its colour.
+function fav(s) {
+  if (s === 'Screen') return h('i', { class: 'fav scr' }, icon('monitor'));
+  let hue = 0; for (const c of s) hue = (hue * 31 + c.charCodeAt(0)) % 360;
+  return h('i', { class: 'fav', style: `--fh:${hue}` }, s[0].toUpperCase());
+}
+const dayStart = t => new Date(t).setHours(0, 0, 0, 0);
+const time = t => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+// "2 min ago" today, "Yesterday, 18:20", "Fri, 15:30" this week, then the date.
+function when(t) {
+  const d = Math.round((dayStart(Date.now()) - dayStart(t)) / DAY), dt = new Date(t);
+  if (d === 0) return Date.now() - t < 6 * HOUR ? ago(t) : time(t);
+  if (d === 1) return `Yesterday, ${time(t)}`;
+  return `${dt.toLocaleDateString(undefined, d < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short', ...(dt.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })}, ${time(t)}`;
+}
+
 // When the hourly clean-up removes an item, from the retention chosen in Settings; null for pinned and kept items.
 function expiry(it) {
   const k = (isRec(it) ? S.keep.recKeep : S.keep.imgKeep) || 'day';
   if (kept(it) || k === 'never') return null;
-  if (k === 'close') return { text: 'Clears when Studio closes' };
+  if (k === 'close') return { short: 'On close', tip: 'Clears when Studio closes' };
   const left = it.r.created + (k === 'week' ? 7 : 1) * DAY - Date.now();
-  return left < HOUR ? { text: 'Clears soon', soon: true } : { text: left < DAY ? `Clears in ${Math.round(left / HOUR)} h` : `Clears in ${Math.round(left / DAY)} d` };
+  if (left < HOUR) return { short: 'Soon', tip: 'Clears within the hour', soon: true };
+  const short = left < DAY ? `${Math.round(left / HOUR)} h` : `${Math.round(left / DAY)} d`;
+  return { short, tip: `Clears in ${short}` };
 }
 
 /* ---------- cards ---------- */
-const act = (name, tip, ic, k) => h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': tip, tabIndex: -1, dataset: k ? { act: name, tip, keys: k } : { act: name, tip } }, icon(ic));
+const qa = (act, tip, ic, k) => h('button', { class: 'on-pic', type: 'button', 'aria-label': tip, tabIndex: -1, dataset: k ? { act, tip, keys: k } : { act, tip } }, icon(ic));
 function card(it) {
-  return h('article', { class: 'item' + (isRec(it) ? ' rec' : ''), tabIndex: -1, dataset: { id: it.id }, 'aria-selected': 'false' },
-    h('div', { class: 'thumb' }, isRec(it) && icon('film', 'i lg ph'), h('img', { alt: '', loading: 'lazy', decoding: 'async' }),
-      h('input', { type: 'checkbox', class: 'check', tabIndex: -1, 'aria-label': 'Select' }),
-      h('div', { class: 'acts glass' }, act('open', isRec(it) ? 'Open in the video editor' : 'Open in Studio', 'pencil', 'Enter'),
-        !isRec(it) && act('copy', 'Copy', 'copy', `${MOD} C`), act('download', 'Download', 'download'), act('pin', 'Pin', 'pin', 'P'), act('del', 'Delete', 'trash-2', 'Del')),
-      isRec(it) && h('span', { class: 'dur tnum' }, clock(it.r.duration || 0)),
-      h('span', { class: 'exp' })),
-    h('div', { class: 'cap' }, h('div', { class: 'title' }, icon('pin', 'i sm pin'), h('b', { class: 'name' })), h('small', { class: 'meta tnum' }), h('small', { class: 'hit' })));
+  const s = site(it);
+  return h('article', { class: 'item', tabIndex: -1, role: 'option', dataset: { id: it.id }, 'aria-selected': 'false' },
+    h('div', { class: 'thumb' }, isRec(it) && icon('film', 'i ph'), h('img', { alt: '', loading: 'lazy', decoding: 'async' }),
+      isRec(it) && h('span', { class: 'dur on-pic' }, icon('play'), h('span', {}, clock(it.r.duration || 0))),
+      h('span', { class: 'badge-pin on-pic' }, icon('pin'))),
+    h('input', { type: 'checkbox', class: 'ck', tabIndex: -1, 'aria-label': 'Select' }),
+    h('div', { class: 'qa' }, !isRec(it) && qa('copy', 'Copy', 'copy', `${MOD} C`), qa('download', 'Download', 'download'),
+      qa('pin', 'Pin', 'pin', 'P'), qa('more', 'More', 'ellipsis')),
+    h('div', { class: 'meta' }, h('div', { class: 'l1' }, icon('pin', 'i np'), h('b', { class: 'name' })),
+      h('div', { class: 'l2' }, s && [fav(s), h('span', { class: 'site' }, siteLabel(s)), h('em', {}, '·')], h('span', { class: 'when' }), h('span', { class: 'exp' })),
+      h('small', { class: 'hit' })),
+    h('div', { class: 'facts tnum' }, h('span', {}, isRec(it) ? clock(it.r.duration || 0) : `${it.r.w} × ${it.r.h}`), h('span', {}, mb(bytes(it)))));
 }
 // Words of the name that match the search, marked.
 const marked = text => S.re ? text.split(S.re).map((p, i) => i % 2 ? h('mark', {}, p) : p) : [text];
@@ -60,13 +88,13 @@ function hit(it) {
   return [];
 }
 function paint(it) {
-  const { el, r } = it, x = expiry(it), on = kept(it), pb = $('[data-act=pin]', el), word = pinWord([it], on);
+  const { el } = it, x = expiry(it), on = kept(it), pb = $('[data-act=pin]', el), word = pinWord([it], on), ex = $('.exp', el);
   el.classList.toggle('kept', on);
   $('.name', el).replaceChildren(...marked(nameOf(it)));
   $('.hit', el).replaceChildren(...hit(it));
-  $('.meta', el).textContent = [site(it), new Date(r.created).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
-    isRec(it) ? mb(bytes(it)) : `${r.w} × ${r.h}`].filter(Boolean).join(' · ');
-  const ex = $('.exp', el); ex.hidden = !x; ex.classList.toggle('soon', !!x?.soon); if (x) ex.replaceChildren(icon('hourglass', 'i sm'), x.text);
+  $('.when', el).textContent = when(it.r.created);
+  ex.hidden = !x; ex.classList.toggle('soon', !!x?.soon);
+  if (x) { ex.replaceChildren(icon('hourglass'), x.short); ex.dataset.tip = `${x.tip}. ${pinWord([it], false)} it to keep it.`; }
   pb.dataset.tip = word; pb.setAttribute('aria-label', word); pb.setAttribute('aria-pressed', String(on));
 }
 function setThumb(it) {
@@ -107,29 +135,42 @@ async function load() {
 }
 
 /* ---------- views ---------- */
-const dayStart = t => new Date(t).setHours(0, 0, 0, 0);
+const SHOWS = { all: ['All captures', ''], shots: ['Screenshots', '#shots'], recordings: ['Recordings', '#recordings'], pinned: ['Pinned', '#pinned'] };
+const SORTS = {
+  newest: ['Newest', (a, b) => b.r.created - a.r.created], oldest: ['Oldest', (a, b) => a.r.created - b.r.created],
+  largest: ['Largest', (a, b) => bytes(b) - bytes(a)], name: ['Name', (a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true })],
+};
+const inShow = (it, show) => show === 'all' || (show === 'pinned' ? kept(it) : (show === 'recordings') === isRec(it));
+const matches = it => inShow(it, S.show) && (!S.site || site(it) === S.site) && S.terms.every(t => it.hay.includes(t));
+// Sites with how many captures each, most first.
+function sites() {
+  const n = new Map();
+  for (const it of S.items.values()) { const s = site(it); if (s) n.set(s, (n.get(s) || 0) + 1); }
+  return [...n].sort((a, b) => b[1] - a[1]);
+}
 function dayLabel(k) {
   const d = Math.round((dayStart(Date.now()) - k) / DAY), dt = new Date(k);
   return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : dt.toLocaleDateString(undefined, d < 7 ? { weekday: 'long' }
     : { day: 'numeric', month: 'long', ...(dt.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
 }
-const matches = it => (S.kind === 'all' || (S.kind === 'recordings') === isRec(it)) && (!S.pinned || kept(it)) && (!S.site || site(it) === S.site)
-  && S.terms.every(t => it.hay.includes(t));
 let pass = 0;
 function render(upto) {
-  const run = ++pass, all = [...S.items.values()];
-  S.view = all.filter(matches);
+  const run = ++pass;
+  S.view = [...S.items.values()].filter(matches).sort(SORTS[S.sort][1]);
   grid.removeAttribute('aria-busy');
-  $('#count').textContent = S.view.length === all.length ? `${all.length} item${all.length === 1 ? '' : 's'}` : `${S.view.length} of ${all.length}`;
-  chips(); meter();
+  grid.classList.toggle('list', S.layout === 'list');
+  $('#title').textContent = S.site ? siteLabel(S.site) : SHOWS[S.show][0];
+  $('#count').textContent = S.view.length || '';
+  side();
   if (!S.view.length) { grid.replaceChildren(empty()); paintSel(); return; }
-  const days = new Map();
-  for (const it of S.view) { const k = dayStart(it.r.created); days.get(k)?.push(it) || days.set(k, [it]); }
+  // Newest and oldest group by day; size and name read better as one run.
+  const groups = new Map(), byDay = S.sort === 'newest' || S.sort === 'oldest';
+  for (const it of S.view) { const k = byDay ? dayStart(it.r.created) : 0; groups.get(k)?.push(it) || groups.set(k, [it]); }
   const queue = [];
-  grid.replaceChildren(...[...days].map(([k, list]) => {
-    const cards = h('div', { class: 'cards' });
+  grid.replaceChildren(...[...groups].map(([k, list]) => {
+    const cards = h('div', { class: 'cards', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': byDay ? dayLabel(k) : SHOWS[S.show][0] });
     list.forEach(it => queue.push([cards, it]));
-    return h('section', { class: 'day' }, h('h2', {}, dayLabel(k), h('small', { class: 'tnum' }, list.length)), cards);
+    return h('section', {}, byDay && h('h2', { class: 'grp' }, dayLabel(k), h('small', { class: 'tnum' }, list.length)), cards);
   }));
   if (!S.view.includes(S.cur)) roving(S.view[0]);
   // The first screenful (and the card asked for) at once, the rest a chunk per frame, so the page answers right away with hundreds of items.
@@ -149,59 +190,88 @@ const EMPTY = {
 };
 function empty() {
   const searching = S.terms.length || S.site, [ic, title, text] = searching ? ['search', S.terms.length ? `No matches for “${q.value.trim()}”` : 'Nothing from this site here',
-    'Search looks in names, page titles and addresses, the text in screenshots and what was said in recordings.'] : EMPTY[S.pinned ? 'pinned' : S.kind];
-  const capKeys = S.keys['capture-visible'] && h('p', { class: 'keys' }, 'Press ', keys(S.keys['capture-visible'].split('+')), ' on any page to capture it.');
+    'Search looks in names, page titles and addresses, the text in screenshots and what was said in recordings.'] : EMPTY[S.show];
   const btn = (label, ic, run, cls = 'btn') => h('button', { class: cls, type: 'button', onclick: run }, icon(ic), label);
-  const studio = id => chrome.runtime.sendMessage({ type: 'open', id }), recorder = () => chrome.tabs.create({ url: chrome.runtime.getURL('recorder.html') });
+  const capKeys = S.keys['capture-visible'] && h('p', {}, 'Press ', keys(S.keys['capture-visible'].split('+')), ' on any page to capture it.');
   return h('div', { class: 'empty' }, h('div', { class: 'art' }, icon(ic)), h('h3', {}, title), h('p', {}, text),
-    !searching && !S.pinned && S.kind !== 'recordings' && capKeys,
+    !searching && (S.show === 'all' || S.show === 'shots') && capKeys,
     h('div', { class: 'go' }, searching ? btn('Clear search and filters', 'x', () => { q.value = ''; setFilter({ site: '', terms: [] }); })
-      : S.pinned ? null
-        : S.kind === 'recordings' ? btn('Start recording', 'circle', recorder, 'btn rec')
-          : [S.kind === 'all' && btn('Record your screen', 'circle', recorder), btn('Import a picture', 'upload', () => studio('import'), 'btn ghost')]));
+      : S.show === 'pinned' ? null
+        : S.show === 'recordings' ? btn('Start recording', 'circle', recorder, 'btn rec')
+          : [S.show === 'all' && btn('Record your screen', 'circle', recorder), btn('Import a picture', 'upload', () => studio('import'), 'btn ghost')]));
 }
 
-/* ---------- filters ---------- */
-const HASH = { all: '', shots: '#shots', recordings: '#recordings' };
+/* ---------- sidebar and filters ---------- */
 function setFilter(patch, upto) {
   Object.assign(S, patch);
   S.re = S.terms.length ? new RegExp(`(${S.terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi') : null;
-  history.replaceState(null, '', (S.pinned && S.kind === 'all' ? '#pinned' : HASH[S.kind]) || location.pathname);
-  $$('#kind button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === S.kind)));
+  history.replaceState(null, '', SHOWS[S.show][1] || location.pathname);
   render(upto);
 }
 function fromHash() {
   const k = location.hash.slice(1), it = S.items.get(k);
-  if (it) { q.value = ''; setFilter({ kind: 'all', pinned: false, site: '', terms: [] }, it); focusItem(it); it.el.classList.add('flash'); return; }
-  setFilter({ kind: HASH[k] != null ? k : 'all', pinned: k === 'pinned' });
+  if (it) { q.value = ''; setFilter({ show: 'all', site: '', terms: [] }, it); focusItem(it); it.el.classList.add('flash'); return; }
+  setFilter({ show: SHOWS[k] ? k : 'all' });
 }
-function chips() {
-  const sites = new Map();
-  for (const it of S.items.values()) { const s = site(it); if (s) sites.set(s, (sites.get(s) || 0) + 1); }
-  const all = [...sites].sort((a, b) => b[1] - a[1]), top = all.slice(0, 4);
-  if (S.site && !top.some(([s]) => s === S.site)) top.push([S.site, sites.get(S.site) || 0]);
-  const chip = (label, on, run, ic, n) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(on), onclick: run }, ic && icon(ic), label, n != null && h('span', { class: 'n tnum' }, n));
-  const nKept = [...S.items.values()].filter(kept).length, more = all.filter(([s]) => !top.some(t => t[0] === s));
-  $('#chips').replaceChildren(...[S.items.size > 0 && chip(S.kind === 'recordings' ? 'Kept' : 'Pinned', S.pinned, () => setFilter({ pinned: !S.pinned }), 'pin', nKept),
-    top.length > 0 && h('span', { class: 'vr' }),
-    ...top.map(([s, n]) => chip(s, S.site === s, () => setFilter({ site: S.site === s ? '' : s }), s === 'Screen' ? 'monitor' : 'globe', n)),
-    more.length > 0 && h('button', { class: 'chip', type: 'button', onclick: e => menu(e.currentTarget, more.map(([s, n]) => ({ label: s, sub: String(n), run: () => setFilter({ site: s }) }))) },
-      `${more.length} more`, icon('chevron-down'))].filter(Boolean));
+const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify({ sort: S.sort, layout: S.layout })); } catch { } };
+// Counts per view, the sites present, storage used, and the toolbar's sort and layout.
+function side() {
+  const all = [...S.items.values()], ranked = sites(), top = ranked.slice(0, 6), more = ranked.slice(6);
+  for (const b of $$('#shows .it')) {
+    b.setAttribute('aria-current', String(b.dataset.show === S.show));
+    $('.n', b).textContent = all.filter(it => inShow(it, b.dataset.show)).length || '';
+  }
+  if (S.site && !top.some(([s]) => s === S.site)) top.push(ranked.find(([s]) => s === S.site) || [S.site, 0]);
+  const row = ([s, n]) => h('button', { class: 'it', type: 'button', 'aria-current': String(S.site === s), onclick: () => setFilter({ site: S.site === s ? '' : s }) },
+    fav(s), h('span', { class: 'lbl' }, siteLabel(s)), h('span', { class: 'n tnum' }, n));
+  $('#sites-h').hidden = !top.length;
+  $('#sites').replaceChildren(...top.map(row), more.length > 0 && h('button', { class: 'it', type: 'button', 'aria-haspopup': 'menu',
+    onclick: e => menu(e.currentTarget, more.filter(([s]) => s !== S.site).map(([s, n]) => ({ label: siteLabel(s), sub: String(n), run: () => setFilter({ site: s }) }))) },
+  icon('ellipsis'), h('span', { class: 'lbl' }, `${more.length} more`)));
+  meter(all);
+  $('#sort span').textContent = SORTS[S.sort][0]; $('#sort').setAttribute('aria-label', `Sort: ${SORTS[S.sort][0]}`);
+  $$('#layout button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layout === S.layout)));
 }
-// How much the library takes in this browser, split between screenshots and recordings.
-function meter() {
+// How much the library takes in this browser, against the space Chrome allows the extension.
+async function meter(all) {
   let shots = 0, recs = 0;
-  for (const it of S.items.values()) isRec(it) ? recs += bytes(it) : shots += bytes(it);
-  const m = $('#meter'), all = shots + recs;
-  m.hidden = !all; if (!all) return;
-  m.style.setProperty('--a', shots / all); $('.tnum', m).textContent = mb(all);
-  m.dataset.tip = `Screenshots ${mb(shots)} · Recordings ${mb(recs)}`; m.setAttribute('aria-label', `Storage used: ${mb(all)}. ${m.dataset.tip}`);
+  for (const it of all) isRec(it) ? recs += bytes(it) : shots += bytes(it);
+  const b = $('#store'), used = shots + recs;
+  b.hidden = !used; if (!used) return;
+  $('#used').textContent = mb(used);
+  b.dataset.tip = `Screenshots ${mb(shots)} · Recordings ${mb(recs)}`;
+  const { quota } = await navigator.storage.estimate().catch(() => ({}));
+  if (quota) $('#quota').value = Math.max(.01, used / quota);
 }
 let typing = 0;
 q.addEventListener('input', () => { cancelAnimationFrame(typing); typing = requestAnimationFrame(() => setFilter({ terms: q.value.toLowerCase().split(/\s+/).filter(Boolean) })); });
-$('#kind').onclick = e => { const b = e.target.closest('button'); if (b) setFilter({ kind: b.dataset.k }); };
-$('#meter').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('options.html#storage') });
+$('#shows').onclick = e => { const b = e.target.closest('[data-show]'); if (b) setFilter({ show: b.dataset.show, site: '' }); };
+const setLayout = layout => { if (layout === S.layout) return; S.layout = layout; savePrefs(); render(S.cur); };
+const setSort = sort => { S.sort = sort; savePrefs(); render(); };
+$('#layout').onclick = e => { const b = e.target.closest('[data-layout]'); if (b) setLayout(b.dataset.layout); };
+$('#sort').onclick = e => menu(e.currentTarget, Object.entries(SORTS).map(([k, [label]]) => ({ label, checked: S.sort === k, run: () => setSort(k) })));
+$('#store').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('options.html#storage') });
 addEventListener('hashchange', fromHash);
+
+/* ---------- new captures ---------- */
+const recorder = () => chrome.tabs.create({ url: chrome.runtime.getURL('recorder.html') });
+const studio = id => chrome.runtime.sendMessage({ type: 'open', id });
+// The Library is an extension page, so a capture is taken of the web page used most recently in this window, brought to the front.
+async function capture(mode) {
+  const [tab] = (await chrome.tabs.query({ currentWindow: true })).filter(t => /^(https?|file):/.test(t.url || '')).sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+  if (!tab) return toast('Open a web page in this window first, then capture it from here.', { tone: 'err' });
+  await chrome.tabs.update(tab.id, { active: true });
+  chrome.runtime.sendMessage({ type: 'capture', mode });
+}
+const shortcut = name => S.keys[name]?.split('+').join(' ');
+$('#new').onclick = () => capture('visible');
+$('#new-more').onclick = e => menu(e.currentTarget, [
+  { label: 'Visible area', icon: 'monitor', keys: shortcut('capture-visible'), run: () => capture('visible') },
+  { label: 'Full page', icon: 'file-image', keys: shortcut('capture-full'), run: () => capture('full') },
+  { label: 'Select an area', icon: 'square-dashed-mouse-pointer', keys: shortcut('capture-region'), run: () => capture('region') },
+  { label: 'An element', icon: 'mouse-pointer-click', keys: shortcut('capture-element'), run: () => capture('element') },
+  'sep', { label: 'Record the screen', icon: 'circle', run: recorder }, { label: 'Import a picture', icon: 'upload', run: () => studio('import') },
+], { end: true });
 
 /* ---------- focus and selection ---------- */
 function roving(it) { if (S.cur?.el) S.cur.el.tabIndex = -1; S.cur = it || null; if (it) it.el.tabIndex = 0; }
@@ -227,27 +297,33 @@ function select(it, range) {
   else if (!S.sel.delete(it.id)) S.sel.add(it.id);
   S.last = it; paintSel();
 }
+const selectAll = () => { S.view.forEach(o => S.sel.add(o.id)); paintSel(); };
 function clearSel() { S.sel.clear(); paintSel(); }
+// The system share sheet takes files on Windows, macOS and ChromeOS; elsewhere Share is left out.
+const canShare = !!navigator.canShare?.({ files: [new File([], 'x.png', { type: 'image/png' })] });
 function paintSel() {
   for (const it of S.items.values()) {
-    const on = S.sel.has(it.id); it.el.classList.toggle('on', on); it.el.setAttribute('aria-selected', String(on)); $('.check', it.el).checked = on;
+    const on = S.sel.has(it.id); it.el.classList.toggle('on', on); it.el.setAttribute('aria-selected', String(on)); $('.ck', it.el).checked = on;
   }
   grid.classList.toggle('selecting', S.sel.size > 0);
   const list = selected(), bar = $('#selbar'), on = list.length > 0 && list.every(kept);
   bar.hidden = !list.length;
   if (!list.length) return;
-  const btn = (label, ic, run, cls = '') => h('button', { class: 'btn ghost sm ' + cls, type: 'button', onclick: run }, icon(ic), label);
-  bar.replaceChildren(h('span', { class: 'n tnum' }, `${list.length} selected`), h('span', { class: 'vr' }),
+  const btn = (label, ic, run, cls = '') => h('button', { class: 'btn ghost sm ' + cls, type: 'button', onclick: run }, icon(ic, 'i sm'), label);
+  bar.replaceChildren(h('span', { class: 'n tnum' }, `${list.length} selected`),
+    h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': 'Clear selection', dataset: { tip: 'Clear selection', keys: 'Esc' }, onclick: clearSel }, icon('x', 'i sm')),
+    h('span', { class: 'vr' }),
+    list.length === 1 && !isRec(list[0]) && btn('Copy', 'copy', () => copy(list[0])),
     S.packing ? h('span', { class: 'packing' }, h('span', { class: 'spin' }), 'Packing…') : btn(list.length > 1 ? 'Download ZIP' : 'Download', 'download', () => download(list)),
     btn(pinWord(list, on), on ? 'pin-off' : 'pin', () => pin(list, !on)),
-    btn('Delete', 'trash-2', () => remove(list), 'danger'), h('span', { class: 'vr' }),
-    h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': 'Clear selection', dataset: { tip: 'Clear selection', keys: 'Esc' }, onclick: clearSel }, icon('x')));
+    canShare && btn('Share', 'share-2', () => share(list)),
+    h('span', { class: 'vr' }), btn('Delete', 'trash-2', () => remove(list), 'danger'));
 }
 
 /* ---------- actions ---------- */
 const look = () => import('./look.js').then(m => m.LOOK);
 const FMT = { png: ['image/png', 'png'], jpeg: ['image/jpeg', 'jpg'], webp: ['image/webp', 'webp'] };
-const open = it => isRec(it) ? chrome.tabs.create({ url: chrome.runtime.getURL('editor.html#' + it.id) }) : chrome.runtime.sendMessage({ type: 'open', id: it.id });
+const open = it => isRec(it) ? chrome.tabs.create({ url: chrome.runtime.getURL('editor.html#' + it.id) }) : studio(it.id);
 async function copy(it) {
   try {
     // The picture is passed as a promise so the copy keeps the click's permission while it is being made.
@@ -265,22 +341,32 @@ async function fileOf(it) {
   const [type, ext] = FMT[S.fmt] || FMT.png;
   return [await (await look()).finished(it.r, type), `${nameOf(it)}.${ext}`];
 }
+// Files for a ZIP or the share sheet: names made safe for every system and unique within the set.
+async function files(list) {
+  const seen = new Map(), out = [];
+  for (const it of list) {
+    const [blob, name] = await fileOf(it), clean = name.replace(/[\\/:*?"<>|]+/g, '-'), n = (seen.get(clean.toLowerCase()) || 0) + 1;
+    seen.set(clean.toLowerCase(), n);
+    out.push([blob, n > 1 ? clean.replace(/(\.\w+)$/, ` (${n})$1`) : clean]);
+  }
+  return out;
+}
 async function download(list) {
   if (list.length === 1) { const [blob, name] = await fileOf(list[0]); return saveBlob(blob, name); }
   S.packing = true; paintSel();
   try {
-    const { makeZip } = await import('./zip.js'), seen = new Map(), files = [];
-    for (const it of list) {
-      const [blob, name] = await fileOf(it), clean = name.replace(/[\\/:*?"<>|]+/g, '-'), n = (seen.get(clean.toLowerCase()) || 0) + 1;
-      seen.set(clean.toLowerCase(), n);
-      files.push({ name: n > 1 ? clean.replace(/(\.\w+)$/, ` (${n})$1`) : clean, data: new Uint8Array(await blob.arrayBuffer()) });
-    }
-    await saveBlob(makeZip(files), `Attention ${new Date().toISOString().slice(0, 10)}.zip`);
+    const { makeZip } = await import('./zip.js');
+    const entries = await Promise.all((await files(list)).map(async ([blob, name]) => ({ name, data: new Uint8Array(await blob.arrayBuffer()) })));
+    await saveBlob(makeZip(entries), `Attention ${new Date().toISOString().slice(0, 10)}.zip`);
   } finally { S.packing = false; paintSel(); }
+}
+async function share(list) {
+  try { await navigator.share({ files: (await files(list)).map(([blob, name]) => new File([blob], name, { type: blob.type })) }); }
+  catch (e) { if (e.name !== 'AbortError') toast('These files can’t be shared from here. Download them instead.', { tone: 'err' }); }
 }
 async function pin(list, on = !list.every(kept)) {
   await Promise.all(list.map(it => update(it, r => { if (isRec(it)) r.keep = on; else r.pinned = on; })));
-  if (S.pinned) render(); else { chips(); paintSel(); }
+  if (S.show === 'pinned') render(); else { side(); paintSel(); }
 }
 // Deleting is immediate; Undo puts the records back (their files stay readable while this page holds them).
 async function remove(list) {
@@ -306,9 +392,8 @@ function rename(it) {
   field.onblur = () => end(true);
   b.replaceWith(field); field.select();
 }
-const ACT = { open, copy, download: it => download([it]), pin: it => pin([it]), del: it => remove(S.sel.has(it.id) ? selected() : [it]) };
 function more(it) {
-  menu($('.acts', it.el), [
+  menu($('[data-act=more]', it.el), [
     { label: isRec(it) ? 'Open in the video editor' : 'Open in Studio', icon: 'pencil', keys: 'Enter', run: () => open(it) },
     isRec(it) ? { label: 'Copy transcript', icon: 'captions', disabled: !it.r.transcript?.length, run: () => copyTranscript(it) } : { label: 'Copy', icon: 'copy', keys: `${MOD} C`, run: () => copy(it) },
     { label: 'Download', icon: 'download', run: () => download([it]) },
@@ -318,6 +403,7 @@ function more(it) {
     'sep', { label: 'Delete', icon: 'trash-2', keys: 'Del', danger: true, run: () => ACT.del(it) },
   ], { end: true });
 }
+const ACT = { open, copy, more, download: it => download([it]), pin: it => pin([it]), del: it => remove(S.sel.has(it.id) ? selected() : [it]) };
 
 /* ---------- pointer ---------- */
 grid.addEventListener('click', e => {
@@ -326,22 +412,22 @@ grid.addEventListener('click', e => {
   roving(it);
   const a = e.target.closest('[data-act]')?.dataset.act;
   if (a) ACT[a](it);
-  else if (e.target.matches('.check') || S.sel.size || e.shiftKey || e.ctrlKey || e.metaKey) select(it, e.shiftKey);
+  else if (e.target.matches('.ck') || S.sel.size || e.shiftKey || e.ctrlKey || e.metaKey) select(it, e.shiftKey);
   else open(it);
 });
 grid.addEventListener('contextmenu', e => { const el = e.target.closest('.item'); if (!el || e.target.matches('input')) return; e.preventDefault(); const it = S.items.get(el.dataset.id); focusItem(it); more(it); });
 // Recordings preview under the pointer: moving across the picture scrubs through the video.
 grid.addEventListener('pointermove', e => {
-  const t = e.target.closest('.item.rec .thumb'), it = t && S.items.get(t.parentElement.dataset.id);
-  if (!it || e.target.closest('.acts, .check')) return;
+  const t = e.target.closest('.item .thumb'), it = t && S.items.get(t.parentElement.dataset.id);
+  if (!it || !isRec(it) || S.layout === 'list') return;
   let v = $('video', t);
   if (!v) {
     v = h('video', { muted: true, preload: 'auto', src: URL.createObjectURL(it.r.blob), onseeked: () => { v.classList.add('on'); if (v.want != null && Math.abs(v.currentTime - v.want) > .05) v.currentTime = v.want; } });
     t.append(v, h('i', { class: 'scrub' }));
-    t.addEventListener('pointerleave', () => { URL.revokeObjectURL(v.src); v.remove(); $('.scrub', t)?.remove(); $('.dur', t).textContent = clock(it.r.duration || 0); }, { once: true });
+    t.addEventListener('pointerleave', () => { URL.revokeObjectURL(v.src); v.remove(); $('.scrub', t)?.remove(); $('.dur span', t).textContent = clock(it.r.duration || 0); }, { once: true });
   }
   const x = Math.min(1, Math.max(0, (e.clientX - t.getBoundingClientRect().left) / t.clientWidth));
-  v.want = x * (it.r.duration || 0); t.style.setProperty('--x', x); $('.dur', t).textContent = clock(v.want);
+  v.want = x * (it.r.duration || 0); t.style.setProperty('--x', x); $('.dur span', t).textContent = clock(v.want);
   if (!v.seeking) v.currentTime = v.want;
 });
 
@@ -354,10 +440,10 @@ addEventListener('keydown', e => {
     else if (k === 'Escape' && q.value) { e.preventDefault(); q.value = ''; setFilter({ terms: [] }); }
     return;
   }
-  if (e.target.matches('input:not(.check), textarea, select') || $('dialog[open], .menu:popover-open')) return;
+  if (e.target.matches('input:not(.ck), textarea, select') || $('dialog[open], .menu:popover-open')) return;
   const it = current(), i = S.view.indexOf(it);
   if (k === '/') q.focus();
-  else if (mod && k.toLowerCase() === 'a') { S.view.forEach(o => S.sel.add(o.id)); paintSel(); }
+  else if (mod && k.toLowerCase() === 'a') selectAll();
   else if (k === 'Escape' && S.sel.size) clearSel();
   else if (!it) { if (!/^Arrow|^Home$|^End$/.test(k) || !S.view.length) return; focusItem(S.cur || S.view[0]); }
   else if (k === 'Enter') open(it);
@@ -409,29 +495,31 @@ async function smartNames() {
 
 /* ---------- start ---------- */
 chrome.commands.getAll().then(cs => { for (const c of cs) S.keys[c.name] = c.shortcut; }).catch(() => { });
-$('#qk').replaceChildren(...keys(MOD, 'F'));
+Object.assign($('.search').dataset, { tip: 'Search', keys: `${MOD} F` });
 initPalette({
-  trigger: '#end', triggerClass: 'icon-only',
+  trigger: '#brand-end', triggerClass: 'icon-only',
   actions: () => {
-    const list = selected(), on = list.length > 0 && list.every(kept), n = new Map();
-    for (const it of S.items.values()) if (site(it)) n.set(site(it), (n.get(site(it)) || 0) + 1);
-    const sites = [...n.keys()].sort((a, b) => n.get(b) - n.get(a)).slice(0, 8);
+    const list = selected(), on = list.length > 0 && list.every(kept);
     return [
       { id: 'lib-search', title: 'Search the library', group: 'Library', icon: 'search', keys: [MOD, 'F'], kw: 'find text transcript', run: () => q.focus() },
-      { id: 'lib-all', title: 'Show everything', group: 'Library', icon: 'layout-grid', hidden: S.kind === 'all' && !S.pinned && !S.site && !S.terms.length,
-        run: () => { q.value = ''; setFilter({ kind: 'all', pinned: false, site: '', terms: [] }); } },
-      { id: 'lib-select', title: 'Select all', group: 'Library', icon: 'square-stack', keys: [MOD, 'A'], hidden: !S.view.length, run: () => { S.view.forEach(o => S.sel.add(o.id)); paintSel(); } },
+      { id: 'lib-all', title: 'Show everything', group: 'Library', icon: 'layout-grid', hidden: S.show === 'all' && !S.site && !S.terms.length,
+        run: () => { q.value = ''; setFilter({ show: 'all', site: '', terms: [] }); } },
+      { id: 'lib-layout', title: S.layout === 'grid' ? 'Show as a list' : 'Show as a grid', group: 'Library', icon: S.layout === 'grid' ? 'layout-list' : 'layout-grid',
+        kw: 'view rows tiles layout', run: () => setLayout(S.layout === 'grid' ? 'list' : 'grid') },
+      ...Object.entries(SORTS).filter(([k]) => k !== S.sort).map(([k, [label]]) => ({ id: 'lib-sort-' + k, title: `Sort by ${label.toLowerCase()}`, group: 'Library',
+        icon: 'arrow-down-up', kw: 'order', run: () => setSort(k) })),
+      { id: 'lib-select', title: 'Select all', group: 'Library', icon: 'square-stack', keys: [MOD, 'A'], hidden: !S.view.length, run: selectAll },
       { id: 'lib-dl', title: list.length > 1 ? `Download ${list.length} items as a ZIP` : 'Download the selected item', group: 'Library', icon: 'download', hidden: !list.length, run: () => download(list) },
       { id: 'lib-pin', title: `${pinWord(list, on)} ${list.length} selected`, group: 'Library', icon: 'pin', hidden: !list.length, run: () => pin(list, !on) },
       { id: 'lib-del', title: `Delete ${list.length} selected`, group: 'Library', icon: 'trash-2', hidden: !list.length, run: () => remove(list) },
-      ...sites.map(s => ({ id: 'lib-site-' + s, title: s === 'Screen' ? 'Show screen recordings' : `Show captures from ${s}`, group: 'Library', icon: s === 'Screen' ? 'monitor' : 'globe',
-        kw: 'site domain filter', transient: true, run: () => setFilter({ site: s }) })),
+      ...sites().slice(0, 8).map(([s]) => ({ id: 'lib-site-' + s, title: s === 'Screen' ? 'Show screen recordings' : `Show captures from ${s}`, group: 'Library',
+        icon: s === 'Screen' ? 'monitor' : 'globe', kw: 'site domain filter', transient: true, run: () => setFilter({ site: s }) })),
     ];
   },
 });
 await load(); fromHash();
 (window.requestIdleCallback || setTimeout)(() => smartNames().catch(() => { }), { timeout: 4000 });
-// Captures taken in other tabs show up when you come back; expiry times stay current.
+// Captures taken in other tabs show up when you come back; times and expiry stay current.
 addEventListener('visibilitychange', async () => { if (!document.hidden) { await load(); render(); } });
 setInterval(() => S.view.forEach(it => it.el.isConnected && paint(it)), 60000);
 chrome.storage.onChanged.addListener((c, area) => {
@@ -440,6 +528,3 @@ chrome.storage.onChanged.addListener((c, area) => {
   if (c.shotFmt) S.fmt = c.shotFmt.newValue || 'png';
 });
 addEventListener('pagehide', () => S.items.forEach(it => it.url && URL.revokeObjectURL(it.url)));
-
-// Hooks for the end-to-end tests (module scope is not global).
-Object.assign(globalThis, { DB, REC, S });

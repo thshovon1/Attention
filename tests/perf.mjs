@@ -21,7 +21,7 @@ function staticGraph(file, seen = new Set()) {
   for (const r of refs) staticGraph(path.resolve(dir, r.replace(/^\//, './')), seen);
   return seen;
 }
-const pages = ['popup', 'studio', 'editor', 'recorder', 'recordings', 'options', 'help'];
+const pages = ['popup', 'studio', 'editor', 'recorder', 'library', 'options', 'help'];
 const bytes = {};
 for (const p of pages) {
   const files = [...staticGraph(path.join(ext, p + '.html'))];
@@ -56,7 +56,7 @@ T.captureVisibleMs = await capture('visible', 'http://127.0.0.1:8765/long.html?n
 T.captureFullPageMs = await capture('full', 'http://127.0.0.1:8765/long.html?n=30');
 
 // a recording for the editor
-await page.goto(url('recordings.html'));
+await page.goto(url('library.html'));
 await page.evaluate(async () => {
   const c = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }), g = c.getContext('2d'), st = c.captureStream(30);
   const rec = new MediaRecorder(st, { mimeType: 'video/webm;codecs=vp8' }), parts = []; rec.ondataavailable = e => parts.push(e.data);

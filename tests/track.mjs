@@ -6,7 +6,7 @@ const ctx = await chromium.launchPersistentContext('', { headless: true, channel
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
 const id = sw.url().split('/')[2], page = ctx.pages()[0], errs = [], R = {};
 page.on('pageerror', e => errs.push(e.message));
-await page.goto(`chrome-extension://${id}/recordings.html`);
+await page.goto(`chrome-extension://${id}/library.html`);
 // 5 s: a page of text with a dark box holding an email; everything scrolls up 180 px between 1.5 s and 3 s
 await page.evaluate(async () => {
   const W = 640, H = 360, c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d');
