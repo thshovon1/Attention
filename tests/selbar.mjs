@@ -14,7 +14,7 @@ await page.mouse.move(sb[0] + 300, sb[1] + 300); await page.mouse.down(); await 
 const bar = () => page.evaluate(() => { const b = document.querySelector('#selbar'); if (b.hidden) return null; const r = b.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; });
 let b = await bar(); R.appears = !!b && b.bottom <= sb[1] + 300 && b.left < sb[0] + 600 && b.right > sb[0] + 300;
 if (shots) await page.screenshot({ path: `${shots}/selbar.png` });
-const sel = () => page.evaluate(() => ({ color: S.sel?.color, w: S.sel?.w, n: S.cur.annotations.length, idx: S.cur.annotations.indexOf(S.sel), panelColor: document.querySelector('#panel input[type=color]')?.value }));
+const sel = () => page.evaluate(() => ({ color: S.sel?.color, w: S.sel?.w, n: S.cur.annotations.length, idx: S.cur.annotations.indexOf(S.sel), panelColor: document.querySelector('#inspector input[type=color]')?.value }));
 await page.click('#selbar [data-c="#0a84ff"]'); R.colour = (await sel()).color === '#0a84ff';
 R.panelInSync = (await sel()).panelColor === '#0a84ff';
 await page.click('#selbar [data-w="8"]'); R.thick = (await sel()).w === 8;

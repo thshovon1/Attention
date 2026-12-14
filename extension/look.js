@@ -5,7 +5,7 @@ export const LOOK = (() => {
     // Plain by default: the screenshot exactly as captured. The colors below only matter once you pick a backdrop in Studio.
     pad: [0, 0, 0, 0], link: true, ratio: 'auto', size: 100, radius: 0, bdRadius: 0, shadow: 0, shadowKind: 'none', shadowColor: '#000000',
     border: 0, borderColor: '#ffffff', mockup: 'none', mockTitle: '', crop: null,
-    bg: { type: 'none', c1: '#118AB2', c2: '#06D6A0', angle: 135, color: '#073B4C', blur: 40, wall: 'aurora' },
+    bg: { type: 'none', c1: '#118AB2', c2: '#06D6A0', angle: 135, color: '#073B4C', blur: 40, wall: 'glacier' },
     brand: { text: '', pos: 'br', opacity: 70, size: 100 }
   });
   const merge = (d, x) => ({ ...d, ...(x || {}), bg: { ...d.bg, ...((x || {}).bg || {}) }, brand: { ...d.brand, ...((x || {}).brand || {}) } });
@@ -13,10 +13,10 @@ export const LOOK = (() => {
   const PRESETS = {
     plain: { name: 'Plain', s: { pad: [0, 0, 0, 0], radius: 0, shadow: 0, shadowKind: 'none', mockup: 'none', border: 0, ratio: 'auto', size: 100, bdRadius: 0, bg: { type: 'none' } } },
     clean: { name: 'Clean', s: { pad: [48, 48, 48, 48], radius: 10, shadow: 30, shadowKind: 'soft', mockup: 'none', bg: { type: 'solid', color: '#f4f1ea' } } },
-    gradient: { name: 'Gradient', s: { pad: [64, 64, 64, 64], radius: 14, shadow: 40, shadowKind: 'soft', mockup: 'browser-light', bg: { type: 'gradient', c1: '#7c5cff', c2: '#1fb6ff', angle: 135 } } },
+    gradient: { name: 'Gradient', s: { pad: [64, 64, 64, 64], radius: 14, shadow: 40, shadowKind: 'soft', mockup: 'browser-light', bg: { type: 'gradient', c1: '#3a6fd8', c2: '#6fd1e0', angle: 135 } } },
     dark: { name: 'Dark window', s: { pad: [56, 56, 56, 56], radius: 12, shadow: 50, shadowKind: 'medium', mockup: 'window-dark', bg: { type: 'solid', color: '#15171c' } } },
-    wall: { name: 'Wallpaper', s: { pad: [80, 80, 80, 80], radius: 14, shadow: 60, shadowKind: 'soft', mockup: 'browser-dark', bg: { type: 'wall', wall: 'aurora' } } },
-    phone: { name: 'Phone', s: { pad: [70, 70, 70, 70], radius: 14, shadow: 50, shadowKind: 'soft', mockup: 'phone', bg: { type: 'wall', wall: 'peach' } } },
+    wall: { name: 'Wallpaper', s: { pad: [72, 72, 72, 72], radius: 12, shadow: 50, shadowKind: 'soft', mockup: 'none', bg: { type: 'wall', wall: 'glacier' } } },
+    phone: { name: 'Phone', s: { pad: [70, 70, 70, 70], radius: 14, shadow: 50, shadowKind: 'soft', mockup: 'phone', bg: { type: 'wall', wall: 'sand' } } },
   };
   const preset = id => merge(DEF(), PRESETS[id] ? PRESETS[id].s : PRESETS.plain.s);
   // Settings saved by older versions have no shadow style: they keep the soft shadow they always had.

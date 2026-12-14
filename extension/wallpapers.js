@@ -18,7 +18,18 @@ export const WALL = (() => {
       c.lineTo(W, H); c.closePath(); c.fillStyle = col; c.fill();
     });
   }
+  // Calm wallpapers: a soft diagonal gradient lit from the top left, with a little grain so big exports don't band.
+  const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
+  const calm = (name, c1, c2) => ({ name, calm: true, draw(c, W, H) {
+    const a = 155 * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), r = (Math.abs(W * dx) + Math.abs(H * dy)) / 2, m = Math.max(W, H);
+    c.fillStyle = lin(c, W / 2 - dx * r, H / 2 - dy * r, W / 2 + dx * r, H / 2 + dy * r, [[0, c1], [1, c2]]); c.fillRect(0, 0, W, H);
+    glow(c, W * .12, 0, m * .7, rgba(c1, .75)); glow(c, W, H, m * .6, rgba(c2, .6)); grain(c, W, H, 5, 3);
+  } });
   const D = {
+    glacier: calm('Glacier', '#e4ecf4', '#9fb4ca'), graphite: calm('Graphite', '#5b6270', '#24272e'), sand: calm('Sand', '#f2e8da', '#d2bea2'),
+    sage: calm('Sage', '#dfe6d8', '#a4b597'), lilac: calm('Dusk', '#c9c3d6', '#6f6a86'), linen: calm('Paper', '#f6f6f4', '#e2e2de'),
+    obsidian: calm('Obsidian', '#2a2d33', '#0c0d10'), fog: calm('Fog', '#eef0f2', '#c9ced5'), clay: calm('Clay', '#e9cfc0', '#b98a72'),
+    moss: calm('Moss', '#a9b6a0', '#4f5f4a'), midnight: calm('Night', '#2b3a52', '#121a26'),
     aurora: { name: 'Aurora', draw(c, W, H) {
       c.fillStyle = lin(c, 0, 0, 0, H, [[0, '#0b1026'], [1, '#141a3a']]); c.fillRect(0, 0, W, H); const m = Math.max(W, H);
       c.globalCompositeOperation = 'screen';
@@ -128,11 +139,11 @@ export const WALL = (() => {
   function render(id, W, H) {
     W = Math.max(1, Math.round(W)); H = Math.max(1, Math.round(H));
     const k = id + W + 'x' + H; if (cache.has(k)) return cache.get(k);
-    const d = D[id] || D.aurora, c = new OffscreenCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true });
+    const d = D[id] || D.glacier, c = new OffscreenCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true });
     d.draw(g, W, H);
     if (cache.size > 12) cache.delete(cache.keys().next().value);
     cache.set(k, c); return c;
   }
-  const list = () => Object.entries(D).map(([id, d]) => ({ id, name: d.name }));
+  const list = () => Object.entries(D).map(([id, d]) => ({ id, name: d.name, calm: !!d.calm }));
   return { render, list };
 })();

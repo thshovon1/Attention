@@ -85,7 +85,7 @@ async function openTime(p, ready, size) {
   return { firstPaintMs: med(fcp.filter(Number.isFinite)), readyMs: med(rdy), longTasksMs: med(longt) };
 }
 T.popup = await openTime('popup.html', () => document.querySelector('#recent img')?.complete && document.querySelector('#count').textContent, { width: 360, height: 600 });
-T.studio = await openTime('studio.html', () => { const c = document.querySelector('#cv'); return c && !c.hidden && c.width > 0 && document.querySelector('#strip img, #strip canvas'); });
+T.studio = await openTime('studio.html', () => { const c = document.querySelector('#cv'); return c && !c.hidden && c.width > 0 && document.querySelector('#shots img'); });
 T.editor = await openTime('editor.html#perfrec', () => document.querySelector('#load')?.hidden === true);
 T.options = await openTime('options.html', () => document.querySelector('#keys')?.children.length > 0);
 
