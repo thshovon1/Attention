@@ -15,6 +15,8 @@ const probe = async blob => { const b = await createImageBitmap(blob), c = new O
   const a = (x, y) => g.getImageData(x, y, 1, 1).data[3]; return { w: b.width, h: b.height, corner: a(0, 0), centre: a(b.width >> 1, b.height >> 1), edge: a(2, b.height >> 1) }; };
 const setStyle = s => sw.evaluate(s => s ? chrome.storage.local.set({ capStyle: s }) : chrome.storage.local.remove('capStyle'), s);
 
+process.on('uncaughtException', e => { console.log(JSON.stringify({ ...R, errs, failed: String(e.message).split('\n')[0] }, null, 1)); process.exit(1); });
+process.on('unhandledRejection', e => { console.log(JSON.stringify({ ...R, errs, failed: String(e?.message).split('\n')[0] }, null, 1)); process.exit(1); });
 await page.goto('http://127.0.0.1:8765/long.html?n=10'); await page.bringToFront(); await wait(300);
 // Captures the visible area; returns the stored frame and what reached the clipboard.
 async function capture() {
@@ -69,11 +71,11 @@ await slide('#capRadius', 20); await opt.waitForTimeout(300); R.afterRadius = (a
 await slide('#capPad', 24); await opt.waitForTimeout(300); R.afterPad = (await stored())?.pad;
 R.bgShownWithPad = await opt.evaluate(() => !document.querySelector('#capBgRow').hidden);
 await opt.click('#capBgRow [data-bg="white"]'); await opt.waitForTimeout(300); R.afterBg = (await stored())?.bg?.type;
-await opt.click('#capOriginal'); await opt.waitForTimeout(300); const o = await stored();
+await opt.click('label:has(#capOriginal) .toggle'); await opt.waitForTimeout(300); const o = await stored();
 R.original = o && { radius: o.radius, pad: o.pad, bg: o.bg.type };
 R.settingsOk = R.bgHiddenAtZero && R.afterRadius === 20 && R.afterPad?.join() === '24,24,24,24' && R.bgShownWithPad && R.afterBg === 'solid'
   && R.original?.radius === 0 && R.original.pad.every(p => p === 0) && R.original.bg === 'none';
-await opt.click('#capOriginal'); await opt.waitForTimeout(300); R.backOn = (await stored())?.radius > 0;
+await opt.click('label:has(#capOriginal) .toggle'); await opt.waitForTimeout(300); R.backOn = (await stored())?.radius > 0;
 
 // 7. the style survives a restart of the extension (its service worker and every page) and is used afterwards
 await setStyle({ radius: 8, pad: [40, 40, 40, 40] });

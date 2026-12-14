@@ -13,6 +13,8 @@ async function shot(winId) {
   const blob = await (await fetch(d)).blob();
   return { blob, bmp: await createImageBitmap(blob) };
 }
+// The accent hue for the overlays. Scripting can't pass undefined, so this is always a number.
+const hueOf = ui => Number.isFinite(ui?.accent) ? ui.accent : 238;
 const run = (tabId, func, args = []) => chrome.scripting.executeScript({ target: { tabId }, func, args }).then(r => r[0].result);
 const inject = tabId => chrome.scripting.executeScript({ target: { tabId }, files: ['tools.js'] });
 
@@ -568,7 +570,7 @@ function isolateEl(on) {
   document.documentElement.append(st);
 }
 async function capElement(tab, ui) {
-  const r = await run(tab.id, pickElement, [ui.accent]);
+  const r = await run(tab.id, pickElement, [hueOf(ui)]);
   return r ? capElementAt(tab, r) : null;
 }
 // Runs in the page: finds an element again by its path, marks it like the picker does, returns its box.
@@ -670,7 +672,7 @@ async function capResponsive(tab) {
 /* ---------- scroll-and-stitch, for scrolling panels and when the native path isn't available ---------- */
 // Drag to select, then capture it. The area is remembered for this tab (in document coordinates) for "Same area again".
 async function capRegion(tab, ui) {
-  const r = await run(tab.id, pickRegion, [false, ui.accent]);
+  const r = await run(tab.id, pickRegion, [false, hueOf(ui)]);
   if (!r) return null;
   const { areas = {} } = await chrome.storage.session.get('areas');
   await chrome.storage.session.set({ areas: { ...areas, [tab.id]: { x: r.x + r.sx, y: r.y, w: r.w, h: r.h, inner: r.inner } } });
