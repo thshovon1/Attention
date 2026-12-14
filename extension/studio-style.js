@@ -43,7 +43,8 @@ function preview(id, settings) {
   }
   return c;
 }
-const same = (st, s) => JSON.stringify(lookOf(st)) === JSON.stringify(lookOf(s));
+// The current look: a preset keeps the picture's watermark when applied, so the watermark doesn't count.
+const same = (st, s) => JSON.stringify({ ...lookOf(st), brand: 0 }) === JSON.stringify({ ...lookOf(s), brand: 0 });
 function looks() {
   const st = S.cur.settings, tiles = Object.entries(LOOK.PRESETS).map(([id, p]) => [id, p.name, LOOK.preset(id), () => applyPreset(id)]);
   return h('div', { class: 'looks' }, tiles.map(([id, name, s, run]) =>
