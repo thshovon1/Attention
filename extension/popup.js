@@ -1,4 +1,4 @@
-import { $, $$, h, icon, keys, transition, clock } from './ui.js';
+import { $, $$, h, icon, keys, transition, clock, press } from './ui.js';
 import { initPalette } from './palette.js';
 import { DB, REC } from './db.js';
 
@@ -6,7 +6,6 @@ import { DB, REC } from './db.js';
 const st = { tab: 'shot', source: 'tab', audio: true, mic: false, cam: false };
 let delay = 0, privacy = false, live = null, area = false;
 const persist = () => chrome.storage.local.set({ ui: st });
-const press = (sel, on) => $$(sel).forEach(b => b.setAttribute('aria-pressed', on(b)));
 const open = url => { chrome.tabs.create({ url: chrome.runtime.getURL(url) }); close(); };
 const studio = id => { chrome.runtime.sendMessage({ type: 'open', id }); close(); };
 const capture = mode => { chrome.runtime.sendMessage({ type: 'capture', mode }); close(); };

@@ -39,6 +39,9 @@ export const ago = t => {
   return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
 };
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// press('#theme button', b => b.dataset.v === theme): marks which buttons of a group are pressed.
+export const press = (sel, on) => $$(sel).forEach(b => b.setAttribute('aria-pressed', on(b)));
 
 // Runs a UI change inside a View Transition when motion is welcome; otherwise applies it directly.
 const still = matchMedia('(prefers-reduced-motion: reduce)');

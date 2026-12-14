@@ -1,8 +1,8 @@
 // Follows the content under a video mark (see "marks that follow what they cover" in editor.js). Loaded on demand.
 // E is the editor (window.ATTN): the recording, the timeline and the progress HUD.
 import { framesAt } from './vexport.js';
+import { clamp } from './ui.js';
 const FPS = 10, W = 480, MAX = 120; // looks 10 times a second at 480 px wide, for marks up to 2 minutes long
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const gray = d => { const o = new Uint8Array(d.length >> 2); for (let i = 0, j = 0; j < o.length; i += 4, j++) o[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8; return o; };
 // Mean difference between the w×h patch of A at (ax, ay) and of B at (bx, by); `st` skips pixels for the coarse pass.
 function sad(A, B, W, ax, ay, bx, by, w, h, st, cap) {

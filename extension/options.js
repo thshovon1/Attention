@@ -1,4 +1,4 @@
-import { $, $$, h, keys, dialog, toast } from './ui.js';
+import { $, $$, h, keys, dialog, toast, press } from './ui.js';
 import { ACCENTS, getUI, setUI } from './theme.js';
 import { initPalette } from './palette.js';
 import { DB, RecStore, makeName } from './db.js';
@@ -12,7 +12,6 @@ initPalette({ trigger: '#end' });
 let savedT = 0;
 const saved = () => { const s = $('#saved'); s.classList.add('on'); clearTimeout(savedT); savedT = setTimeout(() => s.classList.remove('on'), 1400); };
 const put = o => chrome.storage.local.set(o).then(saved);
-const press = (sel, on) => $$(sel).forEach(b => b.setAttribute('aria-pressed', on(b)));
 const fill = r => r.style.setProperty('--p', (r.value - r.min) / (r.max - r.min) * 100 + '%'); // ui.js only follows input events
 
 /* ---------- contents: the section in view is marked ---------- */

@@ -1,7 +1,7 @@
 // Studio, the screenshot editor: a sidebar of screenshots, the picture on a stage with a tool dock, and an inspector on the right.
 // The picture is drawn through a viewport V (README, "Studio viewport"), once per frame. The Style panel opens first, so it is
 // imported up front; the Colours, Text and Layers panels and the Combine dialog load on demand and import what they need from here.
-import { $, $$, h, icon, keys, menu, dialog, toast, transition, ago, MOD } from './ui.js';
+import { $, $$, h, icon, keys, menu, dialog, toast, transition, ago, clamp, MOD } from './ui.js';
 import { cssColor } from './theme.js';
 import { initPalette, openPalette } from './palette.js';
 import { DB, makeThumb } from './db.js';
@@ -34,7 +34,6 @@ export const S = { frames: [], cur: null, bmp: {}, bgi: {}, tab: 'style', tool: 
 export const V = { mode: 'fit', z: 1, x: 0, y: 0, W: 1, H: 1, id: null };
 const cv = $('#cv'), stageEl = $('#stage'), dock = $('#dock'), selbar = $('#selbar'), zoomHud = $('#zoom'), ins = $('#inspector');
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const strip = o => JSON.parse(JSON.stringify(o, (k, v) => k[0] === '_' ? undefined : v)); // a deep copy without the renderer's scratch values
 const inMode = () => MODE_TABS.includes(S.tab);
 const MODES = {};

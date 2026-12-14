@@ -1,7 +1,7 @@
 // Attention video editor: one recording, edited non-destructively (clips, zooms, texts, marks, captions, cards, music, look) and
 // exported through vexport.js. Heavy or rare work loads on demand: exports (vexport.js), captions from speech (captions.js),
 // marks that follow content (track.js) and the interactive page template (interactive.js).
-import { $, h, icon, keys, menu, dialog, toast, transition, MOD } from './ui.js';
+import { $, h, icon, keys, menu, dialog, toast, transition, clamp, MOD } from './ui.js';
 import { cssColor } from './theme.js';
 import { initPalette } from './palette.js';
 import { REC } from './db.js';
@@ -24,7 +24,7 @@ const S = { rec: null, dur: 0, vw: 0, vh: 0, fps: 30, segs: [], zooms: [], texts
   guide: { texts: {}, off: {}, title: '' }, music: null, hist: [], hi: -1, drag: null, dirty: true, busy: false, cancel: false };
 const PREVIEW = 1280, HOLD_MAX = 1; // HOLD_MAX: a long still stretch still gets a fresh exported frame every second, which keeps players and seeking happy
 const FONT = 'Inter,system-ui,sans-serif';
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = u => u * u * (3 - 2 * u);
+const ease = u => u * u * (3 - 2 * u);
 // m:ss.t for labels and m:ss.cc for the timecode, from whole tenths or hundredths so 59.99 never shows as 0:60.0
 const stamp = (s, d) => { const k = 10 ** d, n = Math.floor(Math.max(0, s) * k + 1e-6), m = Math.floor(n / (60 * k)), r = n - m * 60 * k;
   return m + ':' + String(Math.floor(r / k)).padStart(2, '0') + (d ? '.' + String(r % k).padStart(d, '0') : ''); };

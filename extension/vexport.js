@@ -3,11 +3,11 @@
 // guide, a PNG still and subtitle files. `E` is the editor (window.ATTN in editor.js). Every export reports progress through
 // E.progress(0…1), stops when E.S.cancel is set (resolving null) and otherwise resolves { blob, name, stats }.
 import { makeZip } from './zip.js';
+import { clamp } from './ui.js';
 import { GIFEncoder, quantize, applyPalette } from './gifenc.esm.js';
 
 const VIDEO = { mp4: { mime: 'video/mp4', v: ['avc', 'hevc', 'vp9'], a: ['aac', 'opus'] }, webm: { mime: 'video/webm', v: ['vp9', 'vp8'], a: ['opus', 'vorbis'] } };
 const GIF_FPS = 10, GIF_MAX = 900; // a GIF holds at most 90 seconds
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const b64 = async blob => { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
 const breathe = () => new Promise(r => setTimeout(r));

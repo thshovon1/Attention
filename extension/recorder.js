@@ -1,11 +1,11 @@
-import { $, $$, h, icon, keys, dialog, toast, clock, MOD } from './ui.js';
+import { $, $$, h, icon, keys, dialog, toast, clock, clamp, MOD } from './ui.js';
 import { cssColor, getUI } from './theme.js';
 import { initPalette } from './palette.js';
 import { RecStore, pageName } from './db.js';
 import { Engine } from './engine.js';
 
 const H = new URLSearchParams(location.hash.slice(1)), sleep = ms => new Promise(r => setTimeout(r, ms));
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), okUrl = u => /^(https?|file):/.test(u || '');
+const okUrl = u => /^(https?|file):/.test(u || '');
 const host = u => { try { return new URL(u).host; } catch { return ''; } };
 const gUM = c => navigator.mediaDevices.getUserMedia(c);
 const { CORES, MEM, AUTOQ, QUAL, LAYOUTS } = Engine;
