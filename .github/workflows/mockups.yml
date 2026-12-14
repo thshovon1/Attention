@@ -1,10 +1,11 @@
 # Renders the interface mockups in design/mockup/ to PNGs (dark and light, 2x) for review.
+# The PNGs are uploaded as an artifact and also committed to design/mockup/out/ on this branch, so they can be fetched with git.
 name: Mockups
 on:
   push:
     branches: [claude/mockups]
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: mockups
   cancel-in-progress: true
@@ -22,3 +23,9 @@ jobs:
         run: node design/mockup/render.mjs
       - uses: actions/upload-artifact@v4
         with: { name: mockups, path: design/mockup/out/*.png }
+      - name: Commit the renders
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add design/mockup/out
+          git commit -m 'Mockup renders' && git push || echo 'No change in the renders'
