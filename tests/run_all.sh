@@ -24,5 +24,5 @@ expect "inner scrolling panel" '"w":1080,"h":5000' node harness.mjs "$EXT" "$U/i
 expect "fallback stitching when the debugger is unavailable" '"h":5000' env STUB_DEBUGGER=1 node harness.mjs "$EXT" "$U/long.html?n=10" full $T/fb.png 1280 800 1 300
 check "  fallback rows match" python3 -I verify.py seam $T/fb.png 10
 expect "select & scroll region beyond the screen" '"w":500,"h":2800' node harness.mjs "$EXT" "$U/long.html?n=10" region $T/region.png
-expect "visible area: copied, card shown, unstyled" '"card":true,"clip":{"w":1280,"h":713}' node harness.mjs "$EXT" "$U/long.html?n=10" visible $T/vis.png 1280 800 1 700
+expect "visible area: copied at its own size, card shown" '"card":true,"clip":{"w":1280,"h":713}' node harness.mjs "$EXT" "$U/long.html?n=10" visible $T/vis.png 1280 800 1 700
 echo; echo "$PASS passed, $FAIL failed"; [ $FAIL -eq 0 ]

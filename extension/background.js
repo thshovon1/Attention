@@ -1,6 +1,6 @@
 import { DB, REC, RecStore, makeName, makeThumb, pageName } from './db.js';
 import { saveUrl } from './save.js';
-import { LOOK } from './look.js';
+import { loadCapStyle, finish } from './capstyle.js';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const okUrl = u => /^(https?|file):/.test(u || '');
@@ -37,7 +37,7 @@ function pageInfo() {
 // Drag to select. Before pressing, the element under the pointer is outlined with its size; a click without dragging takes exactly its box.
 // For screenshots (not recording areas) the selection can grow past the screen: scroll with the wheel, or drag to the top or bottom edge.
 // Shift keeps a square, Esc cancels. x is on screen; y is in the document, or in the scrolling panel's content when the drag started in one.
-function pickRegion(withVw, hue = 272) {
+function pickRegion(withVw, hue = 238) {
   return new Promise(res => {
     const A = `oklch(72% .16 ${hue})`, font = 'Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif';
     const o = document.createElement('div'); o.dataset.attn = '1';
@@ -260,7 +260,7 @@ async function attnCard(o) {
     if (!text) b.title = label;
     b.onclick = e => { e.stopPropagation(); run(b); }; return b;
   };
-  const ui = o.ui || {}, scheme = ui.theme === 'light' || ui.theme === 'dark' ? ui.theme : 'light dark', H = Number.isFinite(ui.accent) ? ui.accent : 272;
+  const ui = o.ui || {}, scheme = ui.theme === 'light' || ui.theme === 'dark' ? ui.theme : 'light dark', H = Number.isFinite(ui.accent) ? ui.accent : 238;
   let S = window.__attnStack;
   if (!S || !S.host.isConnected) {
     document.querySelectorAll('[data-attn-card]').forEach(e => e.remove()); // left by an earlier version of the extension
@@ -368,7 +368,7 @@ async function attnCard(o) {
   c.line.finished.then(close, () => { });
   if (S.stack.matches(':hover')) c.line.pause();
   const tb = o.thumb ? Uint8Array.from(atob(o.thumb), ch => ch.charCodeAt(0)) : null;
-  createImageBitmap(tb ? new Blob([tb], { type: 'image/jpeg' }) : blob).then(b => { const g = th.getContext('2d'), s = Math.max(176 / b.width, 112 / b.height); g.drawImage(b, (176 - b.width * s) / 2, 0, b.width * s, b.height * s); b.close(); }).catch(() => { });
+  createImageBitmap(tb ? new Blob([tb]) : blob).then(b => { const g = th.getContext('2d'), s = Math.max(176 / b.width, 112 / b.height); g.drawImage(b, (176 - b.width * s) / 2, 0, b.width * s, b.height * s); b.close(); }).catch(() => { });
   // A visible-area shot flies from the screen into the card, like a photo landing in a camera roll. It is the picture itself, so
   // nothing on the page moves; it is skipped when reduced motion is preferred. hideCards removes it if another capture starts mid-flight.
   if (o.mode === 'visible' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -391,10 +391,10 @@ async function attnCard(o) {
 }
 
 /* ---------- screenshots ---------- */
-// Saves a new screenshot, named after its page. `text` is left out when the page couldn't be read.
+// Saves a new screenshot, named after its page and finished with the capture style. `text` is left out when the page couldn't be read.
 async function store(blob, w, h, dpr, tab, bmp, { text, ...extra } = {}) {
-  const id = uid(), thumb = await makeThumb(bmp || blob).catch(() => null);
-  await DB.put({ id, name: pageName(tab.title, tab.url), src: blob, thumb, w, h, dpr, title: tab.title || '', url: tab.url || '', created: Date.now(), settings: null, annotations: [],
+  const id = uid(), thumb = await makeThumb(bmp || blob).catch(() => null), settings = await loadCapStyle();
+  await DB.put({ id, name: pageName(tab.title, tab.url), src: blob, thumb, w, h, dpr, title: tab.title || '', url: tab.url || '', created: Date.now(), settings, annotations: [],
     ...extra, ...(text && { text }) });
   return id;
 }
@@ -508,7 +508,7 @@ async function nativeCapture(tab, rect) {
 /* ---------- one element ---------- */
 // Runs in the page: hover outlines an element with its tag and size, ↑/↓ walk to its parent or back down, click or Enter takes it, Esc cancels.
 // The chosen element is marked data-attn-pick; returns its box in page coordinates (or null).
-function pickElement(hue = 272) {
+function pickElement(hue = 238) {
   return new Promise(res => {
     const font = 'Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif';
     const mk = css => { const e = document.createElement('div'); e.dataset.attn = '1'; e.style.cssText = 'all:initial;position:fixed;pointer-events:none;z-index:2147483647;' + css; return e; };
@@ -827,6 +827,13 @@ function errBadge(text = 'ERR', color = '#EF476F') {
   chrome.action.setBadgeBackgroundColor({ color }); chrome.action.setBadgeText({ text });
   setTimeout(async () => { if (!(await recState())) chrome.action.setBadgeText({ text: '' }); }, 3000);
 }
+// How the card shows a finished (styled) picture: its size, and a PNG thumbnail of its top (PNG keeps transparent corners).
+async function cardView(png) {
+  const b = await createImageBitmap(png), W = 352, H = Math.max(1, Math.min(224, Math.round(b.height * W / b.width))), c = new OffscreenCanvas(W, H), g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high'; g.drawImage(b, 0, 0, b.width, H * b.width / W, 0, 0, W, H);
+  const v = { thumb: await c.convertToBlob({ type: 'image/png' }), w: b.width, h: b.height }; b.close();
+  return v;
+}
 const b64 = async blob => { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); };
 // When a page can't show the card (PDF viewer and similar), the shot is still saved; the popup says so instead of claiming a copy.
 const notCopied = async id => { await chrome.storage.session.set({ lastShot: { id, copied: false, at: Date.now() } }); errBadge('NEW', '#118AB2'); };
@@ -848,8 +855,8 @@ async function go(mode) {
     if (!id) return; // selection cancelled
     const f = await DB.get(id);
     if ((mode === 'visible' || mode === 'full') && okUrl(tab.url)) { f.live = { mode, url: tab.url, sy }; await DB.put(f); }
-    // The captured pixels themselves go to the clipboard: no padding, frame or other styling is ever added here.
-    const ok = await run(tab.id, attnCard, [{ id, b64: await b64(f.src), thumb: f.thumb && await b64(f.thumb), w: f.w, h: f.h, name: f.name,
+    const png = await finish(f), v = png === f.src ? f : await cardView(png);
+    const ok = await run(tab.id, attnCard, [{ id, b64: await b64(png), thumb: v.thumb && await b64(v.thumb), w: v.w, h: v.h, name: f.name,
       file: makeName(save.pattern, { url: f.url, title: f.title, when: f.created }) + '.png', text: f.text?.map(l => l.s).join('\n'),
       area: mode === 'region' || mode === 'again', scaled: !!f.scaled, cut: !!f.cut, count, mode, ui }]).catch(() => false);
     shown = !!ok;
@@ -858,12 +865,11 @@ async function go(mode) {
   } catch (e) { console.error(e); errBadge(); if (tab) run(tab.id, progressCard, ['remove']).catch(() => { }); }
   finally { busy = false; if (tab && !shown && okUrl(tab.url)) run(tab.id, hideCards, [false]).catch(() => { }); }
 }
-// Saves a screenshot as a file in the format chosen in Studio, named by the file-name pattern; resolves to the download id.
-// New screenshots are plain, so PNG is the captured file itself.
+// Saves a screenshot as a file in the format chosen in Settings, finished with its look and named by the file-name pattern; resolves to the download id.
 async function saveShot(f) {
   const { shotFmt = 'png', save = {} } = await chrome.storage.local.get(['shotFmt', 'save']);
   const [type, ext] = { png: ['image/png', 'png'], jpeg: ['image/jpeg', 'jpg'], webp: ['image/webp', 'webp'] }[shotFmt] || ['image/png', 'png'];
-  let blob = f.src; try { blob = await LOOK.finished(f, type); } catch (e) { console.warn('Could not convert the screenshot', e); }
+  let blob = f.src; try { blob = await finish(f, type); } catch (e) { console.warn('Could not convert the screenshot', e); }
   return saveUrl(`data:${type};base64,` + await b64(blob), makeName(save.pattern, { url: f.url, title: f.title, when: f.created }) + '.' + ext).catch(e => { console.warn(e); return null; });
 }
 // Buttons on the capture card. Save and Show in folder answer with the download id.
