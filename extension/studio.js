@@ -853,7 +853,7 @@ chrome.runtime.sendMessage({ type: 'studio-open' }).catch(() => { });
 chrome.storage.local.get(['shotFmt', 'shotScale']).then(o => { if (FMT[o.shotFmt]) out.fmt = o.shotFmt; if (o.shotScale === 2) out.scale = 2; load(); });
 
 // Hooks for the end-to-end tests (module scope is not global).
-Object.assign(globalThis, { S, V, LOOK, draw, select, setTool, selectMark, showTab, compareWith, compareVersion, updateFromPage });
+Object.assign(globalThis, { S, V, LOOK, draw, buildPanel, select, setTool, selectMark, showTab, compareWith, compareVersion, updateFromPage });
 
 /* ---------- command palette ---------- */
 initPalette({

@@ -58,10 +58,7 @@ const g0 = await page.evaluate(i => S.cur.annotations[i].x1, hl); await drag([35
 R.locked = await page.evaluate(([i, g]) => S.cur.annotations[i].locked && S.cur.annotations[i].x1 === g, [hl, g0]);
 const order0 = await page.evaluate(() => S.cur.annotations.map(a => a.id).join());
 await page.evaluate(() => showTab('layers')); await wait(400);
-console.log('R ' + JSON.stringify(R));
-R._dbg = await page.evaluate(async () => { const a = document.querySelector('.layer'), r1 = a?.getBoundingClientRect(); await new Promise(r => setTimeout(r, 200)); const b = document.querySelector('.layer'), r2 = b?.getBoundingClientRect();
-  return { same: a === b, conn: a?.isConnected, r1: r1 && [r1.x, r1.y, r1.width, r1.height], r2: r2 && [r2.x, r2.y, r2.width, r2.height], tab: S.tab, drag: !!S.drag, vt: !!document.querySelector(':root')?.matches(':active-view-transition'), n: document.querySelectorAll('.layer').length }; }); console.log('DBG ' + JSON.stringify(R._dbg)); delete R._dbg;
-await page.dragAndDrop('.layer >> nth=0', '.layer >> nth=2', { targetPosition: { x: 40, y: 28 }, timeout: 8000 }); await wait(200);
+await page.dragAndDrop('.layer >> nth=0', '.layer >> nth=2', { targetPosition: { x: 40, y: 28 } }); await wait(200);
 R.reordered = await page.evaluate(o => { const now = S.cur.annotations.map(a => a.id); return now.join() !== o && now.length === o.split(',').length; }, order0);
 
 // text: copy all, select lines on the picture and copy them

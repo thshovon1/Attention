@@ -64,7 +64,7 @@ for (const theme of ['dark', 'light']) {
           S.cur.settings = LOOK.preset('wall');
           S.cur.annotations = [{ id: 's1', t: 'rect', x1: w * .06, y1: h * .2, x2: w * .4, y2: h * .38, color: red, w: 4 }, { id: 's2', t: 'arrow', x1: w * .72, y1: h * .72, x2: w * .5, y2: h * .45, color: red, w: 4 },
             { id: 's3', t: 'step', x1: w * .06, y1: h * .2, x2: w * .06, y2: h * .2, n: 1, size: 26, color: red }, { id: 's4', t: 'callout', x1: w * .55, y1: h * .08, x2: w * .55, y2: h * .08, tx: w * .45, ty: h * .2, text: 'New layout', size: 22, color: '#0a84ff', font: 'sans' }];
-          draw();
+          globalThis.buildPanel?.(); draw();
         });
         await wait(900); await page.screenshot({ path: `${out}/studio-style_${theme}.png` });
         await page.evaluate(() => selectMark(S.cur.annotations[0])); await wait(600); await page.screenshot({ path: `${out}/studio-annotate_${theme}.png` });
