@@ -1,4 +1,10 @@
 /* Shared pieces of the three mockups. Built only from theme.css tokens and components; page files add layout. */
+
+/* proposed token refinements for theme.css: denser glass, so text under floating chrome blurs away instead of ghosting */
+:root{
+  --glass:light-dark(oklch(99% .002 var(--n) / .8), oklch(20% .006 var(--n) / .74));
+  --glass-blur:blur(32px) saturate(1.8);
+}
 html,body{height:100%}
 body{overflow:hidden}
 .i{display:inline-block}
