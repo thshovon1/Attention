@@ -8,7 +8,7 @@
 html,body{height:100%}
 body{overflow:hidden}
 .i{display:inline-block}
-.appmark{width:20px;height:20px;border-radius:5px;flex:none}
+.appmark{width:20px;height:20px;border-radius:5px;flex:none;box-shadow:0 0 0 1px var(--line-hi)}
 .vr{width:1px;height:18px;margin:0 6px;background:var(--line-hi);flex:none}
 
 /* letter favicons for sites */
