@@ -496,12 +496,14 @@ function renderAll() {
 
 /* ---------- inspector ---------- */
 const rail = $('#rail');
-rail.append(...TABS.map(([k, label, ic]) => h('button', { role: 'tab', 'aria-label': label, dataset: { tab: k, tip: label }, onclick: () => showTab(k), onpointerenter: () => need(k) }, icon(ic))));
+rail.append(...TABS.map(([k, label, ic]) => h('button', { role: 'tab', 'aria-label': label, dataset: { tab: k, tip: label }, onclick: () => showTab(k, true), onpointerenter: () => need(k) }, icon(ic))));
 const paintRail = () => { for (const b of rail.children) b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)); };
-export function showTab(k) {
+// Only a press on the rail animates: a tool key or a picked mark switches at once, so the next stroke lands on the picture.
+export function showTab(k, animate = false) {
   if (k === S.tab) return;
   finishEdit(true); mode()?.leave?.();
-  transition(() => { S.tab = k; if (MODE_TABS.includes(k)) S.sel = null; paintRail(); paintDock(); buildPanel(); draw(); });
+  const go = () => { S.tab = k; if (MODE_TABS.includes(k)) S.sel = null; paintRail(); paintDock(); buildPanel(); draw(); };
+  animate ? transition(go) : go();
 }
 const PANELS = { style: stylePanel, annotate: annotatePanel, crop: cropPanel };
 const LAZY = { colors: () => import('./studio-colours.js'), text: () => import('./studio-text.js'), layers: () => import('./studio-layers.js') };
