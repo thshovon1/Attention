@@ -388,13 +388,13 @@ const dots = (pick, cur) => h('div', { class: 'dots' }, SWATCH.map(c => h('butto
   h('label', { class: 'dot any', dataset: { tip: 'Any colour' } }, h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(cur) ? cur : SWATCH[0], 'aria-label': 'Any colour', oninput: e => pick(e.target.value, true), onchange: commit })));
 function buildSelbar(a) {
   const t = a.t, recolour = (c, live) => { a.color = S.ann.color = c; if (live) draw(); else editSel(() => { }); };
-  selbar.replaceChildren(
+  selbar.replaceChildren(...[
     coloured(t) && [dots(recolour, a.color), vr()],
     SIZED.includes(t) ? [ib('a-arrow-down', 'Smaller', { dataset: { s: -1 } }), ib('a-arrow-up', 'Bigger', { dataset: { s: 1 } })]
       : (STROKED.includes(t) || t === 'blur' || t === 'pixelate') && [['2', 'Thin'], ['4', 'Medium'], ['8', 'Thick']].map(([w, label]) => h('button', { class: 'btn ghost icon sm wbtn', 'aria-label': label, dataset: { w, tip: label } }, h('i', { style: `--w:${w / 2 + .5}px` }))),
     (t === 'rect' || t === 'ellipse') && ib('paint-bucket', 'Fill', { dataset: { a: 'fill' } }),
     vr(), ib('copy-plus', 'Duplicate', { dataset: { a: 'dup', keys: `${MOD} D` } }), ib('bring-to-front', 'Bring to front', { dataset: { a: 'front', keys: `${MOD} ]` } }),
-    ib('send-to-back', 'Send to back', { dataset: { a: 'back', keys: `${MOD} [` } }), ib('trash-2', 'Delete', { class: 'btn ghost icon sm danger', dataset: { a: 'del', keys: 'Del' } }));
+    ib('send-to-back', 'Send to back', { dataset: { a: 'back', keys: `${MOD} [` } }), ib('trash-2', 'Delete', { class: 'btn ghost icon sm danger', dataset: { a: 'del', keys: 'Del' } })].flat().filter(Boolean));
 }
 selbar.addEventListener('mousedown', e => e.stopPropagation()); // clicks here never reach the canvas
 selbar.addEventListener('click', e => {
@@ -435,7 +435,7 @@ function buildDock() {
     onclick: e => { const p = pop(e.currentTarget, dots((c, live) => { quick('color', c, live); if (!live) p.hidePopover(); }, S.ann.color)); } }, h('i', { class: 'cdot' }));
   const strokeBtn = h('button', { class: 'btn ghost icon quick', id: 'qstroke', 'aria-label': 'Stroke', dataset: { tip: 'Stroke' }, 'aria-haspopup': 'true',
     onclick: e => { const p = pop(e.currentTarget, h('div', { class: 'seg' }, [[2, 'Thin'], [4, 'Medium'], [8, 'Thick'], [14, 'Heavy']].map(([w, label]) => h('button', { 'aria-pressed': String(S.ann.w === w), 'aria-label': label, dataset: { tip: label }, onclick: () => { quick('w', w); p.hidePopover(); } }, h('i', { class: 'wline', style: `--w:${w / 2 + .5}px` }))))); } }, h('i', { class: 'wline' }));
-  dock.replaceChildren(...TOOLS.flatMap((g, n) => [n ? vr() : null, ...g.map(([id, name, ic, key]) => h('button', { class: 'btn ghost icon', 'aria-label': name, dataset: { tool: id, tip: name, keys: key },
+  dock.replaceChildren(...TOOLS.flatMap((g, n) => [...n ? [vr()] : [], ...g.map(([id, name, ic, key]) => h('button', { class: 'btn ghost icon', 'aria-label': name, dataset: { tool: id, tip: name, keys: key },
     onclick: () => { if (id === 'emoji' && S.tool === 'emoji') { const p = pop($('[data-tool=emoji]', dock), emojiGrid(() => p.hidePopover())); } setTool(id); } },
     id === 'emoji' ? h('span', { class: 'emo' }) : icon(ic)))]),
   vr(), h('button', { class: 'btn ghost icon', id: 'qcrop', 'aria-label': 'Crop', dataset: { tip: 'Crop' }, onclick: () => showTab(S.tab === 'crop' ? 'style' : 'crop') }, icon('crop')),
@@ -615,7 +615,7 @@ function buildSide() {
     $('small', el).replaceChildren(f.pinned ? icon('pin', 'i sm') : '', `${f.w} × ${f.h} · ${ago(f.updated || f.created)}`);
     return el;
   }));
-  $('#count').textContent = S.frames.length || '';
+  $('#count').textContent = S.frames.length || ''; $('#side').hidden = !S.frames.length;
   const n = S.picked.size, cb = $('#combine'); cb.hidden = n < 2;
   if (n >= 2) cb.replaceChildren(h('span', { class: 'grow' }, `${n} selected`), h('button', { class: 'btn ghost sm', onclick: () => { S.picked.clear(); buildSide(); } }, 'Clear'),
     h('button', { class: 'btn primary sm', onclick: combine }, icon('layout-grid', 'i sm'), 'Combine'));

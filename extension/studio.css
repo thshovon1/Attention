@@ -6,13 +6,14 @@ body{display:grid;grid-template-rows:48px 1fr;overflow:hidden}
 /* top bar */
 .topbar{gap:4px}
 .topbar .back{gap:2px;padding-left:6px;color:var(--soft);text-decoration:none}
-.doc-name{width:240px}
+.doc-name{field-sizing:content;max-width:320px}
 .saved{color:var(--mute);font-size:12px;white-space:nowrap}
 .topbar .btn+.btn,.topbar .btn+.split{margin-left:4px}
 .topbar .btn.ghost.icon+.btn.ghost.icon{margin-left:0}
 #pin[aria-pressed=true]{color:var(--acc-text)}
 
 main{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;min-height:0}
+.none #inspector,.none #rail{display:none}
 
 /* screenshots */
 #side{display:flex;flex-direction:column;width:216px;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
@@ -47,7 +48,7 @@ main{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;min-height:
 #stage.can-pan #cv{cursor:grab}#stage.panning #cv{cursor:grabbing}
 .dropping #stage::after{content:"";position:absolute;inset:12px;border:2px dashed var(--acc-line);border-radius:var(--r-xl);background:var(--acc-lo);pointer-events:none}
 #empty{position:absolute;inset:0}
-.ways{display:grid;gap:2px;width:340px;margin:8px 0 12px;padding:6px;list-style:none;border-radius:var(--r-lg);background:var(--panel);border:1px solid var(--line);box-shadow:var(--sh-1)}
+.ways{display:grid;gap:2px;width:380px;margin:8px 0 12px;padding:6px;list-style:none;border-radius:var(--r-lg);background:var(--panel);border:1px solid var(--line);box-shadow:var(--sh-1)}
 .ways li{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;color:var(--soft);text-align:left}
 .ways li>.i{color:var(--mute)}
 .keys{display:inline-flex;gap:3px}
@@ -136,7 +137,7 @@ main{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;min-height:
 .sec>.more{align-self:flex-start;margin:-4px 0 0 -8px}
 
 /* annotate */
-.inspector .dots{gap:4px}
+.inspector .dots{display:grid;grid-template-columns:repeat(9,1fr);gap:0}.inspector .dot{width:100%}
 .inspector .emojis{grid-template-columns:repeat(8,1fr)}.inspector .emojis button{width:auto}
 
 /* colours */
