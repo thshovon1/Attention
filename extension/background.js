@@ -1,4 +1,5 @@
-import { DB, REC, RecStore, makeName, makeThumb } from './db.js';
+import { DB, REC, RecStore, makeName, makeThumb, pageName } from './db.js';
+import { saveUrl } from './save.js';
 import { LOOK } from './look.js';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -18,7 +19,7 @@ const inject = tabId => chrome.scripting.executeScript({ target: { tabId }, file
 /* ---------- functions that run inside the page ---------- */
 function pageInfo() {
   const se = document.scrollingElement || document.documentElement;
-  const I = { dpr: devicePixelRatio, vw: innerWidth, vh: innerHeight, sy: scrollY, h: se.scrollHeight };
+  const I = { dpr: devicePixelRatio, vw: innerWidth, vh: innerHeight, sx: scrollX, sy: scrollY, h: se.scrollHeight };
   if (I.h <= I.vh + 4) { // the window itself doesn't scroll: look for an app panel that does (mail, chat, docs, or a scrolling <body>)
     let el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
     while (el && el !== document.documentElement) {
@@ -33,64 +34,103 @@ function pageInfo() {
   }
   return I;
 }
-// Drag to select. For screenshots (not recording areas) the selection can grow past the screen like Edge's web capture:
-// scroll with the wheel, or drag to the top or bottom edge, while selecting.
-function pickRegion(withVw) {
+// Drag to select. Before pressing, the element under the pointer is outlined with its size; a click without dragging takes exactly its box.
+// For screenshots (not recording areas) the selection can grow past the screen: scroll with the wheel, or drag to the top or bottom edge.
+// Shift keeps a square, Esc cancels. x is on screen; y is in the document, or in the scrolling panel's content when the drag started in one.
+function pickRegion(withVw, hue = 272) {
   return new Promise(res => {
+    const A = `oklch(72% .16 ${hue})`, font = 'Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif';
     const o = document.createElement('div'); o.dataset.attn = '1';
-    o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;cursor:crosshair;background:rgba(7,59,76,.28);user-select:none;overscroll-behavior:none';
-    const b = document.createElement('div');
-    b.style.cssText = 'position:fixed;display:none;border:2px solid #118AB2;border-radius:3px;background:rgba(17,138,178,.12);pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.25)';
-    const t = document.createElement('div');
-    t.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);font:500 13px system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#F2F7F9;background:#073B4C;padding:8px 14px;border-radius:10px;pointer-events:none;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.35)';
-    const hint = withVw ? 'Drag to choose the area to record. Esc to cancel.' : 'Drag to select. Keep scrolling, or drag to the edge, to capture more than the screen. Esc to cancel.';
-    t.textContent = hint;
-    o.append(b, t); document.documentElement.append(o);
+    o.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;cursor:crosshair;user-select:none;overscroll-behavior:none';
+    const mk = (css, parent = o) => { const e = document.createElement('div'); e.style.cssText = 'all:initial;position:fixed;pointer-events:none;' + css; parent.append(e); return e; };
+    const sel = mk('left:0;top:0;width:0;height:0;box-shadow:0 0 0 100vmax rgba(8,9,12,.46)'); // the dimmed page with the selection cut out
+    const gx = mk('left:0;width:100%;height:1px;background:#fff;mix-blend-mode:difference;opacity:.55;display:none');
+    const gy = mk('top:0;height:100%;width:1px;background:#fff;mix-blend-mode:difference;opacity:.55;display:none');
+    const badge = mk(`font:600 11px/1 ${font};font-variant-numeric:tabular-nums;color:#fff;background:rgba(17,18,23,.9);padding:5px 7px;border-radius:6px;white-space:nowrap;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 4px 14px rgba(0,0,0,.3);display:none`);
+    const hint = mk(`left:50%;top:16px;translate:-50% 0;display:flex;align-items:center;gap:6px;font:500 12.5px/1 ${font};color:rgba(255,255,255,.88);background:rgba(17,18,23,.84);backdrop-filter:blur(16px);padding:7px 12px 7px 14px;border-radius:999px;white-space:nowrap;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 8px 24px rgba(0,0,0,.3);transition:opacity .2s`);
+    const key = k => { const e = document.createElement('span'); e.style.cssText = `all:initial;font:600 10.5px/1 ${font};color:#fff;background:rgba(255,255,255,.16);padding:3px 5px;border-radius:4px;margin-left:8px`; e.textContent = k; return e; };
+    hint.append(withVw ? 'Drag to choose the area, or click an element' : 'Drag to select, or click an element', ...(withVw ? [] : [key('Scroll'), ' to extend']), key('⇧'), ' square', key('Esc'), ' cancel');
+    document.documentElement.append(o);
+    o.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 });
     const scrollable = el => { for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) { const s = getComputedStyle(el).overflowY; if (/(auto|scroll|overlay)/.test(s) && el.scrollHeight > el.clientHeight + 4) return el; } return null; };
     const under = (x, y) => { o.style.pointerEvents = 'none'; const el = document.elementFromPoint(x, y); o.style.pointerEvents = ''; return el; };
-    let sc = null, ax = 0, ay = 0, mx = 0, my = 0, dragging = false, raf = 0, r = null;
-    const off = () => sc ? sc.scrollTop : scrollY;
-    const view = () => { if (!sc) return { top: 0, h: innerHeight }; const q = sc.getBoundingClientRect(); return { top: q.top + sc.clientTop, h: sc.clientHeight }; };
+    // what a click would take: the element under the pointer, or the nearest ancestor big enough to aim at, short of the whole page
+    const target = el => { for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) { const q = el.getBoundingClientRect();
+      if (q.width >= innerWidth - 2 && q.height >= innerHeight - 2) return null; if (q.width >= 16 && q.height >= 16) return el; } return null; };
+    let sc = null, ax = 0, ay = 0, dx0 = 0, dy0 = 0, mx = -1, my = -1, down = false, moved = false, shift = false, snap = null, r = null, raf = 0, auto = 0;
+    const off = () => sc ? sc.scrollTop : withVw ? 0 : scrollY;
+    const view = () => { if (!sc) return { left: 0, top: 0, h: innerHeight }; const q = sc.getBoundingClientRect(); return { left: q.left + sc.clientLeft, top: q.top + sc.clientTop, h: sc.clientHeight }; };
     const paint = () => {
-      const f = off(), y1 = Math.min(ay, my + f), y2 = Math.max(ay, my + f), x1 = Math.min(ax, mx), x2 = Math.max(ax, mx);
-      r = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
-      Object.assign(b.style, { left: x1 + 'px', top: y1 - f + 'px', width: r.w + 'px', height: r.h + 'px' });
-      t.textContent = Math.round(r.w) + ' × ' + Math.round(r.h) + (r.h > view().h ? '  ·  scrolling capture' : '');
+      raf = 0; const v = view(), f = off(); let q = null;
+      if (down && moved) {
+        let dx = mx - ax, dy = my - v.top + f - ay;
+        if (shift) { const s = Math.max(Math.abs(dx), Math.abs(dy)); dx = dx < 0 ? -s : s; dy = dy < 0 ? -s : s; }
+        r = { x: Math.min(ax, ax + dx), y: Math.min(ay, ay + dy), w: Math.abs(dx), h: Math.abs(dy) };
+        q = { x: r.x, y: r.y - f + v.top, w: r.w, h: r.h };
+      } else if (!down) {
+        snap = mx < 0 ? null : target(under(mx, my));
+        if (snap) { const b = snap.getBoundingClientRect(); q = { x: b.left, y: b.top, w: b.width, h: b.height }; }
+      }
+      Object.assign(sel.style, q ? { left: q.x + 'px', top: q.y + 'px', width: q.w + 'px', height: q.h + 'px', outline: `1.5px solid ${A}`, background: down ? 'none' : `oklch(72% .16 ${hue} / .12)` }
+        : { left: '0', top: '0', width: '0', height: '0', outline: 'none', background: 'none' });
+      gx.style.display = gy.style.display = mx < 0 ? 'none' : 'block'; gx.style.top = my + 'px'; gy.style.left = mx + 'px';
+      hint.style.opacity = down ? '0' : '1';
+      badge.style.display = q ? 'block' : 'none';
+      if (!q) return;
+      badge.textContent = `${Math.round(q.w)} × ${Math.round(q.h)}` + (down && q.h > v.h ? '  ·  scrolling' : '');
+      const bw = badge.offsetWidth, bh = badge.offsetHeight, bottom = Math.min(q.y + q.h, innerHeight);
+      badge.style.left = Math.max(8, Math.min(innerWidth - bw - 8, q.x + q.w - bw)) + 'px';
+      badge.style.top = Math.max(8, bottom + 8 + bh <= innerHeight - 8 ? bottom + 8 : bottom - bh - 8) + 'px';
     };
-    const move = dy => { if (sc) sc.scrollTop += dy; else window.scrollBy({ top: dy, behavior: 'instant' }); paint(); };
+    const kick = () => { raf ||= requestAnimationFrame(paint); };
+    const move = dy => { if (sc) sc.scrollTop += dy; else window.scrollBy({ top: dy, behavior: 'instant' }); kick(); };
     const edge = () => { // auto-scroll while the pointer is held near the top or bottom edge
-      if (!dragging) return; const v = view(), lo = v.top + 24, hi = v.top + v.h - 24;
-      const d = my > hi ? my - hi : my < lo && off() > 0 ? my - lo : 0;
+      if (!down) return;
+      const v = view(), lo = v.top + 24, hi = v.top + v.h - 24, d = !moved ? 0 : my > hi ? my - hi : my < lo && off() > 0 ? my - lo : 0;
       if (d) move(Math.sign(d) * Math.min(48, 6 + Math.abs(d) * .8));
-      raf = requestAnimationFrame(edge);
+      auto = requestAnimationFrame(edge);
     };
-    const done = v => { dragging = false; cancelAnimationFrame(raf); window.removeEventListener('keydown', key, true); o.remove(); setTimeout(() => res(v), 160); };
-    const key = e => { if (e.key === 'Escape') { e.preventDefault(); done(null); } };
-    window.addEventListener('keydown', key, true);
+    const done = v => {
+      down = false; cancelAnimationFrame(auto); cancelAnimationFrame(raf);
+      removeEventListener('keydown', keys, true); removeEventListener('keyup', keys, true); o.remove();
+      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => res(v), 30))); // the overlay is off screen before the capture
+    };
+    const result = q => withVw ? (() => { const x = Math.max(0, q.x), y = Math.max(0, q.y);
+      return { x, y, w: Math.min(innerWidth, q.x + q.w) - x, h: Math.min(innerHeight, q.y + q.h) - y, dpr: devicePixelRatio, vw: innerWidth, vh: innerHeight }; })()
+      : { ...q, dpr: devicePixelRatio, vw: innerWidth, vh: innerHeight, inner: !!sc, off: off(), view: view(), sx: scrollX };
+    const keys = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); }
+      else if (e.key === 'Shift') { shift = e.type === 'keydown'; kick(); }
+    };
+    addEventListener('keydown', keys, true); addEventListener('keyup', keys, true);
     o.onmousedown = e => {
       if (e.button !== 0) return;
+      e.preventDefault(); kick();
       sc = withVw ? null : scrollable(under(e.clientX, e.clientY));
-      ax = mx = e.clientX; my = e.clientY; ay = e.clientY + (withVw ? 0 : off()); dragging = true;
-      b.style.display = 'block'; if (!withVw) { paint(); edge(); } e.preventDefault();
+      ax = dx0 = e.clientX; dy0 = e.clientY; ay = e.clientY - view().top + off(); down = true; moved = false; r = null;
+      if (!withVw) edge();
     };
     o.onmousemove = e => {
-      mx = e.clientX; my = e.clientY; if (!dragging) return;
-      if (withVw) { r = { x: Math.min(ax, mx), y: Math.min(ay, my), w: Math.abs(mx - ax), h: Math.abs(my - ay) }; Object.assign(b.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); t.textContent = Math.round(r.w) + ' × ' + Math.round(r.h); }
-      else paint();
+      mx = e.clientX; my = e.clientY; shift = e.shiftKey;
+      if (down && !moved && Math.hypot(mx - dx0, my - dy0) > 4) moved = true;
+      kick();
     };
     if (!withVw) o.addEventListener('wheel', e => {
       e.preventDefault();
       const dy = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1);
-      if (dragging) return move(dy);
+      if (down) { moved = true; return move(dy); }
       const el = scrollable(under(e.clientX, e.clientY)); if (el) el.scrollTop += dy; else window.scrollBy({ top: dy, behavior: 'instant' });
+      kick();
     }, { passive: false });
     o.onmouseup = () => {
-      if (!dragging) return;
-      const min = withVw ? 24 : 4;
-      if (!r || r.w <= min || r.h <= min) return done(null);
-      if (withVw) return done({ ...r, dpr: devicePixelRatio, vw: innerWidth, vh: innerHeight });
-      if (sc) window.__attnScroller = sc;
-      done({ ...r, dpr: devicePixelRatio, vw: innerWidth, vh: innerHeight, inner: !!sc, off: off(), view: view(), sx: scrollX });
+      if (!down) return;
+      down = false; cancelAnimationFrame(auto);
+      if (moved && r && r.w > (withVw ? 24 : 4) && r.h > (withVw ? 24 : 4)) {
+        if (sc) window.__attnScroller = sc;
+        return done(result(r));
+      }
+      if (!moved && snap) { const b = snap.getBoundingClientRect(); sc = null; return done(result({ x: b.left, y: b.top + off(), w: b.width, h: b.height })); }
+      r = null; kick(); // too small to mean anything: keep selecting
     };
   });
 }
@@ -106,6 +146,69 @@ function hideFixed() {
 function restoreFixed() { (window.__sr || []).forEach(([el, v, p]) => el.style.setProperty('visibility', v || '', p || '')); window.__sr = null; }
 async function scrollTo2(y) { scrollTo({ top: y, behavior: 'instant' }); await new Promise(r => setTimeout(r, 180)); return scrollY; }
 async function scrollInner(y) { const el = window.__attnScroller; if (!el) return 0; el.scrollTo({ top: y, behavior: 'instant' }); await new Promise(r => setTimeout(r, 180)); return el.scrollTop; }
+// The text on the page as line boxes in picture pixels (DESIGN.md `text`). o.x, o.y, o.w, o.h: the captured part in CSS pixels, in document
+// coordinates (or the scrolling panel's content coordinates with o.inner); o.k: picture pixels per CSS pixel; o.root: stay inside one element.
+// Hidden or clipped text and anything under a privacy cover are left out. Bounded in time and count, so captures stay fast.
+function pageText(o) {
+  const t0 = performance.now(), sc = o.inner ? window.__attnScroller : null, root = o.root ? document.querySelector(o.root) : sc || document.body;
+  if (!root) return [];
+  const q0 = sc && sc.getBoundingClientRect(), ox = (sc ? sc.scrollLeft - q0.left - sc.clientLeft : scrollX) - o.x, oy = (sc ? sc.scrollTop - q0.top - sc.clientTop : scrollY) - o.y;
+  const covers = [...document.querySelectorAll('[data-attn] > div')].map(d => d.getBoundingClientRect()).filter(c => c.width && c.height); // privacy blur
+  const seen = new Map(), shown = el => { let v = seen.get(el); if (v === undefined) seen.set(el, v = el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest('[data-attn]')); return v; };
+  // the box an element's content is clipped to by ancestors that hide their overflow (the captured panel and the page itself excepted)
+  const clips = new Map(), clip = el => {
+    if (!el || el === sc || el === document.body || el === document.documentElement) return null;
+    if (clips.has(el)) return clips.get(el);
+    let c = clip(el.parentElement); const s = getComputedStyle(el);
+    if (s.overflowX !== 'visible' || s.overflowY !== 'visible') { const b = el.getBoundingClientRect(); c = c ? { left: Math.max(c.left, b.left), top: Math.max(c.top, b.top), right: Math.min(c.right, b.right), bottom: Math.min(c.bottom, b.bottom) } : b; }
+    clips.set(el, c); return c;
+  };
+  const R = document.createRange(), out = [];
+  // a text node's parts, one per line it wraps onto: words are assigned to lines by bisecting on their vertical centres
+  const parts = (n, d) => {
+    R.selectNodeContents(n);
+    const lines = [];
+    for (const b of R.getClientRects()) {
+      if (b.width < .5 || b.height < .5) continue;
+      const L = lines.at(-1);
+      if (L && b.top < L.bottom - Math.min(L.bottom - L.top, b.height) / 2) Object.assign(L, { left: Math.min(L.left, b.left), right: Math.max(L.right, b.right), top: Math.min(L.top, b.top), bottom: Math.max(L.bottom, b.bottom) });
+      else lines.push({ left: b.left, right: b.right, top: b.top, bottom: b.bottom });
+    }
+    if (lines.length < 2) return lines.map(L => ({ ...L, s: d }));
+    const ws = [...d.matchAll(/\S+/g)], mid = i => { R.setStart(n, ws[i].index); R.setEnd(n, ws[i].index + ws[i][0].length); const b = R.getBoundingClientRect(); return b.top + b.height / 2; };
+    const res = []; let i0 = 0;
+    for (const L of lines) {
+      let lo = i0, hi = ws.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (mid(m) < L.bottom) lo = m + 1; else hi = m; }
+      if (lo > i0) res.push({ ...L, s: ws.slice(i0, lo).map(w => w[0]).join(' ') + ' ' });
+      i0 = lo;
+    }
+    return res;
+  };
+  let cur = null;
+  const flush = () => {
+    if (!cur) return;
+    const x = Math.max(0, cur.left + ox), y = Math.max(0, cur.top + oy), x2 = Math.min(o.w, cur.right + ox), y2 = Math.min(o.h, cur.bottom + oy), s = cur.s.replace(/\s+/g, ' ').trim();
+    if (s && x2 - x > 1 && y2 - y > 1) out.push({ s, x: Math.round(x * o.k), y: Math.round(y * o.k), w: Math.round((x2 - x) * o.k), h: Math.round((y2 - y) * o.k) });
+    cur = null;
+  };
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => /\S/.test(n.data) ? 1 : 2 });
+  for (let n, i = 0; (n = w.nextNode()) && out.length < 4000; i++) {
+    if (!(i & 63) && performance.now() - t0 > 150) break;
+    if (!n.parentElement || !shown(n.parentElement)) continue;
+    const c = clip(n.parentElement);
+    for (const p of parts(n, n.data)) {
+      if (c) { p.left = Math.max(p.left, c.left); p.right = Math.min(p.right, c.right); p.top = Math.max(p.top, c.top); p.bottom = Math.min(p.bottom, c.bottom); }
+      if (p.right - p.left < 1 || p.bottom - p.top < 1 || covers.some(v => v.left < p.right && p.left < v.right && v.top < p.bottom && p.top < v.bottom)) continue;
+      const h = Math.min(p.bottom - p.top, cur ? cur.bottom - cur.top : 0), gap = cur ? p.left - cur.right : 0;
+      if (cur && Math.min(p.bottom, cur.bottom) - Math.max(p.top, cur.top) > h / 2 && gap > -2 && gap < h * 1.5)
+        Object.assign(cur, { s: cur.s + (gap > h * .25 ? ' ' : '') + p.s, right: Math.max(cur.right, p.right), top: Math.min(cur.top, p.top), bottom: Math.max(cur.bottom, p.bottom) });
+      else { flush(); cur = p; }
+    }
+  }
+  flush();
+  return out;
+}
 
 /* ---------- in-page cards: progress while capturing, and the result afterwards ---------- */
 // Progress card for long captures, with Stop & save. It is hidden for every shot, so it never appears in the picture.
@@ -115,11 +218,12 @@ function progressCard(cmd, pct, text) {
   if (cmd === 'start') { window.__attnStop = false; h && h.remove(); h = null; }
   if (!h) {
     h = document.createElement('div'); h.dataset.attn = '1'; h.dataset.attnProg = '1';
-    h.style.cssText = 'all:initial;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483647;font:500 13px system-ui,sans-serif;color:#F2F7F9;background:#073B4C;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:9px 10px 9px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 12px 32px rgba(3,24,31,.38)';
-    const t = document.createElement('span'), bar = document.createElement('i'), fill = document.createElement('b'), stop = document.createElement('button');
-    bar.style.cssText = 'all:initial;display:block;width:140px;height:5px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden';
-    fill.style.cssText = 'all:initial;display:block;height:100%;width:0;background:#06D6A0;border-radius:5px;transition:width .2s';
-    stop.textContent = 'Stop & save'; stop.style.cssText = 'all:initial;font:600 12px system-ui,sans-serif;color:#fff;background:#118AB2;border-radius:7px;padding:6px 10px;cursor:pointer';
+    h.style.cssText = `all:initial;position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:2147483647;display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;border-radius:999px;font:500 12.5px/1 ${font};font-variant-numeric:tabular-nums;color:rgba(255,255,255,.92);background:rgba(17,18,23,.86);backdrop-filter:blur(16px);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 12px 32px rgba(0,0,0,.35)`;
+    const font = 'Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif', t = document.createElement('span'), bar = document.createElement('i'), fill = document.createElement('b'), stop = document.createElement('button');
+    t.style.cssText = 'all:initial;font:inherit;color:inherit;min-width:150px';
+    bar.style.cssText = 'all:initial;display:block;width:120px;height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden';
+    fill.style.cssText = 'all:initial;display:block;height:100%;width:0;background:#fff;border-radius:2px;transition:width .2s';
+    stop.textContent = 'Stop & save'; stop.style.cssText = `all:initial;font:600 12px/1 ${font};color:#fff;background:rgba(255,255,255,.14);border-radius:999px;padding:8px 12px;cursor:pointer`;
     stop.onclick = () => { window.__attnStop = true; stop.textContent = 'Saving…'; };
     bar.append(fill); h.append(t, bar, stop); document.documentElement.append(h);
   }
@@ -127,98 +231,174 @@ function progressCard(cmd, pct, text) {
   h.style.display = 'flex'; h.children[0].textContent = text || 'Capturing…'; h.children[1].firstChild.style.width = Math.round(pct * 100) + '%';
   return !!window.__attnStop;
 }
-function clearCards() { document.querySelectorAll('[data-attn-card],[data-attn-prog],[data-attn-fly]').forEach(e => e.remove()); }
-// The result card: the shot is already on the clipboard; Open in Editor, Download and Pin are one press away. Nothing opens by itself.
+// Before a capture the capture cards step aside (so they are not in the picture) and come back if it is cancelled.
+function hideCards(hide) {
+  document.querySelectorAll('[data-attn-prog],[data-attn-fly]').forEach(e => e.remove());
+  const s = window.__attnStack; if (s) s.host.style.visibility = hide ? 'hidden' : '';
+}
+// The capture card, bottom right. The shot is already on the clipboard; Annotate, Copy text, Save, Pin and more are one press away, and the
+// thumbnail drags out into other apps and sites. Up to three cards stack, newest in front, and fan out on hover; the countdown line pauses
+// meanwhile. A closed shadow root keeps page styles out; icons are inline paths because pages can't load the extension's sprite.
 // Returns 'copied' when the clipboard write really succeeded, 'shown' when only the card could be shown.
 async function attnCard(o) {
-  document.querySelectorAll('[data-attn-card],[data-attn-fly]').forEach(e => e.remove());
+  const NS = 'http://www.w3.org/2000/svg', font = 'Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif';
+  const P = {
+    annotate: 'M12 20h9M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z',
+    text: 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h8M7 12h10M7 16h6',
+    save: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10L12 15L17 10M12 15L12 3',
+    pin: 'M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z',
+    more: 'M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+    x: 'M18 6 6 18M6 6l12 12', check: 'M20 6 9 17l-5-5', alert: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M12 8L12 12M12 16L12.01 16',
+    again: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2',
+    folder: 'M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2',
+    trash: 'M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11L10 17M14 11L14 17',
+  };
+  const svg = d => { const s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); return s; };
+  const mk = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter(k => k)); return e; };
+  const btn = (cls, label, ic, run, text) => {
+    const b = mk('button', 'b ' + cls, svg(P[ic]), text && mk('span', '', text)); b.type = 'button'; b.setAttribute('aria-label', label);
+    if (!text) b.title = label;
+    b.onclick = e => { e.stopPropagation(); run(b); }; return b;
+  };
+  const ui = o.ui || {}, scheme = ui.theme === 'light' || ui.theme === 'dark' ? ui.theme : 'light dark', H = Number.isFinite(ui.accent) ? ui.accent : 272;
+  let S = window.__attnStack;
+  if (!S || !S.host.isConnected) {
+    document.querySelectorAll('[data-attn-card]').forEach(e => e.remove()); // left by an earlier version of the extension
+    const host = document.createElement('div'); host.dataset.attn = '1'; host.dataset.attnCard = '1';
+    host.style.cssText = 'all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483647';
+    const root = host.attachShadow({ mode: 'closed' }), css = new CSSStyleSheet(), stack = mk('div', 'stack');
+    root.adoptedStyleSheets = [css]; root.append(stack); document.documentElement.append(host);
+    S = window.__attnStack = { host, css, stack, cards: [] };
+    const hold = on => S.cards.forEach(c => on ? c.line.pause() : c.resume());
+    stack.onpointerenter = () => hold(true); stack.onpointerleave = () => stack.matches(':focus-within') || hold(false);
+    stack.addEventListener('focusin', () => hold(true)); stack.addEventListener('focusout', e => stack.contains(e.relatedTarget) || stack.matches(':hover') || hold(false));
+  }
+  S.css.replaceSync(`*{box-sizing:border-box;margin:0}
+  .stack{color-scheme:${scheme};--h:${H};position:relative;width:348px;font:400 13px/1.4 ${font};color:var(--text);-webkit-font-smoothing:antialiased;
+    --acc:light-dark(oklch(54% .17 var(--h)),oklch(64% .17 var(--h)));--acc-text:light-dark(oklch(48% .17 var(--h)),oklch(80% .12 var(--h)));
+    --text:light-dark(oklch(21% .01 var(--h)),oklch(96.5% .003 var(--h)));--mute:light-dark(oklch(50% .012 var(--h)),oklch(72% .008 var(--h)));
+    --glass:light-dark(oklch(99.5% .002 var(--h) / .86),oklch(20% .008 var(--h) / .84));--menu:light-dark(oklch(100% 0 0),oklch(23.5% .008 var(--h)));
+    --line:light-dark(oklch(20% .01 var(--h) / .1),oklch(100% 0 0 / .1));--edge:light-dark(oklch(100% 0 0 / .9),oklch(100% 0 0 / .07));
+    --fill:light-dark(oklch(20% .01 var(--h) / .055),oklch(100% 0 0 / .075));--fill-hi:light-dark(oklch(20% .01 var(--h) / .1),oklch(100% 0 0 / .13));
+    --ok:light-dark(oklch(58% .14 158),oklch(76% .15 158));--warn:light-dark(oklch(58% .14 60),oklch(83% .14 80));--danger:light-dark(oklch(54% .2 22),oklch(76% .14 22));
+    --spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1)}
+  .card{position:absolute;right:0;bottom:0;width:100%;padding:10px;border-radius:16px;background:var(--glass);backdrop-filter:blur(24px) saturate(1.8);border:1px solid var(--line);
+    box-shadow:inset 0 1px 0 var(--edge),0 1px 3px oklch(0% 0 0 / .12),0 22px 50px -16px oklch(0% 0 0 / .5);transform-origin:50% 100%;z-index:calc(10 - var(--i));
+    translate:0 calc(var(--i) * -12px);scale:calc(1 - var(--i) * .05);transition:translate .5s var(--spring),scale .5s var(--spring),opacity .2s}
+  .card:first-child{position:relative}
+  .card::after{content:"";position:absolute;left:0;right:0;bottom:100%;height:12px}
+  .card>*{transition:opacity .2s}.card:not(:first-child)>*{opacity:0}
+  .stack:hover .card{translate:0 calc(var(--i) * (-100% - 10px));scale:1}.stack:hover .card>*{opacity:1}
+  .card.out{opacity:0;translate:32px calc(var(--i) * -12px)}
+  @starting-style{.card{opacity:0;translate:0 20px;scale:.96}}
+  .top{display:flex;gap:12px;align-items:center}
+  canvas{width:88px;height:56px;border-radius:9px;flex:none;background:var(--fill);box-shadow:0 0 0 1px var(--line),0 6px 14px -8px oklch(0% 0 0 / .5);cursor:grab}
+  canvas:active{cursor:grabbing}
+  .m{flex:1;min-width:0}
+  .name{font-weight:600;letter-spacing:-.006em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{display:flex;align-items:center;gap:6px;margin-top:3px;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+  .st{display:inline-flex;align-items:center;gap:4px}.st::before{content:"·";margin-right:2px}.st:empty{display:none}
+  .st svg{width:13px;height:13px;stroke-width:2.4}.st.ok svg{color:var(--ok)}.st.warn{color:var(--warn)}
+  .st button{all:unset;cursor:pointer;color:var(--acc-text);font-weight:600}.st button:hover{text-decoration:underline}
+  svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .acts{display:flex;gap:6px;margin-top:10px}
+  .b{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;background:var(--fill);
+    color:var(--text);font:500 12.5px/1 ${font};white-space:nowrap;cursor:pointer;transition:background-color .12s,color .12s,transform .35s var(--spring)}
+  .b:hover{background:var(--fill-hi)}.b:active{transform:scale(.95)}.b:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+  .b.p{flex:1;color:#fff;background:linear-gradient(oklch(from var(--acc) calc(l + .04) c h),var(--acc));box-shadow:inset 0 1px 0 oklch(100% 0 0 / .2),0 4px 12px -6px var(--acc)}
+  .b.p:hover{background:linear-gradient(oklch(from var(--acc) calc(l + .08) c h),oklch(from var(--acc) calc(l + .04) c h))}
+  .b.i{width:30px;padding:0}.b.x{width:26px;height:26px;padding:0;background:none;color:var(--mute);align-self:flex-start}.b.x:hover{background:var(--fill);color:var(--text)}
+  .b[aria-pressed=true]{color:var(--acc-text);background:oklch(from var(--acc) l c h / .16)}
+  .line{position:absolute;left:16px;right:16px;bottom:3px;height:2px;border-radius:2px;background:oklch(from var(--acc) l c h / .55);transform-origin:left}
+  .menu{position:absolute;right:10px;bottom:48px;z-index:2;min-width:200px;padding:4px;border-radius:12px;background:var(--menu);border:1px solid var(--line);
+    box-shadow:0 2px 6px oklch(0% 0 0 / .12),0 16px 40px -10px oklch(0% 0 0 / .5);transform-origin:100% 100%;transition:opacity .12s,scale .2s cubic-bezier(.16,1,.3,1)}
+  @starting-style{.menu{opacity:0;scale:.96}}
+  .mi{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border-radius:7px;color:var(--text);font:450 13px/1 ${font};cursor:pointer}
+  .mi:hover,.mi:focus-visible{background:var(--fill-hi)}.mi svg{color:var(--mute)}.mi.danger,.mi.danger svg{color:var(--danger)}
+  @media (prefers-reduced-motion:reduce){.card,.menu,.b{transition:none}}`);
+  S.host.style.visibility = '';
+
   const bin = atob(o.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   const blob = new Blob([u8], { type: 'image/png' });
+  const send = (act, extra) => { try { return chrome.runtime.sendMessage({ type: 'card', act, id: o.id, ...extra }).catch(() => null); } catch { return Promise.resolve(null); } };
   const copyNow = async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true; } catch { return false; } };
-  const host = document.createElement('div'); host.dataset.attn = '1'; host.dataset.attnCard = '1';
-  host.style.cssText = 'all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483647';
-  const root = host.attachShadow({ mode: 'closed' }), css = new CSSStyleSheet(), ui = o.ui || {};
-  // Your Attention theme and accent, carried onto the page. light-dark() resolves against the card's color-scheme
-  // (set on .c: the host's inline all:initial resets color-scheme, though custom properties survive it).
-  const scheme = ui.theme === 'light' || ui.theme === 'dark' ? ui.theme : 'light dark', H = Number.isFinite(ui.accent) ? ui.accent : 228;
-  css.replaceSync(`:host{color-scheme:${scheme};--h:${H};--acc:light-dark(oklch(54% .125 var(--h)),oklch(62% .12 var(--h)));
-    --fg:light-dark(oklch(25% .04 var(--h)),oklch(96% .01 var(--h)));--mute:light-dark(oklch(50% .03 var(--h)),oklch(76% .03 var(--h)));
-    --glass:light-dark(oklch(99% .004 var(--h) / .84),oklch(22% .03 var(--h) / .82));--edge:light-dark(oklch(0% 0 0 / .08),oklch(100% 0 0 / .1));
-    --fill:light-dark(oklch(25% .04 var(--h) / .06),oklch(100% 0 0 / .08));--fill-hi:light-dark(oklch(25% .04 var(--h) / .11),oklch(100% 0 0 / .15));
-    --ok:light-dark(oklch(60% .14 167),oklch(78% .16 167));--warn:light-dark(oklch(70% .15 75),oklch(88% .135 86));
-    --spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1)}
-  *{box-sizing:border-box;margin:0;font-family:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif}
-  .c{color-scheme:${scheme};position:relative;width:320px;color:var(--fg);background:var(--glass);backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);
-    border:1px solid var(--edge);border-radius:16px;padding:10px 10px 12px;overflow:hidden;
-    box-shadow:0 1px 0 oklch(100% 0 0 / .08) inset,0 18px 44px -12px oklch(10% .03 var(--h) / .45),0 4px 12px -4px oklch(10% .03 var(--h) / .25);
-    animation:in .6s var(--spring) both}
-  .c::before{content:"";position:absolute;inset:-40% -20% auto auto;width:180px;height:180px;border-radius:50%;background:radial-gradient(oklch(from var(--acc) l c h / .22),transparent 70%);pointer-events:none}
-  @keyframes in{from{opacity:0;transform:translateY(14px) scale(.94)}}
-  @media (prefers-reduced-motion:reduce){.c{animation:none}}
-  .top{position:relative;display:flex;gap:11px;align-items:center}
-  canvas{width:72px;height:48px;border-radius:8px;flex:none;background:var(--fill);box-shadow:0 0 0 1px var(--edge),0 4px 10px -4px oklch(0% 0 0 / .35)}
-  .m{flex:1;min-width:0}.t{font-size:13px;font-weight:650;line-height:1.3;display:flex;gap:7px;align-items:center;letter-spacing:-.005em}
-  .t i{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 3px oklch(from var(--ok) l c h / .2)}.t.w i{background:var(--warn);box-shadow:0 0 0 3px oklch(from var(--warn) l c h / .2)}
-  .s{font-size:11.5px;color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-  .x{all:unset;cursor:pointer;color:var(--mute);width:26px;height:26px;display:grid;place-items:center;border-radius:8px;align-self:flex-start;font-size:17px;line-height:1;transition:background .15s,color .15s}
-  .x:hover{color:var(--fg);background:var(--fill)}
-  .row{position:relative;display:flex;gap:6px;margin-top:11px}
-  .row button{all:unset;box-sizing:border-box;cursor:pointer;font-size:12px;font-weight:600;padding:8px 11px;border-radius:9px;color:var(--fg);background:var(--fill);text-align:center;
-    transition:background .15s,color .15s,transform .35s var(--spring)}
-  .row button:hover{background:var(--fill-hi)}.row button:active{transform:scale(.95)}.row button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-  .row button.p{flex:1;color:#fff;background:linear-gradient(180deg,oklch(from var(--acc) calc(l + .05) c h),var(--acc));box-shadow:inset 0 1px 0 oklch(100% 0 0 / .2),0 6px 14px -8px var(--acc)}
-  .row button.p:hover{background:linear-gradient(180deg,oklch(from var(--acc) calc(l + .09) c h),oklch(from var(--acc) calc(l + .03) c h))}
-  .bar{position:absolute;left:14px;right:14px;bottom:4px;height:2px;border-radius:2px;background:oklch(from var(--acc) l c h / .55);transform-origin:left}`);
-  root.adoptedStyleSheets = [css];
-  const mk = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
-  const c = mk('div', 'c'), top = mk('div', 'top'), th = mk('canvas'), m = mk('div', 'm'), title = mk('div', 't'), sub = mk('div', 's'), x = mk('button', 'x', '×'), row = mk('div', 'row');
-  c.setAttribute('role', 'status'); x.title = 'Close'; x.setAttribute('aria-label', 'Close');
-  th.width = 120; th.height = 80; title.append(mk('i'), mk('span', '', 'Copying…'));
-  const extra = (o.mode === 'responsive' ? ' · phone, tablet, desktop' : o.count > 1 ? ` · ${o.count} tabs saved` : '') + (o.cut ? ' · cut at 80,000 px' : o.scaled ? ' · scaled to fit' : '');
-  sub.textContent = `${o.w} × ${o.h}${extra}`; sub.title = o.name; m.append(title, sub); top.append(th, m, x);
-  const btn = (txt, act, cls) => { const b = mk('button', cls || '', txt); b.onclick = () => act(b); row.append(b); return b; };
-  const send = act => { try { chrome.runtime.sendMessage({ type: 'card', act, id: o.id }); } catch { } };
-  const say = (ok, text) => { title.className = 't' + (ok ? '' : ' w'); title.lastChild.textContent = text; };
-  btn('Open in Editor', () => { send('edit'); close(); }, 'p');
-  const copyB = btn('Copy', async () => { const ok = await copyNow(); say(ok, ok ? 'Copied to clipboard' : 'This page blocked the clipboard. Use Download.'); if (ok) { copyB.hidden = true; send('copied'); } hold(); });
-  copyB.hidden = true; copyB.style.display = 'none';
-  btn('Download', () => { send('download'); say(true, 'Download started'); hold(); });
-  const keep = btn('Pin', () => { send('keep'); keep.textContent = 'Pinned'; hold(); });
-  keep.title = 'Keep it in Studio; pinned shots are never cleared automatically';
-  const bar = mk('div', 'bar'); c.append(top, row, bar); root.append(c); document.documentElement.append(host);
-  createImageBitmap(blob).then(b => { const g = th.getContext('2d'), s = Math.max(120 / b.width, 80 / b.height); g.drawImage(b, (120 - b.width * s) / 2, 0, b.width * s, b.height * s); b.close(); }).catch(() => { });
-  let timer = 0, line = null; const close = () => { clearTimeout(timer); host.remove(); };
-  // the line along the bottom shows how long until the card goes away; it stops while the pointer is on the card
-  const hold = (ms = 8000) => { clearTimeout(timer); timer = setTimeout(close, ms); line?.cancel(); line = bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ms, easing: 'linear', fill: 'forwards' }); };
-  x.onclick = close; c.onmouseenter = () => { clearTimeout(timer); line?.pause(); }; c.onmouseleave = () => hold(4000);
+  const card = mk('div', 'card'), th = mk('canvas'), st = mk('span', 'st'), line = mk('i', 'line'), acts = mk('div', 'acts');
+  card.setAttribute('role', 'status'); card.setAttribute('aria-label', 'Screenshot ' + o.name);
+  th.width = 176; th.height = 112; th.draggable = true; th.title = 'Drag into another app or page';
+  const extra = (o.mode === 'responsive' ? ' · 3 sizes' : o.count > 1 ? ` · ${o.count} tabs` : '') + (o.cut ? ' · cut at 80,000 px' : o.scaled ? ' · scaled to fit' : '');
+  const name = mk('div', 'name', o.name), sub = mk('div', 'sub', `${o.w} × ${o.h}${extra}`, st);
+  const say = (tone, ic, text, ...more) => { st.className = 'st ' + tone; st.replaceChildren(...(ic ? [svg(P[ic])] : []), text, ...more); };
+  let pinned = false, dl = null, menu = null, url = '';
+  const touch = () => { c.line.currentTime = 0; };
+  const close = () => {
+    const i = S.cards.indexOf(c); if (i < 0) return;
+    S.cards.splice(i, 1); c.line.cancel(); shut(); if (url) URL.revokeObjectURL(url);
+    card.classList.add('out'); setTimeout(() => card.remove(), 220);
+    S.cards.forEach((x, j) => x.el.style.setProperty('--i', j));
+    if (!S.cards.length) setTimeout(() => { if (!S.cards.length) { S.host.remove(); window.__attnStack = null; } }, 240);
+  };
+  const c = { el: card, line: null, close, resume: () => { if (c.line.playState !== 'paused') return; c.line.currentTime = Math.min(c.line.currentTime, 5000); c.line.play(); } };
+  const outside = e => { if (!e.composedPath().includes(S.host)) shut(); };
+  const shut = () => { menu?.remove(); menu = null; removeEventListener('pointerdown', outside, true); };
+  const more = btn('i', 'More', 'more', b => {
+    if (menu) return shut();
+    const item = (ic, label, run, danger) => { const m = mk('button', 'mi' + (danger ? ' danger' : ''), svg(P[ic]), label); m.type = 'button'; m.onclick = e => { e.stopPropagation(); shut(); run(); }; return m; };
+    menu = mk('div', 'menu', o.area && item('again', 'Same area again', () => { send('again'); close(); }),
+      item('folder', 'Show in folder', async () => { dl = await send('show', { dl }); touch(); }),
+      item('trash', 'Delete', () => { send('delete'); close(); }, true));
+    menu.setAttribute('role', 'menu'); card.append(menu); menu.querySelector('.mi').focus(); addEventListener('pointerdown', outside, true);
+    menu.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); shut(); b.focus(); } };
+  });
+  card.addEventListener('pointerdown', e => { const t = e.composedPath()[0]; if (menu && !menu.contains(t) && !more.contains(t)) shut(); });
+  acts.append(btn('p', 'Annotate', 'annotate', () => { send('edit'); close(); }, 'Annotate'),
+    o.text && btn('', 'Copy text', 'text', async () => { touch(); try { await navigator.clipboard.writeText(o.text); say('ok', 'check', 'Text copied'); } catch { say('warn', 'alert', 'Text not copied'); } }, 'Copy text'),
+    btn('', 'Save', 'save', async b => { touch(); b.lastChild.textContent = 'Saving…'; dl = await send('save'); b.lastChild.textContent = dl == null ? 'Save' : 'Saved'; }, 'Save'),
+    btn('i', 'Pin', 'pin', b => { pinned = !pinned; b.setAttribute('aria-pressed', pinned); b.title = pinned ? 'Unpin' : 'Pin'; send(pinned ? 'pin' : 'unpin'); touch(); }),
+    more);
+  card.append(mk('div', 'top', th, mk('div', 'm', name, sub), btn('x', 'Close', 'x', close)), acts, line);
+  th.ondragstart = e => {
+    url ||= URL.createObjectURL(blob);
+    e.dataTransfer.items.add(new File([blob], o.file, { type: 'image/png' }));
+    e.dataTransfer.setData('DownloadURL', `image/png:${o.file}:${url}`); e.dataTransfer.effectAllowed = 'copy';
+  };
+  S.cards.unshift(c); S.stack.prepend(card);
+  S.cards.forEach((x, j) => x.el.style.setProperty('--i', j));
+  S.cards.slice(3).forEach(x => x.close()); // three at most
+  c.line = line.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 8000, easing: 'linear', fill: 'forwards' });
+  c.line.finished.then(close, () => { });
+  if (S.stack.matches(':hover')) c.line.pause();
+  const tb = o.thumb ? Uint8Array.from(atob(o.thumb), ch => ch.charCodeAt(0)) : null;
+  createImageBitmap(tb ? new Blob([tb], { type: 'image/jpeg' }) : blob).then(b => { const g = th.getContext('2d'), s = Math.max(176 / b.width, 112 / b.height); g.drawImage(b, (176 - b.width * s) / 2, 0, b.width * s, b.height * s); b.close(); }).catch(() => { });
   // A visible-area shot flies from the screen into the card, like a photo landing in a camera roll. It is the picture itself, so
-  // nothing on the page moves; it is skipped when reduced motion is preferred. clearCards removes it if another capture starts mid-flight.
+  // nothing on the page moves; it is skipped when reduced motion is preferred. hideCards removes it if another capture starts mid-flight.
   if (o.mode === 'visible' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const url = URL.createObjectURL(blob), fly = document.createElement('img'); fly.dataset.attnFly = '1'; fly.src = url; fly.alt = '';
-    fly.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:cover;object-position:top;z-index:2147483646;pointer-events:none;border-radius:0;transform-origin:0 0;box-shadow:0 30px 80px rgba(0,0,0,.35)';
+    const src = URL.createObjectURL(blob), fly = document.createElement('img'); fly.dataset.attnFly = '1'; fly.src = src; fly.alt = '';
+    fly.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:cover;object-position:top;z-index:2147483646;pointer-events:none;transform-origin:0 0;box-shadow:0 30px 80px rgba(0,0,0,.35)';
     fly.decode().then(() => {
       document.documentElement.append(fly);
       const t = th.getBoundingClientRect(), sx = t.width / innerWidth, sy = t.height / innerHeight;
       const a = fly.animate([{ transform: 'none', borderRadius: '0px', opacity: 1, filter: 'brightness(1.6)' }, { offset: .12, filter: 'brightness(1)' },
-        { transform: `translate(${t.left}px,${t.top}px) scale(${sx},${sy})`, borderRadius: `${8 / Math.min(sx, sy)}px`, opacity: .9 }], { duration: 620, easing: 'cubic-bezier(.3,.7,.1,1)', fill: 'forwards' });
-      a.finished.then(() => fly.animate([{ opacity: .9 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished).finally(() => { fly.remove(); URL.revokeObjectURL(url); });
-    }).catch(() => URL.revokeObjectURL(url));
+        { transform: `translate(${t.left}px,${t.top}px) scale(${sx},${sy})`, borderRadius: `${9 / Math.min(sx, sy)}px`, opacity: .9 }], { duration: 620, easing: 'cubic-bezier(.3,.7,.1,1)', fill: 'forwards' });
+      a.finished.then(() => fly.animate([{ opacity: .9 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished).finally(() => { fly.remove(); URL.revokeObjectURL(src); });
+    }).catch(() => URL.revokeObjectURL(src));
   }
+  say('', '', 'Copying…');
   const ok = await copyNow();
-  if (ok) say(true, 'Copied to clipboard');
-  else { say(false, 'Saved, but not copied. Press Copy.'); copyB.hidden = false; copyB.style.display = ''; }
-  hold();
+  const retry = mk('button', '', 'Copy'); retry.type = 'button';
+  retry.onclick = async () => { touch(); if (await copyNow()) { say('ok', 'check', 'Copied'); send('copied'); } };
+  if (ok) say('ok', 'check', 'Copied'); else say('warn', 'alert', 'Not copied', ' ', retry);
   return ok ? 'copied' : 'shown';
 }
 
 /* ---------- screenshots ---------- */
-async function store(blob, w, h, dpr, tab, bmp, extra = {}) {
-  const id = uid(), { save = {} } = await chrome.storage.local.get('save');
-  const name = makeName(save.pattern, { url: tab.url, title: tab.title, kind: 'Screenshot' });
-  const thumb = await makeThumb(bmp || blob).catch(() => null);
-  await DB.put({ id, name, src: blob, thumb, w, h, dpr, title: tab.title || '', url: tab.url || '', created: Date.now(), settings: null, annotations: [], ...extra });
+// Saves a new screenshot, named after its page. `text` is left out when the page couldn't be read.
+async function store(blob, w, h, dpr, tab, bmp, { text, ...extra } = {}) {
+  const id = uid(), thumb = await makeThumb(bmp || blob).catch(() => null);
+  await DB.put({ id, name: pageName(tab.title, tab.url), src: blob, thumb, w, h, dpr, title: tab.title || '', url: tab.url || '', created: Date.now(), settings: null, annotations: [],
+    ...extra, ...(text && { text }) });
   return id;
 }
+const readText = (tab, o) => run(tab.id, pageText, [o]).catch(() => null);
 async function openStudio(id) {
   const base = chrome.runtime.getURL('studio.html');
   const [t] = await chrome.tabs.query({ url: base });
@@ -226,9 +406,10 @@ async function openStudio(id) {
   else await chrome.tabs.create({ url: base + '#' + id });
 }
 async function capVisible(tab) {
-  const I = await run(tab.id, pageInfo).catch(() => ({ dpr: 1 }));
+  const I = await run(tab.id, pageInfo).catch(() => null);
   const { blob, bmp } = await shot(tab.windowId);
-  return store(blob, bmp.width, bmp.height, I.dpr || 1, tab, bmp);
+  const text = I && await readText(tab, { x: I.sx, y: I.sy, w: I.vw, h: I.vh, k: bmp.width / I.vw });
+  return store(blob, bmp.width, bmp.height, I ? I.dpr : 1, tab, bmp, { text });
 }
 const MAXH = 30000, MAXW = 16384, MAXPX = 8e7; // output limits that keep memory sane; bigger captures are scaled down to fit, not cut
 const MAX_CSS_H = 80000; // endless (infinite-scroll) pages stop here
@@ -308,9 +489,11 @@ async function nativeCapture(tab, rect) {
     if (rect.transparent) await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
     const shotAt = async (yy, hh) => b64blob((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, fromSurface: true,
       clip: { x, y: yy, width: w, height: hh, scale } })).data);
+    // the page's text, read while the layout is still the one the picture was rendered from
+    const text = () => rect.text && readText(tab, { ...rect.text, x, y, w, h, k });
     if (outH <= TILE) { // one piece: the PNG Chrome made is the result, pixel for pixel
       const blob = await shotAt(y, h), bmp = await createImageBitmap(blob);
-      return { blob, bmp, w: bmp.width, h: bmp.height, eff: k, scaled: scale < 1, cut };
+      return { blob, bmp, w: bmp.width, h: bmp.height, eff: k, scaled: scale < 1, cut, text: await text() };
     }
     const c = new OffscreenCanvas(outW, outH), ctx = c.getContext('2d'), step = Math.max(64, Math.floor(TILE / k));
     for (let o = 0; o < h; o += step) {
@@ -318,28 +501,31 @@ async function nativeCapture(tab, rect) {
       const dy = Math.round(o * k), dh = Math.round((o + hh) * k) - dy; // integer edges: pieces meet exactly
       ctx.drawImage(bmp, 0, 0, bmp.width, bmp.height, 0, dy, outW, dh); bmp.close();
     }
-    return { blob: await c.convertToBlob({ type: 'image/png' }), bmp: c, w: outW, h: outH, eff: k, scaled: scale < 1, cut };
+    return { blob: await c.convertToBlob({ type: 'image/png' }), bmp: c, w: outW, h: outH, eff: k, scaled: scale < 1, cut, text: await text() };
   } finally { if (rect.transparent) await send('Emulation.setDefaultBackgroundColorOverride', {}).catch(() => { }); await chrome.debugger.detach(T).catch(() => { }); }
 }
 
 /* ---------- one element ---------- */
-// Runs in the page: hover highlights an element, ↑/↓ walk to its parent or back down, click or Enter takes it, Esc cancels.
+// Runs in the page: hover outlines an element with its tag and size, ↑/↓ walk to its parent or back down, click or Enter takes it, Esc cancels.
 // The chosen element is marked data-attn-pick; returns its box in page coordinates (or null).
-function pickElement() {
+function pickElement(hue = 272) {
   return new Promise(res => {
-    const TOP = '2147483647', A = '#3d7eff', mk = css => { const e = document.createElement('div'); e.dataset.attn = '1'; e.style.cssText = 'all:initial;position:fixed;pointer-events:none;z-index:' + TOP + ';' + css; return e; };
-    const box = mk(`border:2px solid ${A};background:rgba(61,126,255,.1);border-radius:4px;box-shadow:0 0 0 100000px rgba(8,12,20,.32);display:none;transition:left .08s,top .08s,width .08s,height .08s`);
-    const tag = mk(`font:600 11.5px/1 system-ui,sans-serif;color:#fff;background:${A};padding:5px 8px;border-radius:6px;white-space:nowrap;display:none;box-shadow:0 4px 12px rgba(0,0,0,.25)`);
-    const tip = mk('left:50%;top:14px;transform:translateX(-50%);font:500 13px system-ui,sans-serif;color:#fff;background:rgba(20,24,32,.92);padding:9px 14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.3)');
-    tip.textContent = 'Click an element to capture it · ↑ parent · ↓ child · Esc cancel';
+    const font = 'Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif';
+    const mk = css => { const e = document.createElement('div'); e.dataset.attn = '1'; e.style.cssText = 'all:initial;position:fixed;pointer-events:none;z-index:2147483647;' + css; return e; };
+    const box = mk(`left:0;top:0;width:0;height:0;border-radius:2px;box-shadow:0 0 0 100vmax rgba(8,9,12,.42);transition:left .08s,top .08s,width .08s,height .08s`);
+    const tag = mk(`display:none;font:600 11px/1 ${font};font-variant-numeric:tabular-nums;color:rgba(255,255,255,.7);background:rgba(17,18,23,.9);padding:5px 7px;border-radius:6px;white-space:nowrap;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 4px 14px rgba(0,0,0,.3)`);
+    const tip = mk(`left:50%;top:16px;translate:-50% 0;display:flex;align-items:center;font:500 12.5px/1 ${font};color:rgba(255,255,255,.88);background:rgba(17,18,23,.84);backdrop-filter:blur(16px);padding:7px 12px 7px 14px;border-radius:999px;white-space:nowrap;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 8px 24px rgba(0,0,0,.3)`);
+    const span = (css, t) => { const e = document.createElement('span'); e.style.cssText = `all:initial;font:inherit;${css}`; e.textContent = t; return e; };
+    const kbd = k => span(`font:600 10.5px/1 ${font};color:#fff;background:rgba(255,255,255,.16);padding:3px 5px;border-radius:4px;margin-left:8px`, k);
+    tip.append('Click an element to capture it', kbd('↑'), ' parent', kbd('↓'), ' child', kbd('Esc'), ' cancel');
     let cur = null, down = [];
     const name = el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.classList.length ? '.' + [...el.classList].slice(0, 2).join('.') : '');
     const ok = el => el && el.nodeType === 1 && el !== document.documentElement && el !== document.body && !el.closest('[data-attn]');
     const show = el => {
       cur = el; const r = el.getBoundingClientRect();
-      Object.assign(box.style, { display: 'block', left: r.left - 2 + 'px', top: r.top - 2 + 'px', width: r.width + 'px', height: r.height + 'px' });
-      tag.textContent = `${name(el)}   ${Math.round(r.width)} × ${Math.round(r.height)}`; tag.style.display = 'block';
-      const above = r.top > 30; Object.assign(tag.style, { left: Math.max(4, Math.min(innerWidth - tag.offsetWidth - 4, r.left)) + 'px', top: (above ? r.top - 28 : Math.min(innerHeight - 26, r.bottom + 6)) + 'px' });
+      Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', outline: `1.5px solid oklch(72% .16 ${hue})`, background: `oklch(72% .16 ${hue} / .12)` });
+      tag.replaceChildren(span(`color:oklch(86% .09 ${hue});margin-right:8px`, name(el)), `${Math.round(r.width)} × ${Math.round(r.height)}`); tag.style.display = 'block';
+      const above = r.top > 32; Object.assign(tag.style, { left: Math.max(8, Math.min(innerWidth - tag.offsetWidth - 8, r.left)) + 'px', top: (above ? r.top - 30 : Math.min(innerHeight - 30, r.bottom + 8)) + 'px' });
     };
     const stop = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
     const move = e => { const el = document.elementFromPoint(e.clientX, e.clientY); if (ok(el) && el !== cur && !down.length) show(el); else if (ok(el) && !cur) show(el); };
@@ -361,6 +547,7 @@ function pickElement() {
     const done = v => { for (const [t, f] of evs) removeEventListener(t, f, true); box.remove(); tag.remove(); tip.remove(); res(v); };
     for (const [t, f] of evs) addEventListener(t, f, true);
     document.documentElement.append(box, tag, tip);
+    box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 });
   });
 }
 // Runs in the page: shows only the picked element over a transparent page (layout untouched: visibility, not display).
@@ -378,8 +565,8 @@ function isolateEl(on) {
     + (bg ? `[data-attn-pick]{background-color:${bg}!important}` : '');
   document.documentElement.append(st);
 }
-async function capElement(tab) {
-  const r = await run(tab.id, pickElement);
+async function capElement(tab, ui) {
+  const r = await run(tab.id, pickElement, [ui.accent]);
   return r ? capElementAt(tab, r) : null;
 }
 // Runs in the page: finds an element again by its path, marks it like the picker does, returns its box.
@@ -392,15 +579,16 @@ function markElement(sel) {
 async function capElementAt(tab, r) {
   try {
     await run(tab.id, isolateEl, [true]);
-    const n = await nativeCapture(tab, { x: r.x, y: r.y, w: r.w, h: r.h, vh: r.vh, minK: 2, transparent: true, why: 'Element screenshot' });
-    return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, { element: r.label, live: { mode: 'element', url: tab.url, sel: r.sel, label: r.label }, ...(n.scaled ? { scaled: true } : {}) });
+    const n = await nativeCapture(tab, { x: r.x, y: r.y, w: r.w, h: r.h, vh: r.vh, minK: 2, transparent: true, text: { root: '[data-attn-pick]' }, why: 'Element screenshot' });
+    return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, { element: r.label, live: { mode: 'element', url: tab.url, sel: r.sel, label: r.label }, text: n.text, ...(n.scaled ? { scaled: true } : {}) });
   } catch (e) {
     console.warn('Native capture unavailable: cropping the visible area instead', e);
     await run(tab.id, isolateEl, [false]).catch(() => { });
     const { bmp } = await shot(tab.windowId), k = bmp.width / (await run(tab.id, () => innerWidth));
     const x = Math.max(0, r.vx * k), y = Math.max(0, r.vy * k), w = Math.min(bmp.width - x, r.w * k), h = Math.min(bmp.height - y, r.h * k);
     const c = new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); c.getContext('2d').drawImage(bmp, x, y, w, h, 0, 0, c.width, c.height);
-    return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, k, tab, c, { element: r.label, live: { mode: 'element', url: tab.url, sel: r.sel, label: r.label } });
+    const text = await readText(tab, { root: '[data-attn-pick]', x: r.x + Math.max(0, -r.vx), y: r.y + Math.max(0, -r.vy), w: c.width / k, h: c.height / k, k });
+    return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, k, tab, c, { element: r.label, live: { mode: 'element', url: tab.url, sel: r.sel, label: r.label }, text });
   } finally { await run(tab.id, isolateEl, [false]).catch(() => { }); }
 }
 
@@ -430,6 +618,7 @@ async function refreshShot(id) {
   const g = await DB.get(nid); await DB.del(nid);
   f.versions = [{ src: f.src, thumb: f.thumb, w: f.w, h: f.h, at: f.updated || f.created }, ...(f.versions || [])].slice(0, 5);
   Object.assign(f, { src: g.src, thumb: g.thumb, w: g.w, h: g.h, dpr: g.dpr, updated: Date.now() });
+  if (g.text) f.text = g.text; else delete f.text;
   await DB.put(f);
   return { ok: true, w: f.w, h: f.h };
 }
@@ -477,16 +666,39 @@ async function capResponsive(tab) {
 }
 
 /* ---------- scroll-and-stitch, for scrolling panels and when the native path isn't available ---------- */
-// Captures the selection. If it is taller than what is on screen, it is rendered natively; panels that scroll on their own are stitched.
-async function capRegion(tab) {
-  const r = await run(tab.id, pickRegion, [false]);
+// Drag to select, then capture it. The area is remembered for this tab (in document coordinates) for "Same area again".
+async function capRegion(tab, ui) {
+  const r = await run(tab.id, pickRegion, [false, ui.accent]);
   if (!r) return null;
-  const vH = r.view.h, fits = r.y >= r.off && r.y + r.h <= r.off + vH;
+  const { areas = {} } = await chrome.storage.session.get('areas');
+  await chrome.storage.session.set({ areas: { ...areas, [tab.id]: { x: r.x + r.sx, y: r.y, w: r.w, h: r.h, inner: r.inner } } });
+  return capArea(tab, r);
+}
+// Runs in the page: how the page (or the scrolling panel a remembered area belongs to) is scrolled now.
+function areaView(inner) {
+  const sc = inner && window.__attnScroller?.isConnected ? window.__attnScroller : null, q = sc && sc.getBoundingClientRect();
+  return { dpr: devicePixelRatio, vw: innerWidth, vh: innerHeight, sx: scrollX, inner: !!sc, off: sc ? sc.scrollTop : scrollY,
+    view: sc ? { left: q.left + sc.clientLeft, top: q.top + sc.clientTop, h: sc.clientHeight } : { left: 0, top: 0, h: innerHeight } };
+}
+// The last area selected on this tab, captured again from where it is in the document now; without one, select as usual.
+async function capAgain(tab, ui) {
+  const { areas = {} } = await chrome.storage.session.get('areas'), a = areas[tab.id];
+  if (!a) return capRegion(tab, ui);
+  const v = await run(tab.id, areaView, [a.inner]);
+  return capArea(tab, { ...a, ...v, x: a.x - v.sx });
+}
+chrome.tabs.onRemoved.addListener(async id => {
+  const { areas = {} } = await chrome.storage.session.get('areas');
+  if (areas[id]) { delete areas[id]; await chrome.storage.session.set({ areas }); }
+});
+// Captures an area. If it reaches past what is on screen, it is rendered natively; panels that scroll on their own are stitched.
+async function capArea(tab, r) {
+  const fits = r.y >= r.off && r.y + r.h <= r.off + r.view.h;
   if (!fits && !r.inner) {
     try {
       await run(tab.id, scrollTo2, [r.y]); // the selection's top at the top of the window: sticky bars appear once, where you'd expect them
-      const n = await nativeCapture(tab, { x: r.x + (r.sx || 0), y: r.y, w: r.w, h: r.h, vh: r.vh, why: 'Select & scroll screenshot' });
-      return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, n.scaled ? { scaled: true } : {});
+      const n = await nativeCapture(tab, { x: r.x + r.sx, y: r.y, w: r.w, h: r.h, vh: r.vh, text: {}, why: 'Select & scroll screenshot' });
+      return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, { text: n.text, ...(n.scaled ? { scaled: true } : {}) });
     } catch (e) { console.warn('Native capture unavailable, stitching instead', e); }
     finally { await run(tab.id, scrollTo2, [r.off]).catch(() => { }); }
   }
@@ -495,7 +707,7 @@ async function capRegion(tab) {
 async function stitchRegion(tab, r) {
   const scrollFn = r.inner ? scrollInner : scrollTo2, vTop = r.view.top, vH = r.view.h;
   const fits = r.y >= r.off && r.y + r.h <= r.off + vH; // already fully on screen: one shot, nothing moves
-  let c, ctx, eff = 1, s = 1, target = fits ? r.off : r.y, last = -1, hidden = false, done = 0;
+  let c, ctx, eff = 1, s = 1, target = fits ? r.off : r.y, last = -1, hidden = false, done = 0, text = null;
   if (!fits) await prog(tab, 'start', 0, 'Capturing your selection…');
   try {
     for (let n = 0; n < 400; n++) {
@@ -503,7 +715,10 @@ async function stitchRegion(tab, r) {
       const sy = fits ? r.off : await run(tab.id, scrollFn, [target]);
       if (!fits) await sleep(250);
       const { bmp } = await shot(tab.windowId);
-      if (!c) { eff = bmp.width / r.vw; s = fitScale(r.w, r.h, eff); c = new OffscreenCanvas(Math.max(1, Math.round(r.w * eff * s)), Math.max(1, Math.round(r.h * eff * s))); ctx = c.getContext('2d'); }
+      if (!c) {
+        eff = bmp.width / r.vw; s = fitScale(r.w, r.h, eff); c = new OffscreenCanvas(Math.max(1, Math.round(r.w * eff * s)), Math.max(1, Math.round(r.h * eff * s))); ctx = c.getContext('2d');
+        text = await readText(tab, { inner: r.inner, x: r.inner ? r.x - r.view.left : r.x + r.sx, y: r.y, w: r.w, h: r.h, k: eff * s });
+      }
       const a = Math.max(r.y, sy), z = Math.min(r.y + r.h, sy + vH);
       if (z > a) {
         const srcY = Math.round((vTop + a - sy) * eff), hh = Math.min(Math.round((z - a) * eff), bmp.height - srcY), w = Math.round(r.w * eff);
@@ -522,11 +737,12 @@ async function stitchRegion(tab, r) {
   }
   if (!c) throw new Error('Nothing was captured');
   c = trimTo(c, done || c.height);
-  return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, eff * s, tab, c, s < 1 ? { scaled: true } : {});
+  return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, eff * s, tab, c, { text, ...(s < 1 ? { scaled: true } : {}) });
 }
 // Scrolls and stitches. Each step advances by the height actually captured, so there are no gaps or overlaps.
-async function stitch(tab, total, scrollFn, crop, outW) {
-  let c, ctx, eff = 1, s = 1, y = 0, last = -1, done = 0;
+// `area` says which part of the page the picture shows, for reading its text (pageText).
+async function stitch(tab, total, scrollFn, crop, outW, area) {
+  let c, ctx, eff = 1, s = 1, y = 0, last = -1, done = 0, text = null;
   await prog(tab, 'start', 0, 'Capturing the page…');
   try {
     for (let n = 0; n < 400; n++) {
@@ -534,7 +750,10 @@ async function stitch(tab, total, scrollFn, crop, outW) {
       const sy = await run(tab.id, scrollFn, [y]);
       await sleep(250);
       const { bmp } = await shot(tab.windowId);
-      if (!c) { eff = crop.eff(bmp); s = fitScale(outW, total, eff); c = new OffscreenCanvas(Math.max(1, Math.round(outW * eff * s)), Math.max(1, Math.round(total * eff * s))); ctx = c.getContext('2d'); await run(tab.id, hideFixed); }
+      if (!c) {
+        eff = crop.eff(bmp); s = fitScale(outW, total, eff); c = new OffscreenCanvas(Math.max(1, Math.round(outW * eff * s)), Math.max(1, Math.round(total * eff * s))); ctx = c.getContext('2d');
+        text = await readText(tab, { ...area, k: eff * s }); await run(tab.id, hideFixed);
+      }
       const [x0, y0, w0, h0] = crop.rect(bmp, eff), dy = Math.round(sy * eff * s);
       if (dy >= c.height) { bmp.close(); break; }
       ctx.drawImage(bmp, x0, y0, w0, h0, 0, dy, Math.round(w0 * s), Math.round(h0 * s)); done = Math.max(done, Math.round(dy + h0 * s)); bmp.close();
@@ -545,7 +764,7 @@ async function stitch(tab, total, scrollFn, crop, outW) {
     }
   } finally { await run(tab.id, restoreFixed).catch(() => { }); await prog(tab, 'remove'); }
   if (!c) throw new Error('Nothing was captured');
-  c = trimTo(c, Math.min(done, c.height)); c.scaled = s < 1; c.eff = eff * s;
+  c = trimTo(c, Math.min(done, c.height)); c.scaled = s < 1; c.eff = eff * s; c.text = text;
   return c;
 }
 // Full page: the whole document, loaded and rendered natively. Falls back to stitching only if Chrome refuses the native path
@@ -558,28 +777,28 @@ async function capFull(tab) {
     await prog(tab, 'start', 0, 'Loading the whole page…');
     await run(tab.id, prepPage, [6000, MAX_CSS_H]);
     await prog(tab, 'remove'); // never in the picture
-    n = await nativeCapture(tab, { full: true, vh: I.vh , why: 'Full-page screenshot' });
+    n = await nativeCapture(tab, { full: true, vh: I.vh, text: {}, why: 'Full-page screenshot' });
   } catch (e) { console.warn('Native capture unavailable, stitching instead', e); }
   finally { await prog(tab, 'remove'); if (n) await run(tab.id, scrollTo2, [I.sy]).catch(() => { }); }
-  if (n) return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, { ...(n.scaled ? { scaled: true } : {}), ...(n.cut ? { cut: true } : {}) });
+  if (n) return store(n.blob, n.w, n.h, n.eff, tab, n.bmp, { text: n.text, ...(n.scaled ? { scaled: true } : {}), ...(n.cut ? { cut: true } : {}) });
   return stitchFull(tab, I);
 }
 async function stitchFull(tab, I) {
   const css = { target: { tabId: tab.id }, css: '::-webkit-scrollbar{display:none!important}html{scrollbar-width:none!important}' };
   await chrome.scripting.insertCSS(css).catch(() => { });
   let c;
-  try { c = await stitch(tab, I.h, scrollTo2, { eff: bmp => bmp.width / I.vw, rect: bmp => [0, 0, bmp.width, bmp.height] }, I.vw); }
+  try { c = await stitch(tab, I.h, scrollTo2, { eff: bmp => bmp.width / I.vw, rect: bmp => [0, 0, bmp.width, bmp.height] }, I.vw, { x: 0, y: 0, w: I.vw, h: I.h }); }
   finally { await run(tab.id, scrollTo2, [I.sy]).catch(() => { }); await chrome.scripting.removeCSS(css).catch(() => { }); }
-  return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, c.eff, tab, c, c.scaled ? { scaled: true } : {});
+  return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, c.eff, tab, c, { text: c.text, ...(c.scaled ? { scaled: true } : {}) });
 }
 // Stitches a scrolling panel (for pages where only an inner area scrolls, like mail and chat apps).
 async function capInner(tab, I) {
   const R = I.inner; let c;
   try {
     c = await stitch(tab, R.sh, scrollInner, { eff: bmp => bmp.width / I.vw,
-      rect: (bmp, e) => [Math.round(R.x * e), Math.round(R.y * e), Math.round(R.w * e), Math.min(Math.round(R.h * e), bmp.height - Math.round(R.y * e))] }, R.w);
+      rect: (bmp, e) => [Math.round(R.x * e), Math.round(R.y * e), Math.round(R.w * e), Math.min(Math.round(R.h * e), bmp.height - Math.round(R.y * e))] }, R.w, { inner: true, x: 0, y: 0, w: R.w, h: R.sh });
   } finally { await run(tab.id, scrollInner, [R.st]).catch(() => { }); }
-  return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, c.eff, tab, c, c.scaled ? { scaled: true } : {});
+  return store(await c.convertToBlob({ type: 'image/png' }), c.width, c.height, c.eff, tab, c, { text: c.text, ...(c.scaled ? { scaled: true } : {}) });
 }
 // Every normal tab in the window, one visible-area shot each. The result card appears on the tab you started from.
 async function capTabs(cur) {
@@ -589,7 +808,8 @@ async function capTabs(cur) {
     if (!okUrl(t.url)) continue;
     await chrome.tabs.update(t.id, { active: true });
     await sleep(700);
-    try { await run(t.id, clearCards).catch(() => { }); const id = await withPrivacy(t, () => capVisible(t)); count++; first = first || id; if (t.id === cur.id) mine = id; } catch (e) { console.warn('skip', t.url, e); }
+    try { await run(t.id, hideCards, [true]).catch(() => { }); const id = await withPrivacy(t, () => capVisible(t)); count++; first = first || id; if (t.id === cur.id) mine = id; } catch (e) { console.warn('skip', t.url, e); }
+    if (t.id !== cur.id) run(t.id, hideCards, [false]).catch(() => { });
   }
   await chrome.tabs.update(cur.id, { active: true });
   return count ? { id: mine || first, count } : null;
@@ -608,46 +828,56 @@ function errBadge(text = 'ERR', color = '#EF476F') {
   setTimeout(async () => { if (!(await recState())) chrome.action.setBadgeText({ text: '' }); }, 3000);
 }
 const b64 = async blob => { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); };
-// Download from the card in the format chosen in Studio. New screenshots are plain, so PNG is the captured file itself.
-const finishedShot = async (f, type) => { try { return await LOOK.finished(f, type); } catch (e) { console.warn('Could not convert the screenshot', e); return f.src; } };
 // When a page can't show the card (PDF viewer and similar), the shot is still saved; the popup says so instead of claiming a copy.
 const notCopied = async id => { await chrome.storage.session.set({ lastShot: { id, copied: false, at: Date.now() } }); errBadge('NEW', '#118AB2'); };
+const CAPTURE = { visible: capVisible, region: capRegion, again: capAgain, full: capFull, element: capElement, responsive: capResponsive };
 let busy = false; // one capture at a time: a second press while one runs is ignored
 async function go(mode) {
   if (busy) return;
-  busy = true; let tab;
+  busy = true; let tab, shown = false;
   try {
     [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     if (!tab) return;
-    const { delay = 0 } = await chrome.storage.local.get('delay');
-    if (okUrl(tab.url)) await run(tab.id, clearCards).catch(() => { }); // an old card must not end up in the new picture
+    const { delay = 0, appearance: ui = {}, save = {} } = await chrome.storage.local.get(['delay', 'appearance', 'save']);
+    if (okUrl(tab.url)) await run(tab.id, hideCards, [true]).catch(() => { }); // earlier cards must not end up in the new picture
     if (delay) await sleep(delay * 1000);
     const sy = okUrl(tab.url) ? await run(tab.id, () => scrollY).catch(() => 0) : 0;
     let id, count = 1;
     if (mode === 'tabs') { const r = await capTabs(tab); if (!r) throw new Error('No tab in this window can be captured'); ({ id, count } = r); }
-    else id = await withPrivacy(tab, () => ({ visible: capVisible, region: capRegion, full: capFull, element: capElement, responsive: capResponsive })[mode](tab));
+    else id = await withPrivacy(tab, () => CAPTURE[mode](tab, ui));
     if (!id) return; // selection cancelled
     const f = await DB.get(id);
     if ((mode === 'visible' || mode === 'full') && okUrl(tab.url)) { f.live = { mode, url: tab.url, sy }; await DB.put(f); }
     // The captured pixels themselves go to the clipboard: no padding, frame or other styling is ever added here.
-    const { appearance: ui = {} } = await chrome.storage.local.get('appearance');
-    const ok = await run(tab.id, attnCard, [{ id, b64: await b64(f.src), w: f.w, h: f.h, name: f.name, scaled: !!f.scaled, cut: !!f.cut, count, mode, ui }]).catch(() => false);
+    const ok = await run(tab.id, attnCard, [{ id, b64: await b64(f.src), thumb: f.thumb && await b64(f.thumb), w: f.w, h: f.h, name: f.name,
+      file: makeName(save.pattern, { url: f.url, title: f.title, when: f.created }) + '.png', text: f.text?.map(l => l.s).join('\n'),
+      area: mode === 'region' || mode === 'again', scaled: !!f.scaled, cut: !!f.cut, count, mode, ui }]).catch(() => false);
+    shown = !!ok;
     if (ok) await chrome.storage.session.set({ lastShot: { id, copied: ok === 'copied', at: Date.now() } });
     else await notCopied(id);
   } catch (e) { console.error(e); errBadge(); if (tab) run(tab.id, progressCard, ['remove']).catch(() => { }); }
-  finally { busy = false; }
+  finally { busy = false; if (tab && !shown && okUrl(tab.url)) run(tab.id, hideCards, [false]).catch(() => { }); }
 }
-// Buttons on the result card.
+// Saves a screenshot as a file in the format chosen in Studio, named by the file-name pattern; resolves to the download id.
+// New screenshots are plain, so PNG is the captured file itself.
+async function saveShot(f) {
+  const { shotFmt = 'png', save = {} } = await chrome.storage.local.get(['shotFmt', 'save']);
+  const [type, ext] = { png: ['image/png', 'png'], jpeg: ['image/jpeg', 'jpg'], webp: ['image/webp', 'webp'] }[shotFmt] || ['image/png', 'png'];
+  let blob = f.src; try { blob = await LOOK.finished(f, type); } catch (e) { console.warn('Could not convert the screenshot', e); }
+  return saveUrl(`data:${type};base64,` + await b64(blob), makeName(save.pattern, { url: f.url, title: f.title, when: f.created }) + '.' + ext).catch(e => { console.warn(e); return null; });
+}
+// Buttons on the capture card. Save and Show in folder answer with the download id.
 async function cardAct(m) {
-  const f = await DB.get(m.id); if (!f) return;
+  if (m.act === 'again') return go('again');
+  const f = await DB.get(m.id); if (!f) return null;
   if (m.act === 'edit') return openStudio(m.id);
-  if (m.act === 'keep') { f.pinned = true; return DB.put(f); }
+  if (m.act === 'pin' || m.act === 'unpin') { f.pinned = m.act === 'pin'; return DB.put(f); }
+  if (m.act === 'delete') return DB.del(m.id);
   if (m.act === 'copied') return chrome.storage.session.set({ lastShot: { id: m.id, copied: true, at: Date.now() } });
-  if (m.act === 'download') {
-    const { shotFmt = 'png', save = {} } = await chrome.storage.local.get(['shotFmt', 'save']);
-    const [type, ext] = { png: ['image/png', 'png'], jpeg: ['image/jpeg', 'jpg'], webp: ['image/webp', 'webp'] }[shotFmt] || ['image/png', 'png'];
-    const blob = await finishedShot(f, type), clean = s => String(s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 180) || 'screenshot';
-    await chrome.downloads.download({ url: `data:${type};base64,` + await b64(blob), filename: (save.folder ? clean(save.folder) + '/' : '') + clean(f.name) + '.' + ext, saveAs: !!save.ask, conflictAction: 'uniquify' }).catch(e => console.warn(e));
+  if (m.act === 'save' || m.act === 'show') {
+    const dl = m.dl ?? await saveShot(f);
+    if (m.act === 'show' && dl != null) chrome.downloads.show(dl);
+    return dl;
   }
 }
 
@@ -749,7 +979,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   else if (m.type === 'off-done') recordingDone(m.id, m.tabId);
   else if (m.type === 'push-tools') pushTools(m.tabId, m.cfg || {});
   else if (m.type === 'purge') purge();
-  else if (m.type === 'card') cardAct(m);
+  else if (m.type === 'card') { cardAct(m).then(r => reply(r ?? null), () => reply(null)); return true; }
   else if (m.type === 'ledger') logUse(m.what, m.why, m.url);
   else if (m.type === 'refresh') { refreshShot(m.id).then(reply, e => reply({ ok: false, error: e.message })); return true; }
   else if (m.type === 'studio-open' && sender.tab) chrome.storage.session.get('studioTabs').then(({ studioTabs = [] }) => chrome.storage.session.set({ studioTabs: [...new Set([...studioTabs, sender.tab.id])] }));
