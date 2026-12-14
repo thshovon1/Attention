@@ -49,7 +49,7 @@ const views = [
 // Font check: the bundled Inter must be the face the pages use.
 await page.goto(base + 'popup.html'); await wait(800);
 log.push('fonts: ' + JSON.stringify(await page.evaluate(async () => { let loaded; try { loaded = (await document.fonts.load('600 13px Inter')).length; } catch (e) { loaded = e.message; }
-  return { loaded, faces: [...document.fonts].map(f => `${f.family} ${f.status}`), check: document.fonts.check('13px Inter'), body: getComputedStyle(document.body).fontFamily }; })));
+  return { loaded, faces: [...document.fonts].map(f => `${f.family} ${f.status}`), check: document.fonts.check('13px Inter'), body: getComputedStyle(document.body).fontFamily, bodyFont: getComputedStyle(document.body).font, rootVar: getComputedStyle(document.documentElement).getPropertyValue('--font'), bodyVar: getComputedStyle(document.body).getPropertyValue('--font'), tile: document.querySelector('.tile b') && getComputedStyle(document.querySelector('.tile b')).fontFamily, sheets: [...document.styleSheets].map(x => x.href?.split('/').pop() + ':' + (() => { try { return x.cssRules.length; } catch (e) { return e.name; } })()), ua: navigator.userAgent }; })));
 const only = process.env.PAGES?.split(',');
 for (const theme of ['dark', 'light']) {
   await sw.evaluate(u => chrome.storage.local.set({ appearance: u }), { theme });
