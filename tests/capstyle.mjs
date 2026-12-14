@@ -79,13 +79,17 @@ await opt.click('label:has(#capOriginal) .toggle'); await opt.waitForTimeout(300
 
 // 7. the style survives a restart of the extension (its service worker and every page) and is used afterwards
 await setStyle({ radius: 8, pad: [40, 40, 40, 40] });
-const next = ctx.waitForEvent('serviceworker');
-await opt.evaluate(() => chrome.runtime.reload()).catch(() => { });
-sw = await next; await wait(800);
+// Stop the extension's service worker (as Chrome does when it goes idle), then wake it with a message from one of its pages.
+const old = sw, gone = new Promise(r => old.once('close', r));
+const cdp = await ctx.newCDPSession(opt); await cdp.send('ServiceWorker.enable'); await cdp.send('ServiceWorker.stopAllWorkers');
+R.stopped = await Promise.race([gone.then(() => true), wait(5000).then(() => false)]);
+await opt.evaluate(() => chrome.runtime.sendMessage({ type: 'ping' }).catch(() => { }));
+for (let i = 0; i < 40 && sw === old; i++) { await wait(250); sw = ctx.serviceWorkers().find(w => w !== old && w.url().includes(id)) || old; }
+R.restarted = sw !== old; await wait(800);
 R.afterRestart = (await stored())?.pad?.[0];
 await page.goto('http://127.0.0.1:8765/long.html?n=10'); await page.bringToFront(); await wait(300);
 ({ f, clip } = await capture());
-R.restartOk = R.afterRestart === 40 && f.settings?.radius === 8 && clip.w === f.w + 80;
+R.restartOk = R.stopped && R.restarted && R.afterRestart === 40 && f.settings?.radius === 8 && clip.w === f.w + 80;
 
 await ctx.close();
 const ok = R.defaultOk && R.card && R.studioOk && R.savedOk && R.squareOk && R.paddedOk && R.settingsOk && R.backOn && R.restartOk && !errs.length;
