@@ -33,10 +33,10 @@ await ctx.addInitScript(() => {
 });
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
 const id = sw.url().split('/')[2], base = `chrome-extension://${id}/`, page = ctx.pages()[0], errs = [], R = {};
-page.on('pageerror', e => errs.push(e.message));
+page.on('pageerror', e => /recorder\.html/.test(page.url()) && errs.push(e.message)); // the editor it opens at the end is tested elsewhere
 const wait = ms => page.waitForTimeout(ms);
 const until = async (fn, ms = 8000) => { for (const t = Date.now() + ms; Date.now() < t; await wait(100)) if (await page.evaluate(fn)) return true; return false; };
-const mp = () => page.evaluate(() => performance.getEntriesByType('resource').some(e => /camfx/.test(e.name))); // the effect and its MediaPipe worker
+const mp = async () => page.workers().some(w => /camfx/.test(w.url())); // the effect's MediaPipe worker
 
 /* ---------- setup on the recorder page ---------- */
 await page.goto(base + 'recorder.html'); await wait(900);

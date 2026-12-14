@@ -163,12 +163,16 @@ async function acquire() {
     else srcState('blocked');
   }
 }
-// Chrome's own tab picker works for any tab; the chosen tab is matched by its title so the page tools can still join in.
+// Chrome's own tab picker works for any tab. Open tabs are tagged with a capture handle first (seen only by this page), so the
+// chosen tab is known and the page tools can join in.
 async function pickViaChrome() {
+  const tabs = (await chrome.tabs.query({})).filter(t => okUrl(t.url));
+  const tag = (id, origin) => navigator.mediaDevices.setCaptureHandleConfig?.({ handle: `attn:${id}`, permittedOrigins: [origin] });
+  await Promise.race([Promise.all(tabs.map(t => chrome.scripting.executeScript({ target: { tabId: t.id }, func: tag, args: [t.id, location.origin] }).catch(() => { }))), sleep(800)]);
   try {
     const s = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser', frameRate: { ideal: 30 } }, audio: C.sound, preferCurrentTab: false, selfBrowserSurface: 'exclude' });
-    const label = s.getVideoTracks()[0].label, t = (await chrome.tabs.query({})).find(t => t.title === label);
-    R.tabId = t?.id || 0; R.tab = t ? tabInfo(t) : { title: label || 'Shared tab', url: '' }; R.area = null;
+    const vt = s.getVideoTracks()[0], id = +(vt.getCaptureHandle?.()?.handle || '').slice(5), t = tabs.find(t => t.id === id) || tabs.find(t => t.title === vt.label);
+    R.tabId = t?.id || 0; R.tab = t ? tabInfo(t) : { title: 'Shared tab', url: '' }; R.area = null;
     attach(s, 'picker');
     if (R.mode === 'area') pickArea();
   } catch { toast('Sharing was cancelled'); }
@@ -361,7 +365,7 @@ function countdown() {
     c.classList.remove('go'); c.hidden = false; void c.offsetWidth; c.classList.add('go'); tick(); iv = setInterval(tick, 1000);
   });
 }
-const recName = () => R.mode === 'screen' ? 'Screen recording' : pageName(R.tab?.title, R.tab?.url);
+const recName = () => R.mode === 'screen' ? 'Screen recording' : R.tab?.url ? pageName(R.tab.title, R.tab.url) : 'Tab recording';
 async function startRecord() {
   if (R.state !== 'idle') return;
   if (R.src !== 'live') { if (R.mode !== 'screen' && !R.tabId) return chooseTab(); await acquire(); if (R.src !== 'live') return; }
