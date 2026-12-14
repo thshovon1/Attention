@@ -4,8 +4,9 @@ import { chromium } from './pw.mjs';
 import fs from 'fs';
 const [, , ext, out = '/tmp/shots'] = process.argv; fs.mkdirSync(out, { recursive: true });
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null,
-  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1440,900', '--force-device-scale-factor=1'],
-  permissions: ['clipboard-read', 'clipboard-write'] });
+  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1440,900', '--force-device-scale-factor=1',
+    '--use-fake-device-for-media-stream', '--auto-select-tab-capture-source-by-title=Element'],
+  permissions: ['clipboard-read', 'clipboard-write', 'camera', 'microphone'] });
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
 const id = sw.url().split('/')[2], base = `chrome-extension://${id}/`, log = [];
 const page = ctx.pages()[0] || await ctx.newPage();
@@ -72,6 +73,20 @@ for (const theme of ['dark', 'light']) {
         await page.evaluate(() => { S.cur = null; return select(null); }); await wait(500); await page.screenshot({ path: `${out}/studio-empty_${theme}.png` });
       }
     } catch (e) { log.push(`${name}: ${e.message.split('\n')[0]}`); }
+  }
+  // the recorder with the camera on: ready, the countdown, and recording a tab (picked through Chrome's tab picker)
+  if (!only || only.includes('recorder')) {
+    try {
+      const site = await ctx.newPage(); await site.goto('http://127.0.0.1:8765/element.html'); await page.bringToFront();
+      await sw.evaluate(async () => chrome.storage.local.set({ rs: { ...(await chrome.storage.local.get('rs')).rs, mic: true, cam: true } }));
+      await page.setViewportSize({ width: 1440, height: 900 }); await page.goto(base + 'recorder.html'); await wait(1500);
+      if (!(await page.$('#frame.live'))) { await page.click('#note .btn'); await page.waitForSelector('#frame.live', { timeout: 6000 }); }
+      await wait(800); await page.screenshot({ path: `${out}/recorder-ready_${theme}.png` });
+      await page.click('#rec'); await wait(1300); await page.screenshot({ path: `${out}/recorder-countdown_${theme}.png` });
+      await page.keyboard.press('Space'); await page.waitForSelector('#pill:not([hidden])'); await page.bringToFront(); await wait(1800);
+      await page.screenshot({ path: `${out}/recorder-live_${theme}.png` });
+      await page.click('#st'); await page.waitForURL(/editor\.html/, { timeout: 15000 }); await site.close();
+    } catch (e) { log.push(`recorder states: ${e.message.split('\n')[0]}`); }
   }
   // the capture card on a web page
   if (!only || only.includes('card')) {

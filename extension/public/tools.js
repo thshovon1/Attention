@@ -1,16 +1,44 @@
 (() => {
   if (window.__srTools) return;
-  const T = window.__srTools = { color: '#ff4565', size: 4, speed: 'off', privacy: false, log: false };
-  const SIZES = [2, 4, 7, 11, 16], SPEED = { slow: 70, medium: 160, fast: 340 }, HOLD = 2400, FADE = 600, TOP = '2147483647';
+  const T = window.__srTools = { color: '#ff453a', size: 1, speed: 'off', privacy: false, log: false, hue: 238 };
+  const SIZES = [2, 4, 7, 11, 16], SPEED = { slow: 70, medium: 160, fast: 340 }, HOLD = 2400, FADE = 600;
   let cv, ctx, strokes = [], armed = null, cur = null, raf = 0, dpr = 1, scrolling = false, scroller = null, last = 0, acc = 0, stuck = 0;
   const send = m => { try { chrome.runtime.sendMessage(m).catch(() => { }); } catch { } };
+  // Everything Attention draws on the page lives in one closed shadow root, so the page's CSS can't reach it and it can't reach the page.
+  const host = document.createElement('attn-tools'), root = host.attachShadow({ mode: 'closed' });
+  host.dataset.attn = '1'; host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none;contain:strict';
+  root.innerHTML = `<style>
+    :host{--acc:oklch(74% .12 var(--h,238));font:500 13px/1.3 Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;color:#f4f5f7}
+    *{box-sizing:border-box}
+    canvas{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;cursor:crosshair;touch-action:none}
+    .cover{position:fixed;display:none;border-radius:5px;background:repeating-linear-gradient(135deg,#a3a7ae 0 6px,#979ba3 6px 12px);box-shadow:0 0 0 1px rgb(0 0 0/.08)}
+    .pick{position:fixed;display:none;border:1.5px solid var(--acc);border-radius:6px;background:oklch(from var(--acc) l c h/.1);box-shadow:0 0 0 4px oklch(from var(--acc) l c h/.16)}
+    .glass{background:rgb(28 29 34/.7);backdrop-filter:blur(32px) saturate(1.8);border:1px solid rgb(255 255 255/.11);
+      box-shadow:inset 0 1px 0 rgb(255 255 255/.16),0 2px 6px rgb(0 0 0/.25),0 28px 64px -16px rgb(0 0 0/.5)}
+    .count{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;pointer-events:auto;background:rgb(10 11 14/.34);animation:in .2s both}
+    .dial{position:relative;display:grid;place-items:center;width:132px;height:132px;border-radius:50%}
+    .dial svg{position:absolute;inset:6px;rotate:-90deg}
+    .dial circle{fill:none;stroke:rgb(255 255 255/.14);stroke-width:3}
+    .dial .arc{stroke:oklch(64% .22 26);stroke-linecap:round;stroke-dasharray:377;animation:drain var(--n) linear forwards}
+    .dial b{font-size:56px;font-weight:600;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+    .dial b.tick{animation:tick .5s cubic-bezier(.16,1,.3,1)}
+    .bar{display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px}
+    button{all:unset;display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:999px;cursor:pointer;color:inherit;font:inherit}
+    button:hover{background:rgb(255 255 255/.1)}
+    button:focus-visible{box-shadow:0 0 0 2px var(--acc)}
+    kbd{padding:2px 5px;border-radius:4px;background:rgb(255 255 255/.12);font-size:11px;line-height:1;color:rgb(255 255 255/.75)}
+    @keyframes in{from{opacity:0}}
+    @keyframes drain{to{stroke-dashoffset:377}}
+    @keyframes tick{from{opacity:0;scale:1.3;filter:blur(6px)}}
+  </style>`;
+  const add = (tag, cls) => root.appendChild(Object.assign(document.createElement(tag), cls ? { className: cls } : {}));
+  const mount = () => { if (!host.isConnected) document.documentElement.appendChild(host); };
+  const hue = () => host.style.setProperty('--h', T.hue);
 
   /* ---------- quick drawing (fades out) ---------- */
   function ensure() {
     if (cv) return;
-    cv = document.createElement('canvas'); cv.dataset.attn = '1';
-    cv.style.cssText = `position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:${TOP};pointer-events:none;cursor:crosshair;touch-action:none`;
-    document.documentElement.appendChild(cv); fit();
+    mount(); cv = add('canvas'); fit();
     cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up);
   }
   function fit() { dpr = window.devicePixelRatio || 1; cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); ctx = cv.getContext('2d'); kick(); }
@@ -88,7 +116,7 @@
     const SEL = 'input[type=password],input[autocomplete^="cc-"],input[type=email],input[autocomplete=email],input[name*=card i],input[name*=cvv i],input[name*=cvc i],[data-private],[data-attn-private]';
     const luhn = s => { const d = s.replace(/\D/g, ''); if (d.length < 13) return false; let sum = 0; for (let i = 0; i < d.length; i++) { let n = +d[d.length - 1 - i]; if (i % 2) { n *= 2; if (n > 9) n -= 9; } sum += n; } return sum % 10 === 0; };
     const hit = (txt, rx) => rx === RX[1] ? luhn(txt) : true;
-    let on = false, box = null, pool = [], ranges = [], els = [], picked = new Set(), mo = null, scanT = 0, raf = 0, iv = 0;
+    let on = false, shown = false, pool = [], ranges = [], els = [], picked = new Set(), mo = null, scanT = 0, raf = 0, iv = 0;
     function scan() {
       scanT = 0; ranges = []; els = [];
       if (on) {
@@ -108,30 +136,29 @@
     const later = () => { if (!scanT) scanT = setTimeout(scan, 250); };
     const kick = () => { if (!raf) raf = requestAnimationFrame(place); };
     function place() {
-      raf = 0; if (!box) return;
+      raf = 0; if (!shown) return;
       const rects = [];
       for (const r of ranges) for (const q of r.getClientRects()) rects.push(q);
       for (const el of els) if (el.isConnected) rects.push(el.getBoundingClientRect());
       let i = 0;
       for (const q of rects) {
         if (q.width < 1 || q.height < 1 || q.bottom < 0 || q.right < 0 || q.top > innerHeight || q.left > innerWidth) continue;
-        const d = pool[i] || (pool[i] = box.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;border-radius:5px;background:repeating-linear-gradient(135deg,#b7bac0 0 6px,#aaaeb5 6px 12px);box-shadow:0 0 0 1px rgba(0,0,0,.08)' })));
+        const d = pool[i] || (pool[i] = add('div', 'cover'));
         d.style.display = 'block'; d.style.left = q.left - 3 + 'px'; d.style.top = q.top - 2 + 'px'; d.style.width = q.width + 6 + 'px'; d.style.height = q.height + 4 + 'px'; i++;
       }
       for (; i < pool.length; i++) pool[i].style.display = 'none';
     }
     function enable(v) {
       on = !!v;
-      if ((on || picked.size) && !box) {
-        box = document.createElement('div'); box.dataset.attn = '1'; box.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:${TOP}`;
-        document.documentElement.appendChild(box);
+      if ((on || picked.size) && !shown) {
+        shown = true; mount();
         mo = new MutationObserver(later); mo.observe(document.documentElement, { subtree: true, childList: true, characterData: true });
         addEventListener('scroll', kick, true); addEventListener('input', later, true);
         iv = setInterval(kick, 400); // follows animations and layout shifts
       }
-      if (!on && !picked.size && box) teardown(); else scan();
+      if (!on && !picked.size && shown) teardown(); else scan();
     }
-    function teardown() { if (mo) mo.disconnect(); mo = null; clearInterval(iv); removeEventListener('scroll', kick, true); removeEventListener('input', later, true); box && box.remove(); box = null; pool = []; ranges = []; els = []; }
+    function teardown() { if (mo) mo.disconnect(); mo = null; clearInterval(iv); removeEventListener('scroll', kick, true); removeEventListener('input', later, true); pool.forEach(d => d.remove()); shown = false; pool = []; ranges = []; els = []; }
     function toggleEl(el) { if (picked.has(el)) picked.delete(el); else picked.add(el); enable(on); }
     return { enable, toggleEl, kick, scan, destroy() { picked.clear(); teardown(); } };
   })();
@@ -140,10 +167,8 @@
   let picking = null;
   function pick() {
     if (picking) return endPick();
-    const hl = document.createElement('div'); hl.dataset.attn = '1';
-    hl.style.cssText = `position:fixed;pointer-events:none;z-index:${TOP};border:2px dashed #EF476F;border-radius:6px;background:rgba(239,71,111,.08);display:none`;
-    document.documentElement.appendChild(hl);
-    const over = e => { const r = e.target.getBoundingClientRect(); Object.assign(hl.style, { display: 'block', left: r.left - 2 + 'px', top: r.top - 2 + 'px', width: r.width + 4 + 'px', height: r.height + 4 + 'px' }); };
+    mount(); const hl = add('div', 'pick');
+    const over = e => { const r = e.target.getBoundingClientRect(); Object.assign(hl.style, { display: 'block', left: r.left - 3 + 'px', top: r.top - 3 + 'px', width: r.width + 6 + 'px', height: r.height + 6 + 'px' }); };
     const click = e => { e.preventDefault(); e.stopPropagation(); P.toggleEl(e.target); endPick(); };
     addEventListener('mouseover', over, true); addEventListener('click', click, true);
     picking = () => { removeEventListener('mouseover', over, true); removeEventListener('click', click, true); hl.remove(); };
@@ -182,7 +207,7 @@
     if (!T.log || e.repeat || /^(Shift|Control|Alt|Meta)$/.test(e.key)) return;
     const mod = e.ctrlKey || e.metaKey || e.altKey;
     if (mod) {
-      if (e.altKey && e.shiftKey && /^Key[ACXSPQB]$/.test(e.code)) return; // Attention's own shortcuts
+      if (e.altKey && e.shiftKey && /^Key[ACXSPQBLMH]$/.test(e.code)) return; // Attention's own shortcuts
       const k = e.code.startsWith('Key') ? e.code.slice(3) : e.code.startsWith('Digit') ? e.code.slice(5) : KEYS[e.key] || (e.key.length === 1 ? e.key.toUpperCase() : e.key);
       const s = [e.ctrlKey && (MAC ? '⌃' : 'Ctrl'), e.metaKey && (MAC ? '⌘' : 'Win'), e.altKey && (MAC ? '⌥' : 'Alt'), e.shiftKey && (MAC ? '⇧' : 'Shift'), k].filter(Boolean).join(MAC ? ' ' : ' + ');
       ev({ k: 'key', s }); return;
@@ -206,38 +231,41 @@
       if (m) { e.preventDefault(); e.stopPropagation(); arm(m); return; }
       if (e.code === 'KeyS') { e.preventDefault(); e.stopPropagation(); scrolling ? stopScroll() : startScroll(); return; }
       if (e.code === 'KeyB') { e.preventDefault(); e.stopPropagation(); pick(); return; }
-      if (e.code === 'KeyP') { e.preventDefault(); send({ type: 'recctl', cmd: 'pause' }); return; }
-      if (e.code === 'KeyQ') { e.preventDefault(); send({ type: 'recctl', cmd: 'stop' }); return; }
+      const c = { KeyP: 'pause', KeyQ: 'stop', KeyL: 'layout', KeyM: 'mic', KeyH: 'cam' }[e.code];
+      if (c) { e.preventDefault(); send({ type: 'recctl', cmd: c }); return; }
     }
     keyLog(e);
   };
   addEventListener('keydown', onKey, true);
 
-  /* ---------- 3-2-1 countdown shown on the page itself ---------- */
+  /* ---------- 3-2-1 countdown on the page itself (one-click recording): Space starts now, Esc cancels ---------- */
   T.countdown = (n = 3) => new Promise(res => {
-    const o = document.createElement('div'); o.dataset.attn = '1';
-    o.style.cssText = `position:fixed;inset:0;z-index:${TOP};display:grid;place-items:center;background:rgba(10,11,14,.35);font:800 120px/1 system-ui,sans-serif;color:#fff;text-shadow:0 6px 40px rgba(0,0,0,.5);cursor:pointer`;
-    const tip = document.createElement('div'); tip.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);font:500 13px system-ui;background:#111318;color:#cfd3dc;padding:8px 14px;border-radius:10px';
-    tip.textContent = 'Recording starts after the countdown. Click or press Esc to cancel.';
-    const b = document.createElement('b'); o.append(b, tip); document.documentElement.appendChild(o);
-    let left = n, done = false;
+    mount();
+    const o = add('div', 'count');
+    o.innerHTML = `<div class="dial glass" style="--n:${n}s"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="60"/><circle class="arc" cx="60" cy="60" r="60"/></svg><b></b></div>
+      <div class="bar glass"><button data-go>Start now <kbd>Space</kbd></button><button data-no>Cancel <kbd>Esc</kbd></button></div>`;
+    const b = o.querySelector('b'); let left = n, done = false;
     const end = ok => { if (done) return; done = true; clearInterval(iv); removeEventListener('keydown', key, true); o.remove(); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => res(ok), 30))); };
-    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } };
-    addEventListener('keydown', key, true); o.onclick = () => end(false);
-    const tick = () => { if (left <= 0) return end(true); b.textContent = left--; b.animate([{ transform: 'scale(1.25)', opacity: .3 }, { transform: 'scale(1)', opacity: 1 }], { duration: 300, easing: 'ease-out' }); };
+    const key = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); }
+      else if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); e.stopPropagation(); end(true); }
+    };
+    addEventListener('keydown', key, true);
+    o.querySelector('[data-go]').onclick = () => end(true); o.querySelector('[data-no]').onclick = () => end(false);
+    const tick = () => { if (left <= 0) return end(true); b.textContent = left--; b.classList.remove('tick'); void b.offsetWidth; b.classList.add('tick'); };
     tick(); const iv = setInterval(tick, 1000);
   });
 
   /* ---------- config and teardown ---------- */
   function destroy() {
     stopScroll(); disarm(); endPick(); P.destroy(); removeEventListener('keydown', onKey, true); removeEventListener('resize', onResize);
-    if (cv) cv.remove(); cv = null; strokes = []; T.log = false;
+    host.remove(); cv = null; strokes = []; T.log = false;
     try { chrome.runtime.onMessage.removeListener(onMsg); } catch { }
     if (window.__srTools === T) delete window.__srTools;
   }
   const onMsg = m => {
     if (m.type === 'tools-config') {
-      const wasLog = T.log; Object.assign(T, m.cfg); if (!SPEED[T.speed]) stopScroll();
+      const wasLog = T.log; Object.assign(T, m.cfg); hue(); if (!SPEED[T.speed]) stopScroll();
       P.enable(T.privacy);
       if (T.log && !wasLog) ev({ k: 'nav', url: location.href, title: document.title });
     } else if (m.type === 'tools-destroy') destroy();
