@@ -3,7 +3,7 @@
 import { $, $$ } from './ui.js';
 import { initPalette } from './palette.js';
 
-initPalette({ trigger: '#end', triggerClass: 'icon-only' });
+initPalette({ trigger: '#end' });
 
 const sections = $$('main>section'), links = new Map($$('.toc a').map(a => [a.hash.slice(1), a]));
 const seen = () => { if (location.hash === '#whats-new') chrome.storage.local.remove('whatsNew'); };

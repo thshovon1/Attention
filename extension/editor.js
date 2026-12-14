@@ -3,7 +3,7 @@
 // marks that follow content (track.js) and the interactive page template (interactive.js).
 import { $, h, icon, keys, menu, dialog, toast, transition, MOD } from './ui.js';
 import { cssColor } from './theme.js';
-import { initPalette, openPalette } from './palette.js';
+import { initPalette } from './palette.js';
 import { REC } from './db.js';
 import { WALL } from './wallpapers.js';
 import { saveBlob } from './save.js';
@@ -1247,7 +1247,6 @@ async function smartRename() {
 }
 nameIn.onchange = () => { const v = nameIn.value.trim(); if (!v) { nameIn.value = S.rec.name; return; } S.rec.name = v; S.rec.named = true; REC.put(S.rec); };
 nameIn.onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') nameIn.value = S.rec.name; nameIn.blur(); } };
-$('#find').onclick = () => openPalette();
 for (const [id, k] of [['undo', `${MOD} Z`], ['redo', `${MOD} Shift Z`], ['find', `${MOD} K`]]) $('#' + id).dataset.keys = k;
 function missing() { $('#app').hidden = $('#edit').hidden = nameIn.hidden = true; $('#empty').hidden = false; }
 addEventListener('hashchange', () => location.reload()); // another recording opened in this tab
@@ -1288,6 +1287,7 @@ const E = window.ATTN = { S, EV, total, segLen, startOf, locate, tlOf, pieces, l
 
 /* ---------- command palette ---------- */
 initPalette({
+  trigger: '#edit .vr',
   actions: () => !S.rec ? [] : [
     { id: 'ed-play', title: S.playing ? 'Pause' : 'Play', group: 'Video', icon: S.playing ? 'pause' : 'play', keys: 'Space', run: toggle },
     { id: 'ed-split', title: 'Split at playhead', group: 'Video', icon: 'scissors', keys: 'S', kw: 'cut', run: splitHere },

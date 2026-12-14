@@ -1,6 +1,6 @@
 import { $, $$, h, icon, keys, dialog, toast, clock, MOD } from './ui.js';
 import { cssColor, getUI } from './theme.js';
-import { initPalette, openPalette } from './palette.js';
+import { initPalette } from './palette.js';
 import { RecStore, pageName } from './db.js';
 import { Engine } from './engine.js';
 
@@ -446,7 +446,6 @@ $('#colors').onclick = e => { const b = e.target.closest('button'); if (b) { C.c
 $('#pens').onclick = e => { const b = e.target.closest('button'); if (b) { C.pen = +b.dataset.v; save(); paintSetup(); pushCfg(); } };
 $('#self').onchange = e => { C.self = e.target.checked; save(); };
 $('#priv').onchange = e => { R.privacy = e.target.checked; chrome.storage.local.set({ privacy: R.privacy }); pushCfg(); };
-$('#find').onclick = () => openPalette();
 $('#help').onclick = () => showKeys();
 addEventListener('keydown', e => {
   if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
@@ -496,6 +495,7 @@ function showKeys() {
 })();
 
 initPalette({
+  trigger: '.topbar .grow',
   actions: () => [
     { id: 'recorder-go', title: R.state === 'idle' ? 'Start recording' : 'Stop recording', group: 'Recorder', icon: R.state === 'idle' ? 'circle' : 'square', kw: 'start stop record', run: recordOrStop },
     { id: 'recorder-layout', title: `Camera layout: ${LAYOUT[nextLayout()][0]}`, group: 'Recorder', icon: 'layout-template', kw: 'camera bubble side full', hidden: !R.cam, run: () => setLayout(nextLayout()) },

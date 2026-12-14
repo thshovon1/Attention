@@ -856,7 +856,7 @@ Object.assign(globalThis, { S, V, LOOK, draw, buildPanel, select, setTool, selec
 
 /* ---------- command palette ---------- */
 initPalette({
-  trigger: '#pin', triggerClass: 'icon',
+  trigger: '#pin',
   actions: () => {
     const f = S.cur, live = f?.live;
     return f ? [

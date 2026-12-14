@@ -497,7 +497,7 @@ async function smartNames() {
 chrome.commands.getAll().then(cs => { for (const c of cs) S.keys[c.name] = c.shortcut; }).catch(() => { });
 Object.assign($('.search').dataset, { tip: 'Search', keys: `${MOD} F` });
 initPalette({
-  trigger: '#brand-end', triggerClass: 'icon-only',
+  trigger: '#brand-end',
   actions: () => {
     const list = selected(), on = list.length > 0 && list.every(kept);
     return [

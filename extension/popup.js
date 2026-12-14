@@ -1,5 +1,5 @@
 import { $, $$, h, icon, keys, transition, clock } from './ui.js';
-import { initPalette, openPalette } from './palette.js';
+import { initPalette } from './palette.js';
 import { DB, REC } from './db.js';
 
 // Remembered between openings: the tab (Capture or Record) and the recording choices (`ui`, also read by the recording shortcut).
@@ -29,7 +29,6 @@ $$('.priv').forEach(x => x.onchange = e => setPrivacy(e.target.checked));
 $$('#source button').forEach(b => b.onclick = () => { st.source = b.dataset.s; paint(); persist(); });
 for (const k of ['audio', 'mic', 'cam']) $('#' + k).onchange = e => { st[k] = e.target.checked; persist(); };
 $('#lib').onclick = () => open('library.html');
-$('#find').onclick = () => openPalette();
 $('#set').onclick = () => open('options.html');
 for (const a of [$('#all'), $('#help')]) a.onclick = e => { e.preventDefault(); open(a.getAttribute('href')); };
 // 1, 2 and 3 take the three main captures without moving the pointer
@@ -116,6 +115,7 @@ async function recent() {
 
 /* ---------- the palette's commands for this page ---------- */
 initPalette({
+  trigger: '#lib', small: true,
   actions: async () => {
     const cs = await chrome.commands.getAll().catch(() => []), key = n => cs.find(c => c.name === n)?.shortcut || undefined;
     const cap = (m, title, ic, kw, hidden) => ({ id: 'cap-' + m, title, group: 'Capture', icon: ic, keys: key('capture-' + m), kw: 'screenshot capture ' + kw, hidden, run: () => capture(m) });
