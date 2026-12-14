@@ -29,7 +29,7 @@ R.capSaved = cap?.radius === 12 && cap.pad.join() === '0,0,0,0' && cap.bg.type =
 R.capToast = await lastToast() === 'New captures will use this style';
 await page.click('.foot >> text=Reset'); await wait(200);
 R.resetPlain = await page.evaluate(() => S.cur.settings.bg.type === 'none' && S.cur.settings.radius === 0);
-await page.click('[data-act=capstyle-apply]'); await wait(200);
+await page.click('[data-act=capstyle-more]'); await page.click('.menu .mi:has-text("Reset to my capture style")'); await wait(200);
 R.capApplied = await page.evaluate(() => S.cur.settings.bg.type === 'wall' && S.cur.settings.radius === 12 && S.cur.settings.crop?.w === 400 && S.cur.annotations.length === 1);
 await page.evaluate(() => { S.cur.settings = LOOK.preset('plain'); S.cur.annotations = []; S.cur.text = []; draw(); }); // no page text: the highlight below stays where it is drawn
 

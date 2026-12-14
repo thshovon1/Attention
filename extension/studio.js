@@ -1,13 +1,13 @@
 // Studio, the screenshot editor: a sidebar of screenshots, the picture on a stage with a tool dock, and an inspector on the right.
-// The picture is drawn through a viewport V (README, "Studio viewport"), once per frame. Panels that are not needed at first paint
-// (Style, Colours, Text, Layers) and the Combine dialog load on demand and import what they need from here.
+// The picture is drawn through a viewport V (README, "Studio viewport"), once per frame. The Style panel opens first, so it is
+// imported up front; the Colours, Text and Layers panels and the Combine dialog load on demand and import what they need from here.
 import { $, $$, h, icon, keys, menu, dialog, toast, transition, ago, MOD } from './ui.js';
 import { cssColor } from './theme.js';
 import { initPalette, openPalette } from './palette.js';
 import { DB, makeThumb } from './db.js';
 import { LOOK } from './look.js';
 import { saveBlob } from './save.js';
-import { panel as stylePanel, applyPreset, applyMine, saveMine } from './studio-style.js';
+import { panel as stylePanel, applyPreset, applyCapStyle, saveCapStyle } from './studio-style.js';
 
 /* ---------- state ---------- */
 // Tools by dock group: id, name, icon, key.
@@ -27,7 +27,7 @@ const TABS = [['style', 'Style', 'palette'], ['annotate', 'Annotate', 'pencil'],
 const MODE_TABS = ['crop', 'colors', 'text'];
 
 export const S = { frames: [], cur: null, bmp: {}, bgi: {}, tab: 'style', tool: TOOL[localStorage.getItem('studio-tool')] ? localStorage.getItem('studio-tool') : 'arrow',
-  sel: null, hist: [], hi: -1, drag: null, guides: [], picked: new Set(), kit: null, urls: {},
+  sel: null, hist: [], hi: -1, drag: null, guides: [], picked: new Set(), capStyle: null, urls: {},
   ann: { color: '#ff453a', w: 4, fill: false, size: 28, font: 'sans', shadow: false, mag: 2, tbg: '', emoji: '👉' } };
 // V.z: CSS pixels per layout unit. (V.x, V.y): the layout point under the stage's top-left corner. mode 'fit' shows the whole picture,
 // 'width' fills the width (tall pages scroll), 'free' is wherever you zoomed or panned.
@@ -862,8 +862,8 @@ initPalette({
     return f ? [
       ...TOOLS.flat().map(([id, name, , key]) => ({ id: 'tool-' + id, title: `${name} tool`, group: 'Annotate', icon: 'tool', keys: key, kw: 'draw annotate mark', run: () => setTool(id) })),
       ...Object.entries(LOOK.PRESETS).map(([id, p]) => ({ id: 'look-' + id, title: `Look: ${p.name}`, group: 'Looks', icon: 'look', kw: 'style preset frame backdrop', run: () => applyPreset(id) })),
-      { id: 'look-mine', title: 'Look: My style', group: 'Looks', icon: 'look', kw: 'brand kit saved style', hidden: !S.kit, run: applyMine },
-      { id: 'look-save', title: 'Save this look as my style', group: 'Looks', icon: 'look', kw: 'brand kit remember', run: saveMine },
+      { id: 'look-capstyle', title: 'Reset to my capture style', group: 'Looks', icon: 'look', kw: 'saved style default remember', hidden: !S.capStyle, run: applyCapStyle },
+      { id: 'look-save', title: 'Use this look as my capture style', group: 'Looks', icon: 'look', kw: 'saved style default remember new captures', run: saveCapStyle },
       { id: 'studio-copy', title: 'Copy picture', group: 'Studio', icon: 'copy', keys: [MOD, 'C'], run: copy },
       { id: 'studio-dl', title: 'Download', group: 'Studio', icon: 'download', keys: [MOD, 'S'], run: download },
       { id: 'studio-pin', title: f.pinned ? 'Unpin screenshot' : 'Pin screenshot', group: 'Studio', icon: 'pin', run: () => togglePin(f) },

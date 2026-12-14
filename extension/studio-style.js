@@ -1,31 +1,19 @@
 // Style panel: one-press looks shown as live previews of the current picture, then the backdrop, canvas, corners, shadow, border,
-// frame and watermark, and the looks you keep (my style, my capture style).
-import { h, icon, toast } from './ui.js';
+// frame and watermark, and my capture style (the look every new capture starts with).
+import { h, icon, menu, toast } from './ui.js';
 import { DB } from './db.js';
 import { LOOK } from './look.js';
 import { WALL } from './wallpapers.js';
 import { S, strip, ensure, commit, buildPanel, draw, drawSoon, change, head, sec, slider, seg, tog, colour } from './studio.js';
 
 // The look of a screenshot: everything in its settings that is not about this one picture (its crop and window title).
-const KIT = ['pad', 'link', 'ratio', 'size', 'radius', 'bdRadius', 'shadow', 'shadowKind', 'shadowColor', 'border', 'borderColor', 'mockup', 'bg', 'brand'];
-const lookOf = st => strip(Object.fromEntries(KIT.map(k => [k, st[k]])));
+const LOOK_KEYS = ['pad', 'link', 'ratio', 'size', 'radius', 'bdRadius', 'shadow', 'shadowKind', 'shadowColor', 'border', 'borderColor', 'mockup', 'bg', 'brand'];
+const lookOf = st => strip(Object.fromEntries(LOOK_KEYS.map(k => [k, st[k]])));
 const withLook = (look, st) => ({ ...LOOK.norm(strip(look)), crop: st.crop, mockTitle: st.mockTitle });
-chrome.storage.local.get(['brandKit', 'capStyle']).then(o => { S.kit = o.brandKit || null; S.capStyle = o.capStyle || null; });
+chrome.storage.local.get('capStyle').then(o => { S.capStyle = o.capStyle || null; });
 
 export function applyPreset(id) {
   const st = S.cur.settings; S.cur.settings = { ...LOOK.preset(id), crop: st.crop, mockTitle: st.mockTitle, brand: st.brand }; commit(); buildPanel(); draw();
-}
-// My style: a look you saved (backdrop, layout, frame, watermark). Only applied when you ask.
-export async function saveMine() {
-  const st = S.cur.settings, kit = { settings: lookOf(st), bgImg: st.bg.type === 'image' ? S.cur.bgImg || null : null };
-  try { await chrome.storage.local.set({ brandKit: kit }); S.kit = kit; toast('Saved as my style', { tone: 'ok' }); buildPanel(); }
-  catch { toast('Couldn’t save this style. Try a smaller backdrop image.', { tone: 'err' }); }
-}
-export async function applyMine() {
-  const f = S.cur, kit = S.kit; if (!f || !kit) return;
-  f.settings = withLook(kit.settings, f.settings);
-  if (kit.bgImg) { f.bgImg = kit.bgImg; delete S.bgi[f.id]; await ensure(f); }
-  commit(); buildPanel(); draw();
 }
 // My capture style: the look every new capture starts with (the capture side reads chrome.storage.local capStyle). A backdrop image
 // belongs to one screenshot, so it is left out.
@@ -46,7 +34,7 @@ function applyAll() {
 // Each tile shows the top of the current picture with that look, rendered once per picture and crop, after the panel is up.
 const previews = new Map();
 function preview(id, settings) {
-  const f = S.cur, img = S.bmp[f.id], st = f.settings, key = `${f.id}|${id}|${JSON.stringify(st.crop)}|${id === 'mine' ? JSON.stringify(S.kit.settings) : ''}`;
+  const f = S.cur, img = S.bmp[f.id], st = f.settings, key = `${f.id}|${id}|${JSON.stringify(st.crop)}|`;
   let c = previews.get(key);
   if (!c) {
     c = h('canvas'); previews.set(key, c); if (previews.size > 40) previews.delete(previews.keys().next().value);
@@ -58,7 +46,6 @@ function preview(id, settings) {
 const same = (st, s) => JSON.stringify(lookOf(st)) === JSON.stringify(lookOf(s));
 function looks() {
   const st = S.cur.settings, tiles = Object.entries(LOOK.PRESETS).map(([id, p]) => [id, p.name, LOOK.preset(id), () => applyPreset(id)]);
-  if (S.kit) tiles.push(['mine', 'My style', LOOK.norm(S.kit.settings), applyMine]);
   return h('div', { class: 'looks' }, tiles.map(([id, name, s, run]) =>
     h('button', { class: 'look', 'aria-pressed': String(same(st, s)), dataset: { look: id }, onclick: run }, h('span', { class: 'pv' }, preview(id, s)), h('span', {}, name))));
 }
@@ -133,11 +120,10 @@ export function panel() {
     sec('Watermark', h('input', { class: 'field', value: br.text, placeholder: 'yoursite.com', 'aria-label': 'Watermark text', oninput: e => { br.text = e.target.value; drawSoon(); }, onchange: () => change(() => { }) }),
       br.text && [h('select', { class: 'field', 'aria-label': 'Watermark position', onchange: e => change(() => { br.pos = e.target.value; }) }, POS.map(([v, l]) => h('option', { value: v, selected: br.pos === v }, l))),
         slider('Opacity', () => br.opacity, v => { br.opacity = v; }, 10, 100, '%'), slider('Size', () => br.size, v => { br.size = v; }, 40, 300, '%')]),
-    sec('Capture style', h('p', { class: 'hint' }, S.capStyle ? 'New captures start with your capture style.' : 'Make this look the one every new capture starts with.'),
-      h('div', { class: 'acts' }, h('button', { class: 'btn ghost sm', dataset: { act: 'capstyle-save' }, onclick: saveCapStyle }, 'Use as my capture style'),
-        S.capStyle && h('button', { class: 'btn ghost sm', dataset: { act: 'capstyle-apply' }, onclick: applyCapStyle }, 'Reset to my capture style'))),
     S.frames.length > 1 && sec('', h('button', { class: 'btn block', onclick: applyAll }, icon('copy', 'i sm'), `Apply to all ${S.frames.length} screenshots`)),
     h('footer', { class: 'foot' }, h('button', { class: 'btn ghost sm', onclick: () => applyPreset('plain') }, icon('rotate-ccw', 'i sm'), 'Reset'),
-      h('button', { class: 'btn sm', onclick: saveMine }, 'Save as my style')),
+      h('div', { class: 'split' }, h('button', { class: 'btn sm', dataset: { act: 'capstyle-save', tip: 'New captures start with this look' }, onclick: saveCapStyle }, 'Use as my capture style'),
+        h('button', { class: 'btn sm icon', 'aria-label': 'More', 'aria-haspopup': 'menu', dataset: { act: 'capstyle-more' }, onclick: e => menu(e.currentTarget,
+          [{ label: 'Reset to my capture style', icon: 'rotate-ccw', disabled: !S.capStyle, run: applyCapStyle }], { end: true, up: true }) }, icon('chevron-down', 'i sm')))),
   ];
 }
