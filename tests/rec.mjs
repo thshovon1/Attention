@@ -77,7 +77,7 @@ R.pauseResumes = R.paused === 'paused' && R.sr.starts >= 2; // recognition stops
 /* ---------- the page flow on a real tab ---------- */
 const site = await ctx.newPage(); await site.goto('http://127.0.0.1:8765/element.html'); await site.waitForTimeout(300); // titled “Element”
 const tabId = await sw.evaluate(async () => (await chrome.tabs.query({ url: 'http://127.0.0.1:8765/*' }))[0].id);
-await page.bringToFront(); await page.goto(base + `recorder.html#tab=${tabId}`); await wait(1500);
+await page.bringToFront(); await page.goto('about:blank'); await page.goto(base + `recorder.html#tab=${tabId}`); await wait(1500);
 R.tabLive = await until(() => document.querySelector('#frame').classList.contains('live'), 4000);
 if (!R.tabLive) R.tabNote = await page.textContent('#note');
 else {
@@ -101,7 +101,7 @@ else {
   }
 }
 await ctx.close();
-const flow = R.tabLive ? R.countdown && R.recording && R.pausedUi && R.layoutKey && R.toEditor && R.named : true;
-const ok = R.captionsOffered && R.micOn && R.camOn && R.noMediaPipeYet && R.effectReady && R.mediaPipeLoaded && R.framesKept && R.cameraStored && R.layoutsLogged
-  && R.captioned && R.pauseResumes && flow && !errs.length;
-console.log(JSON.stringify({ ...R, transcript: tx.slice(0, 3), errs, ok }, null, 1)); process.exit(ok ? 0 : 1);
+const need = ['captionsOffered', 'micOn', 'camOn', 'noMediaPipeYet', 'effectReady', 'mediaPipeLoaded', 'framesKept', 'cameraStored', 'layoutsLogged', 'captioned', 'pauseResumes',
+  ...R.tabLive ? ['countdown', 'recording', 'pausedUi', 'layoutKey', 'toEditor', 'named'] : []];
+const failed = need.filter(k => !R[k]), ok = !failed.length && !errs.length;
+console.log(JSON.stringify({ ...R, transcript: tx.slice(0, 2), errs, failed, ok }, null, 1)); process.exit(ok ? 0 : 1);
