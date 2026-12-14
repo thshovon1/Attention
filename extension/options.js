@@ -2,9 +2,6 @@ import { $, $$, h, keys, dialog, toast } from './ui.js';
 import { ACCENTS, getUI, setUI } from './theme.js';
 import { initPalette } from './palette.js';
 import { DB, RecStore, makeName } from './db.js';
-import { LOOK } from './look.js';
-import { WALL } from './wallpapers.js';
-import { CAP_DEFAULT, loadCapStyle, saveCapStyle, isOriginal } from './capstyle.js';
 import { aiState, aiDownload } from './ai.js';
 import { speechState, installSpeech } from './captions.js';
 
@@ -39,69 +36,74 @@ getUI().then(paintUI);
 $('#fmt').onchange = () => put({ shotFmt: $('#fmt').value });
 $$('#delay button').forEach(b => b.onclick = () => { press('#delay button', x => x === b); put({ delay: +b.dataset.d }); });
 
-/* ---------- capture style ---------- */
-const BGS = [
-  { id: 'none', name: 'None', bg: { type: 'none' } }, { id: 'white', name: 'White', bg: { type: 'solid', color: '#ffffff' } },
-  { id: 'paper', name: 'Paper', bg: { type: 'solid', color: '#f4f1ea' } }, { id: 'graphite', name: 'Graphite', bg: { type: 'solid', color: '#17191e' } },
-  { id: 'glacier', name: 'Glacier', bg: { type: 'gradient', c1: '#bfe3ff', c2: '#4a76f0', angle: 135 } },
-  { id: 'aurora', name: 'Aurora', bg: { type: 'wall', wall: 'aurora' } }, { id: 'peach', name: 'Peach', bg: { type: 'wall', wall: 'peach' } },
-];
-const sameBg = (a, b) => a.type === b.type && (a.type === 'solid' ? a.color === b.color : a.type === 'gradient' ? a.c1 === b.c1 && a.c2 === b.c2 : a.type === 'wall' ? a.wall === b.wall : true);
-function swatch(b) {
-  const c = h('canvas', { width: 64, height: 40 }), g = c.getContext('2d');
-  if (b.type === 'solid') { g.fillStyle = b.color; g.fillRect(0, 0, 64, 40); }
-  else if (b.type === 'gradient') { const l = g.createLinearGradient(0, 0, 64, 40); l.addColorStop(0, b.c1); l.addColorStop(1, b.c2); g.fillStyle = l; g.fillRect(0, 0, 64, 40); }
-  else if (b.type === 'wall') g.drawImage(WALL.render(b.wall, 64, 40), 0, 0);
-  return c;
-}
-$('#capBg').append(...BGS.map(b => h('button', { type: 'button', dataset: { bg: b.id, tip: b.name }, 'aria-label': b.name, onclick: () => setCS({ bg: b.bg }) }, swatch(b.bg))));
+/* ---------- capture style (its renderer loads after first paint) ---------- */
+async function captureStyle() {
+  const [{ LOOK }, { WALL }, { CAP_DEFAULT, loadCapStyle, saveCapStyle, isOriginal }] = await Promise.all([import('./look.js'), import('./wallpapers.js'), import('./capstyle.js')]);
+  const BGS = [
+    { id: 'none', name: 'None', bg: { type: 'none' } }, { id: 'white', name: 'White', bg: { type: 'solid', color: '#ffffff' } },
+    { id: 'paper', name: 'Paper', bg: { type: 'solid', color: '#f4f1ea' } }, { id: 'graphite', name: 'Graphite', bg: { type: 'solid', color: '#17191e' } },
+    { id: 'glacier', name: 'Glacier', bg: { type: 'gradient', c1: '#bfe3ff', c2: '#4a76f0', angle: 135 } },
+    { id: 'aurora', name: 'Aurora', bg: { type: 'wall', wall: 'aurora' } }, { id: 'peach', name: 'Peach', bg: { type: 'wall', wall: 'peach' } },
+  ];
+  const sameBg = (a, b) => a.type === b.type && (a.type === 'solid' ? a.color === b.color : a.type === 'gradient' ? a.c1 === b.c1 && a.c2 === b.c2 : a.type === 'wall' ? a.wall === b.wall : true);
+  function swatch(b) {
+    const c = h('canvas', { width: 64, height: 40 }), g = c.getContext('2d');
+    if (b.type === 'solid') { g.fillStyle = b.color; g.fillRect(0, 0, 64, 40); }
+    else if (b.type === 'gradient') { const l = g.createLinearGradient(0, 0, 64, 40); l.addColorStop(0, b.c1); l.addColorStop(1, b.c2); g.fillStyle = l; g.fillRect(0, 0, 64, 40); }
+    else if (b.type === 'wall') g.drawImage(WALL.render(b.wall, 64, 40), 0, 0);
+    return c;
+  }
+  $('#capBg').append(...BGS.map(b => h('button', { type: 'button', dataset: { bg: b.id, tip: b.name }, 'aria-label': b.name, onclick: () => setCS({ bg: b.bg }) }, swatch(b.bg))));
 
-// The preview shows the newest screenshot's top (or a drawn page when there is none) the way a capture of a 1280 × 800 window comes out.
-const sample = new OffscreenCanvas(1280, 800);
-async function makeSample() {
-  const g = sample.getContext('2d'), f = (await DB.all()).sort((a, b) => b.created - a.created)[0];
-  if (f) { const b = await createImageBitmap(f.src); g.drawImage(b, 0, 0, 1280, b.height * 1280 / b.width); b.close(); return; }
-  g.fillStyle = '#f7f8fa'; g.fillRect(0, 0, 1280, 800); g.fillStyle = '#fff'; g.fillRect(0, 0, 1280, 64); g.fillStyle = '#eef0f3'; g.fillRect(0, 64, 240, 736);
-  g.fillStyle = '#1b1d22'; g.fillRect(32, 22, 120, 20); g.fillStyle = '#4a76f0'; g.fillRect(1120, 18, 128, 28);
-  for (let i = 0; i < 6; i++) { g.fillStyle = i ? '#c9cdd4' : '#1b1d22'; g.fillRect(32, 104 + i * 40, i ? 140 : 110, 12); }
-  g.fillStyle = '#1b1d22'; g.fillRect(288, 104, 360, 28);
-  for (let i = 0; i < 3; i++) { g.fillStyle = '#fff'; g.fillRect(288 + i * 320, 168, 296, 150); g.fillStyle = '#d5d9df'; g.fillRect(312 + i * 320, 196, 120, 12); g.fillStyle = '#1b1d22'; g.fillRect(312 + i * 320, 230, 160, 28); }
-  g.fillStyle = '#fff'; g.fillRect(288, 342, 936, 420); g.strokeStyle = '#4a76f0'; g.lineWidth = 4; g.beginPath(); g.moveTo(320, 700);
-  for (let x = 0; x <= 24; x++) g.lineTo(320 + x * 36, 700 - x * 11 - Math.sin(x) * 30);
-  g.stroke();
+  // The preview shows the newest screenshot's top (or a drawn page when there is none) the way a capture of a 1280 × 800 window comes out.
+  const sample = new OffscreenCanvas(1280, 800);
+  async function makeSample() {
+    const g = sample.getContext('2d'), f = (await DB.all()).sort((a, b) => b.created - a.created)[0];
+    if (f) { const b = await createImageBitmap(f.src); g.drawImage(b, 0, 0, 1280, b.height * 1280 / b.width); b.close(); return; }
+    g.fillStyle = '#f7f8fa'; g.fillRect(0, 0, 1280, 800); g.fillStyle = '#fff'; g.fillRect(0, 0, 1280, 64); g.fillStyle = '#eef0f3'; g.fillRect(0, 64, 240, 736);
+    g.fillStyle = '#1b1d22'; g.fillRect(32, 22, 120, 20); g.fillStyle = '#4a76f0'; g.fillRect(1120, 18, 128, 28);
+    for (let i = 0; i < 6; i++) { g.fillStyle = i ? '#c9cdd4' : '#1b1d22'; g.fillRect(32, 104 + i * 40, i ? 140 : 110, 12); }
+    g.fillStyle = '#1b1d22'; g.fillRect(288, 104, 360, 28);
+    for (let i = 0; i < 3; i++) { g.fillStyle = '#fff'; g.fillRect(288 + i * 320, 168, 296, 150); g.fillStyle = '#d5d9df'; g.fillRect(312 + i * 320, 196, 120, 12); g.fillStyle = '#1b1d22'; g.fillRect(312 + i * 320, 230, 160, 28); }
+    g.fillStyle = '#fff'; g.fillRect(288, 342, 936, 420); g.strokeStyle = '#4a76f0'; g.lineWidth = 4; g.beginPath(); g.moveTo(320, 700);
+    for (let x = 0; x <= 24; x++) g.lineTo(320 + x * 36, 700 - x * 11 - Math.sin(x) * 30);
+    g.stroke();
+  }
+  let cs = CAP_DEFAULT, lastOn = CAP_DEFAULT;
+  function drawPreview() {
+    const cv = $('#capPreview'), d = devicePixelRatio, W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d), out = new OffscreenCanvas(1, 1);
+    if (!W || !H) return;
+    LOOK.render({ settings: cs, dpr: 1, annotations: [] }, out, sample, null, { fit: { w: W - 64 * d, h: H - 64 * d } });
+    cv.width = W; cv.height = H; cv.getContext('2d').drawImage(out, Math.round((W - out.width) / 2), Math.round((H - out.height) / 2));
+  }
+  function paintCS() {
+    const pad = Math.max(...cs.pad), padded = pad > 0, show = (id, v, text) => { const r = $(id); r.value = v; fill(r); r.nextElementSibling.textContent = text; };
+    $('#capOriginal').checked = isOriginal(cs);
+    show('#capRadius', cs.radius, cs.radius ? `${cs.radius} px` : 'Square');
+    show('#capPad', pad, padded ? `${pad} px` : 'None');
+    show('#capShadow', padded ? cs.shadow : 0, !padded ? 'Needs padding' : cs.shadow && cs.shadowKind !== 'none' ? `${cs.shadow}` : 'Off');
+    $('#capShadow').disabled = !padded; $('#capShadowRow').classList.toggle('off', !padded);
+    $('#capBgRow').hidden = !padded;
+    press('#capBg button', b => sameBg(cs.bg, BGS.find(x => x.id === b.dataset.bg).bg));
+    drawPreview();
+  }
+  function setCS(patch) {
+    cs = LOOK.norm({ ...cs, ...patch });
+    if (!isOriginal(cs)) lastOn = cs;
+    saveCapStyle(cs).then(saved); paintCS();
+  }
+  $('#capOriginal').onchange = e => setCS(e.target.checked ? LOOK.preset('plain') : lastOn);
+  $('#capRadius').oninput = e => setCS({ radius: +e.target.value });
+  $('#capPad').oninput = e => { const v = +e.target.value; setCS({ pad: [v, v, v, v] }); };
+  $('#capShadow').oninput = e => { const v = +e.target.value; setCS({ shadow: v, shadowKind: v && cs.shadowKind === 'none' ? 'soft' : cs.shadowKind }); };
+  // Studio's "Use as my capture style" may change it while this page is open
+  chrome.storage.onChanged.addListener((c, a) => {
+    if (a === 'local' && c.capStyle) loadCapStyle().then(s => { if (JSON.stringify(s) !== JSON.stringify(cs)) { cs = s; if (!isOriginal(s)) lastOn = s; paintCS(); } });
+  });
+  new ResizeObserver(drawPreview).observe($('#capPreview'));
+  cs = await loadCapStyle(); if (!isOriginal(cs)) lastOn = cs;
+  paintCS(); await makeSample(); drawPreview();
 }
-let cs = CAP_DEFAULT, lastOn = CAP_DEFAULT;
-function drawPreview() {
-  const cv = $('#capPreview'), d = devicePixelRatio, W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d), out = new OffscreenCanvas(1, 1);
-  if (!W || !H) return;
-  LOOK.render({ settings: cs, dpr: 1, annotations: [] }, out, sample, null, { fit: { w: W - 64 * d, h: H - 64 * d } });
-  cv.width = W; cv.height = H; cv.getContext('2d').drawImage(out, Math.round((W - out.width) / 2), Math.round((H - out.height) / 2));
-}
-function paintCS() {
-  const pad = Math.max(...cs.pad), padded = pad > 0, show = (id, v, text) => { const r = $(id); r.value = v; fill(r); r.nextElementSibling.textContent = text; };
-  $('#capOriginal').checked = isOriginal(cs);
-  show('#capRadius', cs.radius, cs.radius ? `${cs.radius} px` : 'Square');
-  show('#capPad', pad, padded ? `${pad} px` : 'None');
-  show('#capShadow', padded ? cs.shadow : 0, !padded ? 'Needs padding' : cs.shadow && cs.shadowKind !== 'none' ? `${cs.shadow}` : 'Off');
-  $('#capShadow').disabled = !padded; $('#capShadowRow').classList.toggle('off', !padded);
-  $('#capBgRow').hidden = !padded;
-  press('#capBg button', b => sameBg(cs.bg, BGS.find(x => x.id === b.dataset.bg).bg));
-  drawPreview();
-}
-function setCS(patch) {
-  cs = LOOK.norm({ ...cs, ...patch });
-  if (!isOriginal(cs)) lastOn = cs;
-  saveCapStyle(cs).then(saved); paintCS();
-}
-$('#capOriginal').onchange = e => setCS(e.target.checked ? LOOK.preset('plain') : lastOn);
-$('#capRadius').oninput = e => setCS({ radius: +e.target.value });
-$('#capPad').oninput = e => { const v = +e.target.value; setCS({ pad: [v, v, v, v] }); };
-$('#capShadow').oninput = e => { const v = +e.target.value; setCS({ shadow: v, shadowKind: v && cs.shadowKind === 'none' ? 'soft' : cs.shadowKind }); };
-// Studio's "Use as my capture style" may change it while this page is open
-chrome.storage.onChanged.addListener((c, a) => {
-  if (a === 'local' && c.capStyle) loadCapStyle().then(s => { if (JSON.stringify(s) !== JSON.stringify(cs)) { cs = s; if (!isOriginal(s)) lastOn = s; paintCS(); } });
-});
-new ResizeObserver(drawPreview).observe($('#capPreview'));
 
 /* ---------- shortcuts ---------- */
 async function paintKeys() {
@@ -186,7 +188,5 @@ chrome.storage.onChanged.addListener((c, a) => { if (a === 'local' && (c.ledger 
   $('#pat').value = save.pattern || ''; $('#fold').value = save.folder || ''; $('#ask').checked = !!save.ask; example();
   $('#ik').value = store.imgKeep || 'day'; $('#rk').value = store.recKeep || 'day';
   $('#aiOn').checked = L.ai !== false; $('#capsOn').checked = L.captions !== false;
-  cs = await loadCapStyle(); if (!isOriginal(cs)) lastOn = cs;
-  paintCS(); paintLedger(); paintKeys(); usage(); paintAI(); paintSR();
-  await makeSample(); drawPreview();
+  paintLedger(); paintKeys(); usage(); paintAI(); paintSR(); captureStyle();
 })();
