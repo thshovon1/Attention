@@ -4,7 +4,7 @@ import { defineConfig } from 'vite';
 import { resolve } from 'path';
 
 const src = resolve(import.meta.dirname, 'extension');
-const pages = ['popup', 'studio', 'editor', 'recorder', 'recordings', 'options', 'help', 'offscreen'];
+const pages = ['popup', 'studio', 'editor', 'recorder', 'recordings', 'library', 'welcome', 'options', 'help', 'offscreen'];
 
 export default defineConfig(({ mode }) => ({
   root: src,
@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,
-    target: 'chrome120',
+    target: 'chrome135',
     modulePreload: { polyfill: false }, // preload every chunk a page needs in parallel instead of discovering imports one level at a time
     assetsInlineLimit: 0,
     minify: mode !== 'development',

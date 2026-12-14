@@ -10,10 +10,12 @@
     "test": "npm run build && bash tests/all.sh dist",
     "perf": "npm run build && bash tests/perf.sh dist",
     "zip": "npm run build && cd dist && zip -qr ../attention.zip .",
-    "bench": "npm run build && bash tests/bench.sh dist"
+    "bench": "npm run build && bash tests/bench.sh dist",
+    "icons": "node scripts/icons.mjs"
   },
   "devDependencies": {
-    "vite": "7.3.8",
-    "mediabunny": "1.65.2"
+    "lucide-static": "0.468.0",
+    "mediabunny": "1.65.2",
+    "vite": "7.3.8"
   }
 }

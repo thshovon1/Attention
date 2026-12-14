@@ -1,3 +1,5 @@
 mb.min.js: a trimmed build of Mediabunny (https://github.com/Vanilagy/mediabunny), used unmodified for fast video export.
 Mediabunny is licensed under the Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/). Its source is available at the link above.
 gifenc.esm.js: gifenc by Matt DesLauriers, MIT License.
+fonts/inter.woff2: Inter by Rasmus Andersson (https://rsms.me/inter), SIL Open Font License 1.1, via Fontsource.
+icons.svg: Lucide icons (https://lucide.dev), ISC License. Portions from Feather, MIT License.

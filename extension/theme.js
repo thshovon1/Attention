@@ -1,17 +1,20 @@
 // Appearance: theme (auto / light / dark) and accent hue, stored in chrome.storage.local `appearance`
 // and applied to every open extension page at once. public/boot.js applies the cached copy before first paint.
 const KEY = 'attn-ui';
-export const DEFAULT_UI = { theme: 'auto', accent: 228 };
+export const DEFAULT_UI = { theme: 'auto', accent: 272 };
+// Chroma per hue, so every accent reads equally vivid without leaving the screen's gamut.
 export const ACCENTS = [
-  { name: 'Ocean', h: 228 }, { name: 'Lagoon', h: 195 }, { name: 'Emerald', h: 160 }, { name: 'Lime', h: 128 },
-  { name: 'Amber', h: 70 }, { name: 'Coral', h: 35 }, { name: 'Rose', h: 0 }, { name: 'Orchid', h: 325 }, { name: 'Violet', h: 290 }, { name: 'Indigo', h: 262 },
+  { name: 'Iris', h: 272, c: .19 }, { name: 'Blue', h: 252, c: .17 }, { name: 'Sky', h: 228, c: .13 }, { name: 'Teal', h: 190, c: .11 },
+  { name: 'Green', h: 152, c: .15 }, { name: 'Amber', h: 70, c: .15 }, { name: 'Orange', h: 45, c: .17 }, { name: 'Rose', h: 12, c: .19 },
+  { name: 'Pink', h: 350, c: .18 }, { name: 'Violet', h: 300, c: .19 },
 ];
+const chroma = h => ACCENTS.find(a => a.h === h)?.c ?? .15;
 
 export function applyUI(u) {
   const d = document.documentElement;
   if (u.theme === 'light' || u.theme === 'dark') d.dataset.theme = u.theme; else delete d.dataset.theme;
-  d.style.setProperty('--h', u.accent);
-  try { localStorage.setItem(KEY, JSON.stringify(u)); } catch { }
+  d.style.setProperty('--h', u.accent); d.style.setProperty('--c', chroma(u.accent));
+  try { localStorage.setItem(KEY, JSON.stringify({ ...u, c: chroma(u.accent) })); } catch { }
   dispatchEvent(new CustomEvent('attn-ui', { detail: u }));
 }
 export async function getUI() { const { appearance } = await chrome.storage.local.get('appearance'); return { ...DEFAULT_UI, ...appearance }; }

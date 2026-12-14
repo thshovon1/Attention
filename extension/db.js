@@ -71,4 +71,13 @@ function makeName(pattern, o = {}) {
   return s || v.kind;
 }
 
-export { DB, REC, CHUNKS, LIVE, RecStore, makeThumb, makeName };
+// A readable default name from the page: its title without the site suffix ("Dashboard — Northwind" → "Dashboard"), else the host.
+function pageName(title = '', url = '') {
+  let host = ''; try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { }
+  const parts = String(title).split(/\s+[|·•–—-]\s+/).map(s => s.trim()).filter(Boolean);
+  const site = host.split('.').slice(-2, -1)[0] || '';
+  const best = parts.find(p => p.toLowerCase().replace(/\s/g, '') !== site.toLowerCase()) || parts[0];
+  return (best || host || 'Untitled').slice(0, 80);
+}
+
+export { DB, REC, CHUNKS, LIVE, RecStore, makeThumb, makeName, pageName };

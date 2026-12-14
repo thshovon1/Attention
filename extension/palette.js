@@ -1,7 +1,8 @@
 // Command palette entry point: Ctrl+K / ⌘K on every Attention page.
 // Kept tiny on purpose: the palette UI (cmdk.js + its styles) loads when the page goes idle, off the critical path.
 // Usage: initPalette({ actions: () => [...actions], trigger: '#element-to-put-the-button-after', triggerClass: 'icon-only' })
-export const MOD = /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform) ? '⌘' : 'Ctrl';
+import { MOD } from './ui.js';
+export { MOD };
 
 let ui = null, actions = null;
 const load = () => ui || (ui = import('./cmdk.js').then(m => { m.setPageActions(actions); return m; }));

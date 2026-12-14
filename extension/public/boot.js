@@ -4,4 +4,5 @@ try {
   const u = JSON.parse(localStorage.getItem('attn-ui') || '{}'), d = document.documentElement;
   if (u.theme === 'light' || u.theme === 'dark') d.dataset.theme = u.theme;
   if (Number.isFinite(u.accent)) d.style.setProperty('--h', u.accent);
+  if (Number.isFinite(u.c)) d.style.setProperty('--c', u.c);
 } catch { }
