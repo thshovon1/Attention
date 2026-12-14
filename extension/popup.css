@@ -27,7 +27,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;padding:4px 16px 14p
   color:var(--warn-text);font-size:12px;line-height:1.35}
 
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.tile{display:flex;flex-direction:column;align-items:flex-start;height:120px;padding:12px;border-radius:var(--r-lg);text-align:left;color:var(--text);
+.tile{display:flex;flex-direction:column;align-items:flex-start;height:120px;padding:12px 10px;border-radius:var(--r-lg);text-align:left;color:var(--text);
   background:var(--panel);border:1px solid var(--line);box-shadow:var(--sh-1),inset 0 1px 0 var(--edge);
   transition:background-color var(--d-1),border-color var(--d-1),box-shadow var(--d-2),transform var(--d-3) var(--spring)}
 .tile:hover{background:var(--raise);border-color:var(--line-hi);box-shadow:var(--sh-2),inset 0 1px 0 var(--edge)}
@@ -35,7 +35,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;padding:4px 16px 14p
 .tile .ic{display:grid;place-items:center;width:32px;height:32px;margin-bottom:auto;border-radius:var(--r);color:var(--text);
   background:var(--glass-sheen),var(--raise);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--edge);transition:color var(--d-1),border-color var(--d-1),background-color var(--d-1)}
 .tile:hover .ic{color:var(--acc-text);border-color:var(--acc-line);background:var(--glass-sheen),var(--acc-lo)}
-.tile b{font-weight:560;font-size:13px;line-height:1.2;margin-bottom:8px}
+.tile b{font-weight:560;font-size:13px;line-height:1.2;margin-bottom:8px;white-space:nowrap;letter-spacing:-.01em}
 .keys{display:flex;gap:2px;height:16px}
 .keys kbd{min-width:16px;height:16px;padding:0 4px;font-size:10.5px}
 .keys small{color:var(--faint);font-size:11px}
