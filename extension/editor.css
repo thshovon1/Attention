@@ -8,7 +8,7 @@ body{display:grid;grid-template-rows:48px minmax(0,1fr);overflow:hidden}
 .topbar{gap:4px}
 .topbar .mark img{width:20px;height:20px;border-radius:5px;box-shadow:0 0 0 1px var(--line-hi)}
 .back{gap:2px;padding-left:6px;color:var(--soft)}.back:hover{text-decoration:none}
-#name{width:clamp(140px,24vw,320px)}
+#name{field-sizing:content;max-width:min(360px,32vw)}
 .saved{color:var(--mute);font-size:12px;white-space:nowrap}
 #edit{display:flex;align-items:center;gap:2px}
 #exp{margin-left:6px;min-width:76px}
@@ -53,7 +53,7 @@ body{display:grid;grid-template-rows:48px minmax(0,1fr);overflow:hidden}
 .lab .btn{opacity:0;transition:opacity var(--d-1)}
 .lab:hover .btn,.lab .btn:focus-visible{opacity:1}
 #scroll{position:relative;overflow-x:auto;overflow-y:hidden}
-#inner{position:relative;min-width:100%}
+#inner{position:relative}
 #inner.scrub{cursor:ew-resize}
 .strip{position:sticky;left:0;pointer-events:none}
 #ruler{position:relative;height:28px;border-bottom:1px solid var(--line);cursor:pointer}

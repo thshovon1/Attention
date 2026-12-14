@@ -10,7 +10,7 @@ import { saveBlob } from './save.js';
 import { aiOn, smartName, rewriteSteps } from './ai.js';
 
 const cv = $('#cv'), nameIn = $('#name'), panel = $('#panel'), scroller = $('#scroll'), inner = $('#inner');
-const GRADS = [['#ff7e5f', '#feb47b'], ['#2193b0', '#6dd5ed'], ['#7c5cff', '#1fb6ff'], ['#11998e', '#38ef7d'], ['#ee9ca7', '#ffdde1'], ['#0f2027', '#2c5364'],
+const GRADS = [['#dfe7ef', '#9fb3c8'], ['#ff7e5f', '#feb47b'], ['#2193b0', '#6dd5ed'], ['#11998e', '#38ef7d'], ['#ee9ca7', '#ffdde1'], ['#0f2027', '#2c5364'],
   ['#42275a', '#734b6d'], ['#a8e063', '#56ab2f'], ['#232526', '#414345'], ['#fc5c7d', '#6a82fb'], ['#f7971e', '#ffd200'], ['#e0eafc', '#cfdef3']];
 const vid = document.createElement('video'); vid.preload = 'auto'; vid.playsInline = true;
 // Keep the source video in the DOM (invisible) so Chrome keeps presenting fresh frames for drawImage, even while exporting.
@@ -19,7 +19,7 @@ const gvid = document.createElement('video'); gvid.preload = 'auto'; gvid.muted 
 const mus = new Audio(); mus.loop = true; // background music preview
 const S = { rec: null, dur: 0, vw: 0, vh: 0, fps: 30, segs: [], zooms: [], texts: [], marks: [], tr: [], ci: 0, t: 0, playing: false, shuttle: 0,
   sel: { k: 'seg', i: 0 }, tab: 'clip', zoom: 1, pps: 40, mtool: 'arrow', view: 'o', ver: 0,
-  look: { bg: 'gradient', c1: '#7c5cff', c2: '#1fb6ff', angle: 135, color: '#101114', wall: 'aurora', pad: 6, radius: 12, shadow: 40, ratio: 'auto' },
+  look: { bg: 'gradient', c1: '#dfe7ef', c2: '#9fb3c8', angle: 155, color: '#101114', wall: 'aurora', pad: 6, radius: 12, shadow: 40, ratio: 'auto' },
   fx: { cursor: true, csize: 1.4, clicks: true, keys: true, zscale: 1.8 }, cap: { burn: false, pos: 'bottom', size: 'm', bg: 'dark' },
   guide: { texts: {}, off: {}, title: '' }, music: null, hist: [], hi: -1, drag: null, dirty: true, busy: false, cancel: false };
 const PREVIEW = 1280, HOLD_MAX = 1; // HOLD_MAX: a long still stretch still gets a fresh exported frame every second, which keeps players and seeking happy
@@ -206,7 +206,8 @@ function drawCaption(c, src, L) {
 // The output picture: the look's backdrop with the recording inside (cx, cy, cw, ch), or for the vertical view a full-bleed 9:16
 // frame. u is the size text scales with.
 function layout(maxSide, al = 2, view = 'o') {
-  if (view === 'v') { const f = Math.min(1, maxSide / 1920), W = Math.round(1080 * f / al) * al, H = Math.round(1920 * f / al) * al; return { W, H, cx: 0, cy: 0, cw: W, ch: H, s: W / 1080, u: W, v: true }; }
+  // The vertical frame is exactly 1080 × 1920 at full size (even sides are all the encoders need).
+  if (view === 'v') { const f = Math.min(1, maxSide / 1920), W = Math.round(1080 * f / 2) * 2, H = Math.round(1920 * f / 2) * 2; return { W, H, cx: 0, cy: 0, cw: W, ch: H, s: W / 1080, u: W, v: true }; }
   const lk = S.look, pad = lk.pad / 100 * S.vw; let W = S.vw + 2 * pad, H = S.vh + 2 * pad;
   const R = { auto: 0, '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:3': 4 / 3, '3:4': 3 / 4 }[lk.ratio];
   if (R) { if (W / H < R) W = H * R; else H = W / R; }
@@ -433,7 +434,7 @@ const [timeNow, timeAll] = $('#time').children;
 function syncTime() {
   timeNow.textContent = tc(S.t); timeAll.textContent = tc(total());
   const x = S.t * S.pps; $('#ph').style.translate = x + 'px';
-  if (S.playing && (x > scroller.scrollLeft + scroller.clientWidth - 30 || x < scroller.scrollLeft)) scroller.scrollLeft = x - 40;
+  const sx = x + GUTTER; if (S.playing && (sx > scroller.scrollLeft + scroller.clientWidth - 30 || sx < scroller.scrollLeft)) scroller.scrollLeft = sx - 40;
   if (S.tab === 'captions') { // keep the phrase being spoken highlighted in the transcript
     const l = locate(S.t), i = l.card ? -1 : capIndex(l.src);
     if (i !== nowRow) { panel.querySelector('.ph.now')?.classList.remove('now'); panel.querySelector(`.ph[data-i="${i}"]`)?.classList.add('now'); nowRow = i; }
@@ -931,12 +932,13 @@ async function pickMusic() {
 async function removeMusic() { S.music = null; delete S.rec.music; await REC.put(S.rec); mus.pause(); mus.removeAttribute('src'); commit(); renderAll(); }
 
 /* ---------- timeline ---------- */
-const ROWH = 30, RULER = 28;
+const ROWH = 30, RULER = 28, GUTTER = 12; // GUTTER: space before 0:00, so the playhead's handle never covers the start
+inner.style.marginLeft = GUTTER + 'px';
 const LANES = [['tv', 'Video', 'film', 64], ['tc', 'Captions', 'captions', 32, () => openTab('captions')], ['tz', 'Zoom', 'zoom-in', 32, addZoom],
   ['tt', 'Text', 'type', 32, addText], ['tm', 'Marks', 'pen-line', 32, () => openTab('marks')], ['tu', 'Music', 'music', 32, pickMusic]];
 $('#labs').replaceChildren(h('div', { class: 'lab', style: `height:${RULER}px` }), ...LANES.map(([id, name, ic, ht, add]) => h('div', { class: 'lab', id: 'l' + id, style: `height:${ht}px` }, icon(ic, 'i sm'), h('span', {}, name),
   add && h('button', { class: 'btn ghost icon sm', 'aria-label': `Add ${name.toLowerCase()}`, dataset: { tip: { Captions: 'Captions', Marks: 'Draw a mark', Music: 'Add music' }[name] || `Add ${name.toLowerCase()} at playhead` }, onclick: add }, icon('plus', 'i sm')))));
-const fitPps = () => Math.max(2, (scroller.clientWidth - 32) / Math.max(total(), 1));
+const fitPps = () => Math.max(2, (scroller.clientWidth - GUTTER - 32) / Math.max(total(), 1));
 const maxZoom = () => Math.max(8, 400 / fitPps()); // close enough to see single frames
 // Dragged block edges snap to the playhead, clip boundaries and other blocks within 8 pixels. Hold Alt to place freely.
 function snapPoints(skip) {
@@ -991,7 +993,7 @@ const lane = id => { const l = $('#' + id); l.querySelectorAll('.blk,.chap,.mk')
 function buildTL() {
   const T = total();
   if (!S.fixPps) S.pps = fitPps() * S.zoom;
-  inner.style.width = Math.max(scroller.clientWidth, T * S.pps + 32) + 'px';
+  inner.style.width = Math.max(scroller.clientWidth - GUTTER, T * S.pps + 32) + 'px';
   const ruler = lane('ruler');
   for (const c of chapters()) ruler.append(h('button', { class: 'chap', style: `left:${c.t * S.pps}px`, dataset: { tip: c.url ? `${c.title} · ${host(c.url)}` : c.title }, onpointerdown: e => e.stopPropagation(), onclick: () => seekTl(c.t) }, c.title));
   const tv = lane('tv');
@@ -1015,8 +1017,9 @@ function buildTL() {
   $('#zm').max = 100; $('#zm').value = Math.round(Math.log(S.zoom) / Math.log(maxZoom()) * 100);
   syncTime(); strips();
 }
-function setZoom(z, anchorX = S.t * S.pps - scroller.scrollLeft) {
-  const t = (scroller.scrollLeft + anchorX) / S.pps; S.zoom = clamp(z, 1, maxZoom()); buildTL(); scroller.scrollLeft = t * S.pps - anchorX;
+// anchorX: the point (pixels from the timeline's left edge) that stays put, the playhead by default
+function setZoom(z, anchorX = GUTTER + S.t * S.pps - scroller.scrollLeft) {
+  const t = (scroller.scrollLeft + anchorX - GUTTER) / S.pps; S.zoom = clamp(z, 1, maxZoom()); buildTL(); scroller.scrollLeft = GUTTER + t * S.pps - anchorX;
 }
 scroller.addEventListener('wheel', e => {
   if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault();
@@ -1051,13 +1054,15 @@ const thumbs = {
 };
 let stripReq = 0;
 const strips = () => { stripReq ||= requestAnimationFrame(() => { stripReq = 0; if (S.rec) { drawRuler(); drawVideoLane(); } }); };
+// The strips stick to the left of the visible timeline once it scrolls past the gutter; x0 is the timeline pixel at their left edge.
+const stripX0 = () => Math.max(0, scroller.scrollLeft - GUTTER);
 function fitStrip(c, ht) {
   const w = scroller.clientWidth, d = devicePixelRatio || 1;
   if (c.width !== Math.round(w * d) || c.height !== Math.round(ht * d)) { c.width = Math.round(w * d); c.height = Math.round(ht * d); c.style.width = w + 'px'; c.style.height = ht + 'px'; }
   const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, ht); return [g, w];
 }
 function drawRuler() {
-  const [g, w] = fitStrip($('#ruler .strip'), RULER), x0 = scroller.scrollLeft, T = total(), pps = S.pps;
+  const [g, w] = fitStrip($('#ruler .strip'), RULER), x0 = stripX0(), T = total(), pps = S.pps;
   const step = [.1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].find(s => s * pps >= 76) || 3600, minor = step / (step >= 1 && step % 5 === 0 ? 5 : 2);
   g.font = `500 10.5px ${FONT}`; g.textBaseline = 'middle'; g.fillStyle = cssColor('--line-hi');
   for (let t = Math.floor(x0 / pps / minor) * minor; t <= Math.min(T, (x0 + w) / pps); t += minor) g.fillRect(Math.round(t * pps - x0), RULER - 6, 1, 6);
@@ -1067,7 +1072,7 @@ function drawRuler() {
   }
 }
 function drawVideoLane() {
-  const ht = 64, [g, w] = fitStrip($('#tv .strip'), ht), x0 = scroller.scrollLeft, pps = S.pps, th = thumbs.h, tw = th * S.vw / S.vh, top = 4, bh = ht - 8;
+  const ht = 64, [g, w] = fitStrip($('#tv .strip'), ht), x0 = stripX0(), pps = S.pps, th = thumbs.h, tw = th * S.vw / S.vh, top = 4, bh = ht - 8;
   const peaks = statsDone;
   thumbs.want.clear(); let at = 0;
   for (const seg of S.segs) {
@@ -1245,6 +1250,7 @@ nameIn.onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.k
 $('#find').onclick = () => openPalette();
 for (const [id, k] of [['undo', `${MOD} Z`], ['redo', `${MOD} Shift Z`], ['find', `${MOD} K`]]) $('#' + id).dataset.keys = k;
 function missing() { $('#app').hidden = $('#edit').hidden = nameIn.hidden = true; $('#empty').hidden = false; }
+addEventListener('hashchange', () => location.reload()); // another recording opened in this tab
 (async () => {
   const id = location.hash.slice(1), rec = id && await REC.get(id).catch(() => null);
   if (!rec) return missing();
