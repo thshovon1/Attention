@@ -220,8 +220,8 @@ function progressCard(cmd, pct, text) {
   if (cmd === 'start') { window.__attnStop = false; h && h.remove(); h = null; }
   if (!h) {
     h = document.createElement('div'); h.dataset.attn = '1'; h.dataset.attnProg = '1';
-    h.style.cssText = `all:initial;position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:2147483647;display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;border-radius:999px;font:500 12.5px/1 ${font};font-variant-numeric:tabular-nums;color:rgba(255,255,255,.92);background:rgba(17,18,23,.86);backdrop-filter:blur(16px);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 12px 32px rgba(0,0,0,.35)`;
     const font = 'Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif', t = document.createElement('span'), bar = document.createElement('i'), fill = document.createElement('b'), stop = document.createElement('button');
+    h.style.cssText = `all:initial;position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:2147483647;display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;border-radius:999px;font:500 12.5px/1 ${font};font-variant-numeric:tabular-nums;color:rgba(255,255,255,.92);background:rgba(17,18,23,.86);backdrop-filter:blur(16px);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 12px 32px rgba(0,0,0,.35)`;
     t.style.cssText = 'all:initial;font:inherit;color:inherit;min-width:150px';
     bar.style.cssText = 'all:initial;display:block;width:120px;height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden';
     fill.style.cssText = 'all:initial;display:block;height:100%;width:0;background:#fff;border-radius:2px;transition:width .2s';
