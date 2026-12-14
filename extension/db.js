@@ -72,10 +72,19 @@ function makeName(pattern, o = {}) {
   return s || v.kind;
 }
 
-// A readable default name from the page: its title without the site suffix ("Dashboard — Northwind" → "Dashboard"), else the host.
+// A readable default name from the page: its title without the site suffix ("Dashboard — Northwind" → "Dashboard").
+// A page with no real title (Chrome then reports its URL) is named after its site, or, on a bare IP, localhost or file, its last path segment.
 function pageName(title = '', url = '') {
-  let host = ''; try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { }
-  const parts = String(title).split(/\s+[|·•–—-]\s+/).map(s => s.trim()).filter(Boolean);
+  let u = null; try { u = new URL(url); } catch { }
+  const host = u?.hostname.replace(/^www\./, '') || '', bare = s => s.replace(/^[a-z][\w+.-]*:\/+/i, '').replace(/^www\./, '').replace(/\/$/, '');
+  const t = String(title).trim();
+  if (!t || (u && (bare(t) === bare(url) || (!/\s/.test(t) && bare(t).startsWith(bare(u.host || u.pathname)))))) {
+    const named = host.includes('.') && !/^[\d.]+$|^\[/.test(host);
+    let seg = ''; try { seg = decodeURIComponent(u?.pathname.split('/').filter(Boolean).pop() || ''); } catch { }
+    seg = seg.replace(/\.\w{1,5}$/, '').replace(/[-_+]+/g, ' ').trim();
+    return ((named ? host : seg && seg[0].toUpperCase() + seg.slice(1)) || host || 'Untitled').slice(0, 80);
+  }
+  const parts = t.split(/\s+[|·•–—-]\s+/).map(s => s.trim()).filter(Boolean);
   const site = host.split('.').slice(-2, -1)[0] || '';
   const best = parts.find(p => p.toLowerCase().replace(/\s/g, '') !== site.toLowerCase()) || parts[0];
   return (best || host || 'Untitled').slice(0, 80);

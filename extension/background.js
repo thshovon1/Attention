@@ -1050,4 +1050,4 @@ chrome.runtime.onInstalled.addListener(installed);
 chrome.alarms.onAlarm.addListener(a => a.name === 'purge' && purge());
 
 // Module workers have no implicit globals; expose the entry points the end-to-end tests drive.
-Object.assign(globalThis, { go, run, DB, migrate, logUse, installed });
+Object.assign(globalThis, { go, run, DB, migrate, logUse, installed, pageName });

@@ -127,11 +127,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:0}
 .pens i{width:var(--w);height:var(--w);max-width:14px;max-height:14px;border-radius:50%;background:currentColor}
 .hw{color:var(--mute);font-size:12px}
 .setup footer{padding:14px 16px 16px;border-top:1px solid var(--line)}
-#rec{position:relative;gap:10px;height:44px;font-weight:600}
+/* dot and label stay centred; the shortcut sits in the right-hand column, so the two never meet */
+#rec{display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);gap:0;height:44px;padding:0 12px;font-size:14.5px;font-weight:600}
 #rec:not(.rec) .dot{display:none}
-#rec .dot{width:10px;height:10px;border-radius:50%;background:currentColor;transition:border-radius var(--d-2) var(--ease)}
+#rec .dot{grid-column:2;width:10px;height:10px;margin-right:10px;border-radius:50%;background:currentColor;transition:border-radius var(--d-2) var(--ease)}
 #rec.on .dot{border-radius:2px}
-#rec .rk{position:absolute;right:12px;display:flex;gap:3px}
+#recLab{grid-column:3}
+#rec .rk{grid-column:4;justify-self:end;display:flex;gap:3px;padding-left:8px}
 #rec.rec kbd{background:oklch(100% 0 0 / .18);border-color:transparent;box-shadow:none;color:inherit}
 
 /* dialogs: tab chooser and shortcuts */

@@ -28,7 +28,7 @@ main{max-width:1080px;margin:0 auto;padding:72px 32px 96px}
 .sel::before,.sel::after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px var(--acc)}
 .sel::before{left:-4px;top:-4px}.sel::after{right:-4px;bottom:-4px}
 .sel b{position:absolute;left:50%;top:calc(100% + 8px);translate:-50% 0;padding:3px 7px;border-radius:var(--r-sm);background:var(--inverse);color:var(--on-inverse);font:600 10.5px/1 var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}
-.pol{background:linear-gradient(135deg,oklch(72% .12 var(--h)),oklch(58% .14 calc(var(--h) + 40)))}
+.pol{background:linear-gradient(135deg,oklch(74% .11 var(--h)),oklch(52% .13 calc(var(--h) + 8)))}
 .pol .win{inset:16% 14% 16%;box-shadow:0 18px 40px -12px oklch(20% .05 var(--h) / .55)}
 .arrow{position:absolute;left:44%;top:30%;width:30%;fill:none;stroke:oklch(64% .22 26);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 .step{position:absolute;left:26%;top:56%;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:oklch(64% .22 26);color:#fff;font:700 12px/1 var(--font);box-shadow:0 2px 6px oklch(0% 0 0 / .3)}

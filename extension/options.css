@@ -1,5 +1,5 @@
 /* Settings: the shared document layout (doc.css) plus this page's previews and controls. */
-.topbar .ver{color:var(--faint);font-size:12px;margin-right:6px}
+.topbar .ver{color:var(--mute);font-size:12px;margin-right:6px}
 .saved{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;margin-left:8px;border-radius:var(--r-full);background:var(--ok-lo);color:var(--ok);
   font:550 12px/1 var(--font);opacity:0;translate:-4px 0;transition:opacity var(--d-2),translate var(--d-3) var(--spring)}
 .saved.on{opacity:1;translate:0}

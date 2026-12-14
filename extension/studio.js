@@ -14,7 +14,7 @@ import { panel as stylePanel, applyPreset, applyMine, saveMine } from './studio-
 const TOOLS = [
   [['select', 'Select', 'mouse-pointer-2', 'V']],
   [['arrow', 'Arrow', 'move-up-right', 'A'], ['line', 'Line', 'slash', 'L'], ['rect', 'Box', 'square', 'R'], ['ellipse', 'Ellipse', 'circle', 'C'], ['pen', 'Pen', 'pen-line', 'P']],
-  [['text', 'Text', 'type', 'T'], ['callout', 'Callout', 'message-square-text', 'O'], ['step', 'Step', 'list-ordered', 'N'], ['emoji', 'Emoji', 'smile', 'E']],
+  [['text', 'Text', 'type', 'T'], ['callout', 'Callout', 'message-square-text', 'O'], ['step', 'Step', 'list-ordered', 'N'], ['emoji', 'Emoji', 'smile-plus', 'E']],
   [['hl', 'Highlight', 'highlighter', 'H'], ['spot', 'Spotlight', 'focus', 'Z'], ['mag', 'Magnify', 'zoom-in', 'M'], ['blur', 'Blur', 'droplet', 'B'], ['pixelate', 'Pixelate', 'grid-3x3', 'X']],
 ];
 export const TOOL = Object.fromEntries(TOOLS.flat().map(([id, name, ic, key]) => [id, { id, name, icon: ic, key }]));
@@ -437,7 +437,7 @@ function buildDock() {
     onclick: e => { const p = pop(e.currentTarget, h('div', { class: 'seg' }, [[2, 'Thin'], [4, 'Medium'], [8, 'Thick'], [14, 'Heavy']].map(([w, label]) => h('button', { 'aria-pressed': String(S.ann.w === w), 'aria-label': label, dataset: { tip: label }, onclick: () => { quick('w', w); p.hidePopover(); } }, h('i', { class: 'wline', style: `--w:${w / 2 + .5}px` }))))); } }, h('i', { class: 'wline' }));
   dock.replaceChildren(...TOOLS.flatMap((g, n) => [...n ? [vr()] : [], ...g.map(([id, name, ic, key]) => h('button', { class: 'btn ghost icon', 'aria-label': name, dataset: { tool: id, tip: name, keys: key },
     onclick: () => { if (id === 'emoji' && S.tool === 'emoji') { const p = pop($('[data-tool=emoji]', dock), emojiGrid(() => p.hidePopover())); } setTool(id); } },
-    id === 'emoji' ? h('span', { class: 'emo' }) : icon(ic)))]),
+    icon(ic)))]),
   vr(), h('button', { class: 'btn ghost icon', id: 'qcrop', 'aria-label': 'Crop', dataset: { tip: 'Crop' }, onclick: () => showTab(S.tab === 'crop' ? 'style' : 'crop') }, icon('crop')),
   vr(), colourBtn, strokeBtn);
   paintDock();
@@ -447,7 +447,6 @@ function quick(k, v, live) { S.ann[k] = v; if (S.sel && k in S.sel) { S.sel[k] =
 function paintDock() {
   for (const b of $$('[data-tool]', dock)) b.setAttribute('aria-pressed', String(b.dataset.tool === S.tool && !inMode()));
   $('#qcrop').setAttribute('aria-pressed', String(S.tab === 'crop'));
-  $('.emo', dock).textContent = S.ann.emoji;
   dock.style.setProperty('--c', S.ann.color); dock.style.setProperty('--w', S.ann.w / 2 + .5 + 'px');
 }
 const emojiGrid = done => h('div', { class: 'emojis' }, EMOJI.map(e => h('button', { 'aria-label': e, 'aria-pressed': String(S.ann.emoji === e), onclick: () => {

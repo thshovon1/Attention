@@ -94,6 +94,12 @@ R.remembered = await page.evaluate(() => document.querySelector('#grid').classLi
 R.byName = (await visible()).join(',');
 await page.click('#layout [data-layout=grid]'); await page.click('#sort'); await page.click('.menu .mi:has-text("Newest")');
 
+// Default names: a real title loses its site suffix; a page with no title (Chrome reports its URL) is named after its site or file.
+R.names = await sw.evaluate(() =>
+  [['Revenue · Northwind', 'https://app.northwind.test/r'], ['127.0.0.1:8765/long.html?n=10', 'http://127.0.0.1:8765/long.html?n=10'],
+    ['www.example.com/docs/intro', 'https://www.example.com/docs/intro'], ['', 'https://news.example.org/'], ['localhost:3000/release-notes', 'http://localhost:3000/release-notes']]
+    .map(([t, u]) => pageName(t, u)).join('|'));
+
 // Install hooks: an update to a newer release leaves `whatsNew`; reloading the same version doesn't.
 R.whatsNewSet = await sw.evaluate(async () => {
   await chrome.storage.local.remove('whatsNew'); await installed({ reason: 'update', previousVersion: chrome.runtime.getManifest().version });
@@ -125,6 +131,7 @@ const want = {
   pinnedEmpty: 'Nothing pinned', pinned: true, selectAll: '3 selected', cleared: true, selbar: 'Download ZIP,Pin,Delete', deleted: true, undone: true,
   remembered: true, byName: 'Checkout redesign,Revenue dashboard,Sprint walkthrough', whatsNewSet: true, whatsNewCleared: true, release: 'What’s new in Attention 2.0',
   helpFilter: 'whats-new,rec,editor / true', helpEmpty: true, welcome: true,
+  names: 'Revenue|Long|example.com|news.example.org|Release notes',
 };
 const bad = Object.entries(want).filter(([k, v]) => R[k] !== v).map(([k, v]) => `${k}: wanted ${JSON.stringify(v)}, got ${JSON.stringify(R[k])}`);
 if (R.zip !== 'PK,true,true') bad.push('zip: ' + R.zip);

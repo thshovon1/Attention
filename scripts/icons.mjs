@@ -9,7 +9,7 @@ globe grid-2x2 grip-vertical hand hard-drive highlighter history image image-plu
 link list list-ordered lock maximize message-square-text mic mic-off minus monitor monitor-smartphone moon mouse-pointer-2
 mouse-pointer-click move-up-right music palette panel-bottom panel-right pause pen-line pencil pipette pin pin-off play plus
 rectangle-horizontal rectangle-vertical redo-2 refresh-cw rotate-ccw save scan scan-text scissors search settings-2 share-2 shield-check
-skip-back skip-forward slash sliders-horizontal smartphone smile sparkles square square-dashed-mouse-pointer square-stack sun sun-moon
+skip-back skip-forward slash sliders-horizontal smartphone smile-plus sparkles square square-dashed-mouse-pointer square-stack sun sun-moon
 swatch-book tablet tag text-cursor-input timer trash-2 triangle-alert type undo-2 upload user-round video video-off volume-2 volume-x wand-sparkles
 x zoom-in zoom-out
 bring-to-front clipboard-paste columns-3 copy-plus droplet grid-3x3 lock-open paint-bucket panel-left-close panel-left-open rows-3 send-to-back text-select rewind fast-forward ban circle-user-round columns-2 square-user-round hourglass library-big puzzle text-search
