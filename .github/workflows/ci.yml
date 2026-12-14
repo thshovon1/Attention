@@ -34,3 +34,33 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: failed-test-logs, path: /tmp/attn-fail-*.txt, if-no-files-found: ignore }
+
+  # Design review: screenshots of every page in dark and light. Not a pass/fail test. Downloads of artifacts are not
+  # available to every reviewer, so the PNGs are also force-pushed to an orphan branch shots/<branch> (fetch it with git).
+  shots:
+    if: github.event_name == 'push' && startsWith(github.ref_name, 'claude/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: npm ci && npm run build
+      - name: Playwright and Chromium
+        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Screenshots
+        run: |
+          (cd tests && python3 -I server.py 8765 >/dev/null 2>&1 &) ; sleep 1
+          timeout 600 node tests/shots.mjs "$PWD/dist" "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v4
+        with: { name: design-shots, path: '${{ runner.temp }}/shots' }
+      - name: Push the screenshots to shots/${{ github.ref_name }}
+        env: { BR: '${{ github.ref_name }}', SHA: '${{ github.sha }}' }
+        run: |
+          cd "$RUNNER_TEMP/shots" && git init -q -b main && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Screenshots of $SHA"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/shots/$BR"

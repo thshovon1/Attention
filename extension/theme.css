@@ -29,7 +29,7 @@
   --glass-sheen:linear-gradient(light-dark(oklch(100% 0 0 / .55),oklch(100% 0 0 / .075)),light-dark(oklch(100% 0 0 / .12),oklch(100% 0 0 / .015)) 60%);
   --glass-line: light-dark(oklch(18% .01 var(--n) / .1), oklch(100% 0 0 / .11));
   --glass-spec: inset 0 1px 0 light-dark(oklch(100% 0 0 / .9),oklch(100% 0 0 / .16)),inset 0 -1px 0 light-dark(oklch(18% .01 var(--n) / .04),oklch(0% 0 0 / .28));
-  --glass-blur: blur(28px) saturate(1.8);
+  --glass-blur:blur(32px) saturate(1.8);
 
   /* text */
   --text: light-dark(oklch(19% .006 var(--n)), oklch(97% .002 var(--n)));
