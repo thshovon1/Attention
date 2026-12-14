@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><script src="/boot.js"></script><title>Attention video editor</title>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="shell.css"></head><body>
+<header>
+  <div class="brand"><img src="/icons/48.png" width="26" height="26"><b>Attention</b></div>
+  <input id="name" spellcheck="false" placeholder="Untitled">
+  <div class="sp"></div>
+  <a href="recordings.html" class="lnk">Recordings</a>
+  <button id="undo">Undo</button><button id="redo">Redo</button>
+  <select id="fmt"><option value="mp4">MP4</option><option value="webm">WebM</option><option value="gif">GIF</option><option value="html">Interactive page (HTML)</option><option value="png">PNG still (playhead)</option></select>
+  <button id="exp" class="primary">Export</button>
+</header>
+<div id="bar" hidden></div>
+<main>
+  <section id="stage"><canvas id="cv"></canvas><div id="load">Loading video…</div></section>
+  <aside id="panel"></aside><nav id="rail"></nav>
+</main>
+<footer id="tl">
+  <div id="tools">
+    <button id="play" class="primary">Play</button>
+    <span id="time">0:00.0 / 0:00.0</span>
+    <button id="split">Split (S)</button><button id="del">Delete</button>
+    <div class="sp"></div>
+    <button id="help" title="Keyboard shortcuts (?)">?</button>
+    <label class="zm">Timeline zoom <input type="range" id="zm" min="1" max="20" step="0.5" value="1"></label>
+  </div>
+  <div id="lanes">
+    <div id="labs"><div style="height:26px"></div><div class="lab" style="height:50px">Video</div><div class="lab" style="height:36px">Zoom</div><div class="lab" id="labT" style="height:36px">Text</div><div class="lab" id="labM" style="height:36px">Marks</div></div>
+    <div id="scroll"><div id="inner"><div id="ruler"></div><div id="tv" class="track" style="height:50px"></div><div id="tz" class="track" style="height:36px"></div><div id="tt" class="track" style="height:36px"></div><div id="tm" class="track" style="height:36px"></div><div id="ph"></div><div id="snap" hidden></div></div></div>
+  </div>
+</footer>
+<div id="keys" hidden></div>
+<script type="module" src="editor.js"></script>
+</body></html>

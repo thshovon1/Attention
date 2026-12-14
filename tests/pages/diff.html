@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Diff</title><style>
+body{margin:0;font:18px sans-serif;background:#fff;color:#222}
+.b{position:absolute;left:60px;width:500px}
+#h{top:40px;font-size:32px;font-weight:700}#btn{top:140px;width:160px;height:44px;border-radius:8px;color:#fff;display:grid;place-items:center}
+#same{top:260px;height:200px;background:#eef;padding:16px;box-sizing:border-box}#p{top:520px}#more{top:900px;height:200px;background:#fd8}
+</style></head><body><script>
+const v2 = location.search.includes('v=2');
+document.body.innerHTML = `<div class="b" id="h">${v2 ? 'Pricing for teams' : 'Pricing for you'}</div>
+<div class="b" id="btn" style="background:${v2 ? '#e33' : '#36c'}">Buy now</div>
+<div class="b" id="same">This block does not change between the two versions of the page.</div>
+<div class="b" id="p">The plan costs ${v2 ? '$12' : '$10'} a month and can be cancelled at any time.</div>
+${v2 ? '<div class="b" id="more">New section</div>' : ''}<div style="height:${v2 ? 1200 : 700}px"></div>`;
+</script></body></html>

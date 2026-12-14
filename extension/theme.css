@@ -1,0 +1,117 @@
+/* Attention design tokens, shared by every extension page.
+   One definition per token: light-dark() picks the value for the active scheme, so a theme switch is a single attribute.
+   --h is the accent hue (Settings → Appearance); neutrals carry a trace of it, so the whole interface shifts with the accent.
+   Theme: <html> without data-theme follows the system; data-theme="light" | "dark" forces one. */
+:root{
+  --h:228;
+  color-scheme:light dark;
+
+  /* surfaces and text */
+  --bg:       light-dark(oklch(97.4% .006 var(--h)), oklch(19.3% .026 var(--h)));
+  --panel:    light-dark(oklch(100% 0 0),             oklch(23% .032 var(--h)));
+  --raise:    light-dark(oklch(96.2% .009 var(--h)), oklch(27.3% .038 var(--h)));
+  --hi:       light-dark(oklch(92.8% .014 var(--h)), oklch(31.1% .045 var(--h)));
+  --line:     light-dark(oklch(90.6% .014 var(--h)), oklch(33.3% .044 var(--h)));
+  --line-hi:  light-dark(oklch(83.5% .022 var(--h)), oklch(40.7% .054 var(--h)));
+  --text:     light-dark(oklch(25% .04 var(--h)),    oklch(95.8% .01 var(--h)));
+  --soft:     light-dark(oklch(39% .04 var(--h)),    oklch(86.4% .023 var(--h)));
+  --mute:     light-dark(oklch(52% .04 var(--h)),    oklch(69.6% .039 var(--h)));
+
+  /* app chrome: headers and top bars */
+  --chrome:        light-dark(oklch(100% 0 0),          oklch(32.9% .059 var(--h)));
+  --on-chrome:     light-dark(oklch(25% .04 var(--h)),  oklch(93% .018 var(--h)));
+  --on-chrome-soft:light-dark(oklch(52% .04 var(--h)),  oklch(79% .04 var(--h)));
+  --chrome-line:   light-dark(oklch(90.6% .014 var(--h)), oklch(100% 0 0 / .06));
+  --chrome-line-hi:light-dark(oklch(83.5% .022 var(--h)), oklch(100% 0 0 / .14));
+  --chrome-fill:   light-dark(oklch(25% .04 var(--h) / .04), oklch(100% 0 0 / .06));
+  --chrome-fill-hi:light-dark(oklch(25% .04 var(--h) / .08), oklch(100% 0 0 / .12));
+  --chrome-sunken: light-dark(oklch(25% .04 var(--h) / .05), oklch(0% 0 0 / .18));
+
+  /* accent */
+  --acc:      light-dark(oklch(54% .125 var(--h)), oklch(59.5% .115 var(--h)));
+  --acc-hi:   oklch(from var(--acc) calc(l + .04) c h);
+  --acc-lo:   oklch(from var(--acc) l c h / .16);
+  --acc-line: oklch(from var(--acc) l c h / .55);
+  --acc-text: light-dark(oklch(50% .13 var(--h)), oklch(77% .105 var(--h)));
+  --on-acc:   #fff;
+
+  /* status */
+  --ok:          light-dark(oklch(60% .14 167), oklch(77.7% .16 167));
+  --warn:        light-dark(oklch(72% .15 75),  oklch(88% .135 86));
+  --warn-lo:     oklch(from var(--warn) l c h / .1);
+  --warn-line:   oklch(from var(--warn) l c h / .35);
+  --warn-text:   light-dark(oklch(46% .1 70),   oklch(91% .06 86));
+  --danger:      oklch(64.8% .204 11);
+  --danger-hi:   oklch(69% .19 11);
+  --danger-lo:   oklch(from var(--danger) l c h / .1);
+  --danger-line: oklch(from var(--danger) l c h / .35);
+  --danger-text: light-dark(oklch(53% .2 11),   oklch(80% .12 11));
+
+  /* editing surfaces */
+  --stage:       light-dark(oklch(93% .01 var(--h)),  oklch(21.4% .029 var(--h)));
+  --checker:     light-dark(oklch(89.5% .012 var(--h)), oklch(23.6% .032 var(--h)));
+  --canvas-ring: light-dark(oklch(25% .04 var(--h) / .1), oklch(100% 0 0 / .08));
+  --badge:       light-dark(oklch(100% 0 0 / .88),    oklch(16% .03 var(--h) / .84));
+  --scrim:       light-dark(oklch(30% .04 var(--h) / .4), oklch(14% .025 var(--h) / .72));
+  --handle:      light-dark(oklch(0% 0 0 / .14),      oklch(100% 0 0 / .16));
+  --sh-color:    light-dark(oklch(30% .05 var(--h) / .16), oklch(10% .03 var(--h) / .38));
+
+  /* timeline blocks (video editor): fill / edge per kind */
+  --blk-clip:  light-dark(oklch(89% .05 var(--h)), oklch(36% .07 var(--h)));  --blk-clip-e:  light-dark(oklch(74% .09 var(--h)), oklch(49% .09 var(--h)));
+  --blk-zoom:  light-dark(oklch(89% .05 295), oklch(34% .05 295));            --blk-zoom-e:  light-dark(oklch(74% .09 295), oklch(47% .08 295));
+  --blk-auto:  light-dark(oklch(91% .06 85), oklch(39% .05 85));              --blk-auto-e:  light-dark(oklch(76% .1 85), oklch(58% .09 85));
+  --blk-x:     light-dark(oklch(90% .05 170), oklch(37% .06 170));            --blk-x-e:     light-dark(oklch(74% .09 170), oklch(51% .09 170));
+  --blk-card:  light-dark(oklch(91% .05 95), oklch(35% .04 95));              --blk-card-e:  light-dark(oklch(76% .08 95), oklch(53% .07 95));
+  --blk-music: light-dark(oklch(90% .05 5), oklch(30% .07 5));                --blk-music-e: light-dark(oklch(74% .1 5), oklch(46% .12 5));
+
+  /* shape and motion */
+  --r-sm:7px;--r:10px;--r-lg:14px;
+  --shadow:0 1px 2px var(--sh-color),0 8px 24px var(--sh-color);
+  --font:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1);
+
+  /* names used before the token system, kept so older rules keep working */
+  --teal:var(--chrome);--blue:var(--acc);--blue-hi:var(--acc-hi);--blue-lo:var(--acc-lo);--emerald:var(--ok);--gold:var(--warn);--pink:var(--danger);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 var(--font)}
+[hidden]{display:none!important}
+::selection{background:var(--blue-lo)}
+a{color:var(--blue-hi)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* buttons */
+.btn,button.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font:500 13px/1 var(--font);color:var(--text);background:var(--raise);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 13px;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s;white-space:nowrap}
+.btn:hover{background:var(--hi);border-color:var(--line-hi)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
+.btn.primary:hover{background:var(--blue-hi);border-color:var(--blue-hi)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--soft)}
+.btn.ghost:hover{background:var(--raise);color:var(--text)}
+.btn.danger{color:var(--danger-text)}.btn.danger:hover{background:var(--danger-lo);border-color:var(--danger-line)}
+/* form controls */
+.field,select.field,input.field{width:100%;font:13px var(--font);color:var(--text);background:var(--raise);border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 11px;transition:border-color .15s,box-shadow .15s}
+.field:hover{border-color:var(--line-hi)}
+.field:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-lo)}
+/* toggle switch: <label class="toggle"><input type="checkbox"><i></i></label> */
+.toggle{position:relative;display:inline-block;flex:none;cursor:pointer}
+.toggle input{position:absolute;opacity:0;width:1px;height:1px}
+.toggle i{display:block;width:34px;height:20px;border-radius:20px;background:var(--line-hi);transition:background .18s}
+.toggle i::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s var(--ease)}
+.toggle input:checked+i{background:var(--blue)}
+.toggle input:checked+i::after{transform:translateX(14px)}
+.toggle input:focus-visible+i{outline:2px solid var(--gold);outline-offset:2px}
+kbd{font:600 10.5px/1 var(--font);color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:3px 5px}
+/* command palette trigger (palette.js) */
+.cmdk-trigger{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 6px 0 10px;border-radius:9px;cursor:pointer;
+  font:500 12.5px/1 var(--font);color:var(--on-chrome-soft);background:var(--chrome-fill);border:1px solid var(--chrome-line-hi);transition:background .15s,color .15s,border-color .15s}
+.cmdk-trigger:hover{background:var(--chrome-fill-hi);color:var(--on-chrome)}
+.cmdk-trigger svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.cmdk-trigger kbd{font:600 10px/1 var(--font);color:inherit;background:var(--chrome-sunken);border:0;border-radius:5px;padding:4px 5px}
+.cmdk-trigger.icon-only span,.cmdk-trigger.icon-only kbd{display:none}.cmdk-trigger.icon-only{padding:0 8px}
+
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001s!important;transition-duration:.001s!important}}

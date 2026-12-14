@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><script src="/boot.js"></script><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="popup.css"></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="i-page" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+<symbol id="i-region" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="2.5"/></symbol>
+<symbol id="i-tabs" viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="12" rx="2"/><path d="M8 8V6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3"/></symbol>
+<symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></symbol>
+<symbol id="i-spk" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4zM16.5 9a4 4 0 0 1 0 6"/></symbol>
+<symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 9"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 16v5M8 3h8l-1 6 3 4H6l3-4z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-element" viewBox="0 0 24 24"><rect x="4" y="4" width="12" height="10" rx="1.5" stroke-dasharray="2.5 2"/><path d="M13 11l7 3-3 1.2-1.2 3z"/></symbol><symbol id="i-devices" viewBox="0 0 24 24"><rect x="2" y="5" width="13" height="10" rx="1.5"/><path d="M5 18h7"/><rect x="16" y="8" width="6" height="12" rx="1.5"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol></defs></svg>
+<header>
+  <img src="/icons/48.png" width="28" height="28" alt="">
+  <div class="id"><b>Attention</b><small id="ver"></small></div>
+  <button id="studio" class="btn ghost hd"><svg class="i"><use href="#i-edit"/></svg>Studio</button>
+</header>
+<div id="live" hidden><div class="lv"><i></i><b id="ltm">00:00</b><span id="lst">Recording</span></div><div class="lb"><button id="lpz" class="btn">Pause</button><button id="lstop" class="btn stop">Stop</button></div></div>
+<div class="tabs" id="tabs" role="tablist"><i></i><button data-tab="shot" role="tab">Screenshot</button><button data-tab="rec" role="tab">Record</button></div>
+
+<section id="shot">
+  <div id="note" class="note" hidden><span>Your last screenshot was saved but that page didn’t allow copying it.</span><button id="noteopen" class="btn primary">Open in Editor</button></div>
+  <div class="grid">
+    <button class="tile" data-m="visible"><span class="ic"><svg class="i"><use href="#i-monitor"/></svg></span><b>Visible area</b><kbd data-c="capture-visible">Alt+Shift+V</kbd></button>
+    <button class="tile" data-m="full"><span class="ic"><svg class="i"><use href="#i-page"/></svg></span><b>Full page</b><kbd data-c="capture-full">Alt+Shift+F</kbd></button>
+    <button class="tile" data-m="region" title="Drag to select. Scroll while selecting to capture more than the screen."><span class="ic"><svg class="i"><use href="#i-region"/></svg></span><b>Select &amp; scroll</b><kbd data-c="capture-region">Alt+Shift+R</kbd></button>
+    <button class="tile" data-m="element" title="Hover and click any part of the page. ↑ and ↓ pick the parent or child. Captured at 2× with a transparent background."><span class="ic"><svg class="i"><use href="#i-element"/></svg></span><b>Element</b><kbd data-c="capture-element">Pick one</kbd></button>
+    <button class="tile" data-m="responsive" title="The page on a phone, a tablet and a desktop, side by side, plus each on its own."><span class="ic"><svg class="i"><use href="#i-devices"/></svg></span><b>Responsive</b><kbd data-c="capture-responsive">3 sizes</kbd></button>
+    <button class="tile" data-m="tabs"><span class="ic"><svg class="i"><use href="#i-tabs"/></svg></span><b>All tabs</b><kbd>This window</kbd></button>
+  </div>
+  <p class="hint">Captured as is, copied to your clipboard. Add padding or frames later in the editor.</p>
+  <label class="sw"><svg class="i"><use href="#i-shield"/></svg><span>Hide private info<small>Blur emails, card numbers, keys, passwords</small></span><span class="toggle"><input type="checkbox" class="priv"><i></i></span></label>
+  <div class="sw nolabel"><svg class="i"><use href="#i-clock"/></svg><span>Capture delay</span><div class="chips" id="delay"><button data-d="0">Off</button><button data-d="3">3s</button><button data-d="5">5s</button><button data-d="10">10s</button></div></div>
+  <div class="recent" id="recent"></div>
+</section>
+
+<section id="rec" hidden>
+  <div class="lbl">Record from</div>
+  <div class="src3" id="source">
+    <button data-s="tab"><svg class="i"><use href="#i-window"/></svg><b>Tab</b><small>With page sound</small></button>
+    <button data-s="screen"><svg class="i"><use href="#i-monitor"/></svg><b>Screen</b><small>Or any window</small></button>
+    <button data-s="area"><svg class="i"><use href="#i-region"/></svg><b>Area</b><small>Part of a tab</small></button>
+  </div>
+  <label class="sw"><svg class="i"><use href="#i-spk"/></svg><span>Sound<small>Tab or system audio</small></span><span class="toggle"><input type="checkbox" id="audio"><i></i></span></label>
+  <label class="sw"><svg class="i"><use href="#i-mic"/></svg><span>Microphone<small>Mixed into the recording</small></span><span class="toggle"><input type="checkbox" id="mic"><i></i></span></label>
+  <label class="sw"><svg class="i"><use href="#i-cam"/></svg><span>Camera bubble<small>Round, draggable</small></span><span class="toggle"><input type="checkbox" id="cam"><i></i></span></label>
+  <label class="sw"><svg class="i"><use href="#i-shield"/></svg><span>Hide private info<small>Blurred live while you record</small></span><span class="toggle"><input type="checkbox" class="priv"><i></i></span></label>
+  <button class="go" id="go"><span class="dot"></span>Start recording<small>3-second countdown</small></button>
+  <button class="btn ghost alt" id="setup">Open the recorder to set up</button>
+  <div class="err" id="err" role="alert"></div>
+</section>
+
+<nav class="lib">
+  <button data-l="photos"><svg class="i"><use href="#i-img"/></svg><span>Photos</span><b id="n1">0</b></button>
+  <button data-l="rec"><svg class="i"><use href="#i-play"/></svg><span>Recordings</span><b id="n2">0</b></button>
+  <button data-l="pinned"><svg class="i"><use href="#i-pin"/></svg><span>Pinned</span><b id="n3">0</b></button>
+</nav>
+<footer><a id="imp" href="#">Import a file</a><a id="keysl" href="#">Shortcuts</a><a id="help" href="#">Help</a><a id="set" href="#">Settings</a></footer>
+<script type="module" src="popup.js"></script>
+</body></html>

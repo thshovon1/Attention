@@ -1,0 +1,61 @@
+<!doctype html><html><head><meta charset="utf-8"><script src="/boot.js"></script><title>Attention recorder</title>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="recorder.css"></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-micoff" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.500"/><path d="M16 10l5-3v10l-5-3z"/></symbol>
+<symbol id="i-camoff" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.500"/><path d="M16 10l5-3v10l-5-3zM4 4l16 16"/></symbol>
+<symbol id="i-spk" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4zM16.500 9a4 4 0 0 1 0 6"/></symbol>
+<symbol id="i-spkoff" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4zM17 9l4 6M21 9l-4 6"/></symbol>
+<symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="i-tab" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></symbol>
+<symbol id="i-area" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z"/></symbol>
+<symbol id="i-rec" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+</defs></svg>
+<div class="wrap">
+  <header><div class="ttl"><img src="/icons/48.png" width="28" height="28"><h1>Recorder</h1></div><button id="theme" class="chip"><svg class="i"><use href="#i-sun"/></svg><span>Light</span></button></header>
+
+  <section id="frame" class="idle">
+    <div id="vwrap"><video id="pv" muted playsinline></video></div>
+    <div id="bubble" hidden><video id="cvid" muted playsinline></video></div>
+    <div id="empty"><div class="orb"><svg class="i"><use href="#i-rec"/></svg></div><b id="etitle">Choose what to record</b><span id="esub">Pick Tab, Screen or Area below.</span></div>
+    <div id="picker" hidden><div class="ph"><span>Record which tab</span><button id="pcancel" class="ghost">Cancel</button></div><div id="plist"></div></div>
+    <div id="count" hidden><b>3</b></div>
+    <div id="pill" hidden><i></i><span id="tm">00:00</span><button id="pz">Pause</button><button id="st">Stop</button></div>
+    <div id="toast" role="status"></div>
+  </section>
+
+  <div id="srcbar"><span class="lab">Recording</span>
+    <button id="srcbtn" class="src"><img id="fav" alt=""><b id="stitle">Nothing selected</b><small id="shost"></small><em>Change<svg class="i"><use href="#i-chev"/></svg></em></button>
+    <span class="grow"></span><span id="dims" class="lab"></span></div>
+
+  <section id="dock" class="card">
+    <div class="r1">
+      <button id="rec" class="recbtn"><i></i><span>Record</span></button><span class="vr"></span>
+      <div class="split" id="micS"><button class="main" id="micB"><span class="meter"></span><svg class="i"><use href="#i-micoff"/></svg><span>Mic</span></button><button class="drop" id="micD" aria-label="Choose microphone"><svg class="i"><use href="#i-chev"/></svg></button><div class="menu" id="micM" hidden></div></div>
+      <div class="split" id="camS"><button class="main" id="camB"><svg class="i"><use href="#i-camoff"/></svg><span>Cam</span></button><button class="drop" id="camD" aria-label="Camera options"><svg class="i"><use href="#i-chev"/></svg></button><div class="menu" id="camM" hidden></div></div>
+      <button id="sndB" class="tog"><svg class="i"><use href="#i-spk"/></svg><span>Sound</span></button>
+      <span class="grow"></span>
+      <label class="sw" id="selfW" title="Only applies to Screen mode"><input type="checkbox" id="self"><span class="trk"></span><span>Show the Attention window in screen recordings</span></label>
+      <div class="modes" id="modes"><i></i><button data-m="screen"><svg class="i"><use href="#i-screen"/></svg>Screen</button><button data-m="tab"><svg class="i"><use href="#i-tab"/></svg>Tab</button><button data-m="area"><svg class="i"><use href="#i-area"/></svg>Area</button></div>
+    </div>
+    <div class="r2">
+      <div class="grp"><b>Auto-scroll</b><span class="keys" data-k="S"></span><div class="seg" id="speed"><button data-v="off">Off</button><button data-v="slow">Slow</button><button data-v="medium">Medium</button><button data-v="fast">Fast</button></div></div>
+      <div class="grp"><b>Quality</b><div class="seg" id="quality"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="balanced">Balanced</button><button data-v="high">High</button></div></div>
+      <div class="grp"><b>FPS</b><div class="seg" id="fps"><button data-v="0">Auto</button><button data-v="5">5</button><button data-v="10">10</button><button data-v="15">15</button><button data-v="24">24</button><button data-v="30">30</button><button data-v="60">60</button></div></div>
+      <label class="sw" id="privW" title="Blurs emails, card numbers, API keys and password fields on the recorded page while you record"><input type="checkbox" id="priv"><span class="trk"></span><span>Hide private info</span></label>
+    </div>
+    <div class="r2">
+      <div class="grp"><b>Draw</b><span class="keys" data-k="A"></span><em>Pen</em><span class="keys" data-k="C"></span><em>Ellipse</em><span class="keys" data-k="X"></span><em>Rectangle</em>
+        <div class="sws" id="sws"></div><input type="color" id="cc" title="Custom color"><div class="dots" id="dots"></div></div>
+    </div>
+    <p class="hint">Press once, no need to hold. Auto-scroll runs until you press again or Esc to stop. A drawing key draws one mark that fades out. Blur anything on the page with <span class="keys" data-k="B"></span> then a click. Pause with <span class="keys" data-k="P"></span> and stop with <span class="keys" data-k="Q"></span>, or use the toolbar icon. Tab and Area recordings remember your clicks, so the editor can add zooms, a cursor and a step-by-step guide.</p>
+  </section>
+  <p class="foot" id="hw"></p><p class="foot" id="keys"></p>
+</div>
+<script type="module" src="recorder.js"></script>
+</body></html>

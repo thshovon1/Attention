@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Attention settings</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="theme.css">
+<style>
+body{font-size:14px}
+.top{background:var(--teal);border-bottom:1px solid var(--chrome-line)}
+.top div{max-width:680px;margin:0 auto;padding:18px 24px;display:flex;align-items:center;gap:12px}
+.top img{border-radius:8px}.top h1{font-size:17px;font-weight:650;margin:0;letter-spacing:-.01em}.top small{color:var(--on-chrome-soft);margin-left:auto;font-variant-numeric:tabular-nums}
+main{max-width:680px;margin:0 auto;padding:26px 24px 80px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px 22px;margin-bottom:16px}
+h2{font-size:15px;font-weight:600;margin:0 0 3px}
+section>p{color:var(--mute);margin:0 0 16px;font-size:13px}
+label.l{display:block;margin:14px 0 6px;font-size:13px;font-weight:500;color:var(--soft)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.opt{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.opt span{flex:1}.opt small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}
+.help{color:var(--mute);font-size:12.5px;margin:7px 0 0}
+code{background:var(--raise);border:1px solid var(--line);padding:1px 6px;border-radius:5px;font-size:12px;color:var(--soft)}
+.facts{margin:0;padding:0;list-style:none}.facts li{display:flex;gap:10px;align-items:flex-start;padding:5px 0;color:var(--soft)}
+.facts li::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--emerald);margin-top:8px;flex:none}
+#keys{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center;margin-bottom:14px}#keys span{color:var(--soft)}#keys b{font:600 12px var(--font);color:var(--text);background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:4px 8px;justify-self:end}
+#keys b.none{color:var(--gold);border-color:oklch(from var(--warn) l c h / .35)}
+.status{color:var(--mute);font-size:12.5px}.status.ok{color:var(--emerald)}
+.seg3{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px;background:var(--raise);border:1px solid var(--line);border-radius:var(--r)}
+.seg3 button{font:500 13px var(--font);color:var(--soft);background:none;border:0;border-radius:var(--r-sm);padding:7px 16px;cursor:pointer;transition:background .15s,color .15s}
+.seg3 button:hover{color:var(--text)}.seg3 button[aria-pressed=true]{background:var(--panel);color:var(--text);box-shadow:0 1px 2px var(--sh-color),0 0 0 1px var(--line)}
+.accents{display:flex;flex-wrap:wrap;gap:10px}
+.accents button{--c:oklch(59.5% .115 var(--ah));width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;background:var(--c);box-shadow:inset 0 0 0 1px oklch(0% 0 0 / .12);transition:transform .25s var(--spring),box-shadow .2s}
+.accents button:hover{transform:scale(1.12)}
+.accents button[aria-pressed=true]{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c)}
+#ledger{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}#ledger td{padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
+#ledger td:first-child{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}#ledger b{font-weight:600}#ledger small{display:block;color:var(--mute)}
+#ledger .host{color:var(--soft);text-align:right;white-space:nowrap}#ledger .none{color:var(--mute);padding:14px 8px}
+</style></head><body>
+<div class="top"><div><img src="/icons/48.png" width="32" height="32" alt=""><h1>Attention settings</h1><small id="ver"></small></div></div>
+<main>
+<section>
+  <h2>Appearance</h2>
+  <p>Applies to every Attention page at once.</p>
+  <label class="l">Theme</label>
+  <div class="seg3" id="theme" role="group" aria-label="Theme"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  <p class="help">Auto follows your system setting.</p>
+  <label class="l">Accent</label>
+  <div class="accents" id="accents" role="group" aria-label="Accent colour"></div>
+</section>
+<section>
+  <h2>Screenshots</h2>
+  <p>How a capture behaves.</p>
+  <ul class="facts">
+    <li>Screenshots are captured exactly as they appear: no padding, frame, shadow or background is added.</li>
+    <li>Every capture is copied to your clipboard right away, and a small card offers Open in Editor. Nothing opens by itself.</li>
+    <li>Full page captures the whole document, including content below the screen and images that load as you scroll.</li>
+  </ul>
+  <label class="l" for="fmt">Download format</label>
+  <select id="fmt" class="field"><option value="png">PNG (lossless)</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select>
+  <p class="help">Used by the card’s Download button and Studio. The clipboard always gets PNG.</p>
+</section>
+<section>
+  <h2>Saving files</h2>
+  <p>Names and places for everything you download from Attention.</p>
+  <label class="l" for="pat">File name pattern</label><input type="text" id="pat" class="field" spellcheck="false" placeholder="{site} {date} {time}">
+  <p class="help">Use {site}, {title}, {date}, {time} and {kind}. Example: <code id="patx"></code></p>
+  <label class="l" for="fold">Folder inside Downloads (optional)</label><input type="text" id="fold" class="field" spellcheck="false" placeholder="Attention">
+  <label class="opt" style="margin-top:14px"><span>Ask where to save each file<small>Opens Chrome’s Save dialog for every download. Cancel it and nothing is saved.</small></span><span class="toggle"><input type="checkbox" id="ask"><i></i></span></label>
+</section>
+<section>
+  <h2>Keyboard shortcuts</h2>
+  <p>Chrome assigns the final keys; one may be missing if another extension already uses it.</p>
+  <div id="keys"></div>
+  <button id="keyset" class="btn">Change shortcuts in Chrome</button>
+</section>
+<section>
+  <h2>Storage in this browser</h2>
+  <p>Everything stays on this computer, inside Chrome. Uninstalling Attention, clearing browsing data or running out of disk space can remove it, so download what you want to keep.</p>
+  <label class="l" for="ik">Screenshots</label>
+  <select id="ik" class="field"><option value="day">Clear after 24 hours</option><option value="close">Clear when Studio closes</option><option value="week">Clear after 7 days</option></select>
+  <label class="l" for="rk">Recordings</label>
+  <select id="rk" class="field"><option value="day">Clear after 24 hours</option><option value="week">Clear after 7 days</option><option value="never">Keep until I delete them</option></select>
+  <p class="help">Pinned screenshots and recordings marked Keep are never cleared automatically.</p>
+  <div class="row" style="margin-top:16px"><button id="clr" class="btn danger">Clear everything now</button><span id="use" class="status"></span></div>
+</section>
+<section>
+  <h2>Permission log</h2>
+  <p>Each time Attention used a power a normal web page doesn’t have: Chrome’s debugger (full-size rendering, device emulation) and recording the tab, screen, microphone or camera. Kept only in this browser.</p>
+  <label class="opt"><span>Keep this log<small>The newest 300 entries are kept.</small></span><span class="toggle"><input type="checkbox" id="ledgerOn"><i></i></span></label>
+  <table id="ledger"></table>
+  <div class="row" style="margin-top:12px"><button id="ledgerClr" class="btn">Clear the log</button><span id="ledgerN" class="status"></span></div>
+</section>
+<script type="module" src="options.js"></script>
+</main></body></html>
