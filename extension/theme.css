@@ -6,75 +6,89 @@
 @font-face{font-family:Inter;src:url(/fonts/inter.woff2) format("woff2");font-weight:100 900;font-style:normal;font-display:block}
 
 @layer tokens{
+/* Neutrals are a cool, almost colourless graphite (hue --n), independent of the accent, so the chrome reads as obsidian
+   glass in dark and clean paper in light. The accent (hue --h, chroma --c, from theme.js) is kept for selection, focus and
+   state; primary actions use ink (white on obsidian, black on paper), as pro tools do. */
 :root{
-  --h:272;--c:.19;
+  --h:238;--c:.12;--n:262;
   color-scheme:light dark;
 
   /* surfaces, from the window back to raised controls */
-  --bg:     light-dark(oklch(98.4% .003 var(--h)), oklch(14.6% .006 var(--h)));
-  --stage:  light-dark(oklch(95.6% .005 var(--h)), oklch(11.8% .005 var(--h)));
-  --panel:  light-dark(oklch(100% 0 0),          oklch(17.6% .007 var(--h)));
-  --raise:  light-dark(oklch(96.6% .004 var(--h)), oklch(21.6% .008 var(--h)));
-  --hi:     light-dark(oklch(93.6% .006 var(--h)), oklch(25.8% .009 var(--h)));
-  --field:  light-dark(oklch(100% 0 0),          oklch(12.8% .005 var(--h)));
-  --glass:  light-dark(oklch(100% 0 0 / .76),    oklch(19% .007 var(--h) / .74));
-  --line:   light-dark(oklch(20% .01 var(--h) / .085), oklch(100% 0 0 / .075));
-  --line-hi:light-dark(oklch(20% .01 var(--h) / .15),  oklch(100% 0 0 / .13));
-  --edge:   light-dark(oklch(100% 0 0 / .7),     oklch(100% 0 0 / .06));
+  --bg:     light-dark(oklch(98.6% .002 var(--n)), oklch(13.2% .004 var(--n)));
+  --stage:  light-dark(oklch(95.8% .003 var(--n)), oklch(9.6% .003 var(--n)));
+  --panel:  light-dark(oklch(100% 0 0),           oklch(16.2% .005 var(--n)));
+  --raise:  light-dark(oklch(96.4% .003 var(--n)), oklch(20.4% .006 var(--n)));
+  --hi:     light-dark(oklch(93.2% .004 var(--n)), oklch(24.6% .007 var(--n)));
+  --field:  light-dark(oklch(100% 0 0),           oklch(11.4% .004 var(--n)));
+  --line:   light-dark(oklch(18% .01 var(--n) / .09),  oklch(100% 0 0 / .075));
+  --line-hi:light-dark(oklch(18% .01 var(--n) / .16),  oklch(100% 0 0 / .13));
+  --edge:   light-dark(oklch(100% 0 0 / .8),      oklch(100% 0 0 / .07));
+
+  /* liquid glass: translucent fill with a soft vertical sheen, a bright specular top edge and a dark lower edge */
+  --glass:      light-dark(oklch(99% .002 var(--n) / .72), oklch(19% .006 var(--n) / .62));
+  --glass-sheen:linear-gradient(light-dark(oklch(100% 0 0 / .55),oklch(100% 0 0 / .075)),light-dark(oklch(100% 0 0 / .12),oklch(100% 0 0 / .015)) 60%);
+  --glass-line: light-dark(oklch(18% .01 var(--n) / .1), oklch(100% 0 0 / .11));
+  --glass-spec: inset 0 1px 0 light-dark(oklch(100% 0 0 / .9),oklch(100% 0 0 / .16)),inset 0 -1px 0 light-dark(oklch(18% .01 var(--n) / .04),oklch(0% 0 0 / .28));
+  --glass-blur: blur(28px) saturate(1.8);
 
   /* text */
-  --text: light-dark(oklch(21% .01 var(--h)), oklch(96.5% .003 var(--h)));
-  --soft: light-dark(oklch(37% .012 var(--h)), oklch(83% .006 var(--h)));
-  --mute: light-dark(oklch(51% .012 var(--h)), oklch(66% .008 var(--h)));
-  --faint:light-dark(oklch(68% .01 var(--h)), oklch(46% .008 var(--h)));
+  --text: light-dark(oklch(19% .006 var(--n)), oklch(97% .002 var(--n)));
+  --soft: light-dark(oklch(36% .008 var(--n)), oklch(84% .004 var(--n)));
+  --mute: light-dark(oklch(52% .008 var(--n)), oklch(66% .006 var(--n)));
+  --faint:light-dark(oklch(70% .006 var(--n)), oklch(45% .006 var(--n)));
+
+  /* ink: the primary action colour */
+  --ink:    light-dark(oklch(19% .006 var(--n)), oklch(97% .002 var(--n)));
+  --ink-hi: light-dark(oklch(28% .006 var(--n)), oklch(100% 0 0));
+  --on-ink: light-dark(oklch(99% 0 0),           oklch(15% .005 var(--n)));
 
   /* accent */
-  --acc:      light-dark(oklch(54% var(--c) var(--h)), oklch(64% var(--c) var(--h)));
+  --acc:      light-dark(oklch(56% calc(var(--c) * 1.15) var(--h)), oklch(74% var(--c) var(--h)));
   --acc-hi:   oklch(from var(--acc) calc(l + .05) c h);
-  --acc-lo:   oklch(from var(--acc) l c h / .14);
+  --acc-lo:   oklch(from var(--acc) l c h / .15);
   --acc-line: oklch(from var(--acc) l c h / .5);
-  --acc-text: light-dark(oklch(48% var(--c) var(--h)), oklch(78% calc(var(--c) * .7) var(--h)));
-  --on-acc:   #fff;
+  --acc-text: light-dark(oklch(50% calc(var(--c) * 1.15) var(--h)), oklch(80% calc(var(--c) * .8) var(--h)));
+  --on-acc:   light-dark(oklch(99% 0 0), oklch(15% .02 var(--h)));
 
   /* status; --rec is the recording red, kept apart from the accent */
-  --ok:     light-dark(oklch(58% .14 158), oklch(74% .15 158));
-  --warn:   light-dark(oklch(70% .15 70),  oklch(83% .14 80));
-  --danger: light-dark(oklch(57% .21 22),  oklch(66% .2 22));
-  --rec:    oklch(63% .225 25);
+  --ok:     light-dark(oklch(57% .13 160), oklch(76% .14 160));
+  --warn:   light-dark(oklch(68% .14 70),  oklch(84% .13 82));
+  --danger: light-dark(oklch(56% .2 24),   oklch(68% .19 24));
+  --rec:    oklch(64% .22 26);
   --ok-lo:oklch(from var(--ok) l c h / .14);--warn-lo:oklch(from var(--warn) l c h / .14);--danger-lo:oklch(from var(--danger) l c h / .12);
   --warn-line:oklch(from var(--warn) l c h / .4);--danger-line:oklch(from var(--danger) l c h / .4);
-  --warn-text:  light-dark(oklch(48% .11 65), oklch(88% .09 85));
-  --danger-text:light-dark(oklch(52% .2 22),  oklch(78% .13 22));
+  --warn-text:  light-dark(oklch(47% .11 65), oklch(88% .09 85));
+  --danger-text:light-dark(oklch(51% .19 24), oklch(80% .12 24));
   --danger-hi:oklch(from var(--danger) calc(l + .05) c h);
 
   /* editing surfaces */
-  --checker:     light-dark(oklch(91.5% .004 var(--h)), oklch(15.4% .006 var(--h)));
-  --dot:         light-dark(oklch(20% .01 var(--h) / .12), oklch(100% 0 0 / .07));
-  --canvas-ring: light-dark(oklch(20% .01 var(--h) / .12), oklch(100% 0 0 / .1));
-  --scrim:       light-dark(oklch(20% .01 var(--h) / .32), oklch(6% .005 var(--h) / .66));
-  --inverse:     light-dark(oklch(22% .01 var(--h)), oklch(96% .003 var(--h)));
-  --on-inverse:  light-dark(oklch(97% .003 var(--h)), oklch(18% .008 var(--h)));
+  --checker:     light-dark(oklch(91.5% .003 var(--n)), oklch(15% .004 var(--n)));
+  --dot:         light-dark(oklch(18% .01 var(--n) / .11), oklch(100% 0 0 / .06));
+  --canvas-ring: light-dark(oklch(18% .01 var(--n) / .12), oklch(100% 0 0 / .1));
+  --scrim:       light-dark(oklch(18% .01 var(--n) / .3), oklch(4% .003 var(--n) / .7));
+  --inverse:     light-dark(oklch(19% .006 var(--n)), oklch(96% .002 var(--n)));
+  --on-inverse:  light-dark(oklch(97% .002 var(--n)), oklch(17% .005 var(--n)));
 
-  /* timeline blocks (video editor): fill and edge per kind */
-  --blk-clip: oklch(from var(--acc) l c h / .26); --blk-clip-e: oklch(from var(--acc) l c h / .7);
-  --blk-zoom: oklch(62% .16 300 / .28);            --blk-zoom-e: oklch(66% .16 300 / .75);
-  --blk-auto: oklch(75% .14 80 / .26);             --blk-auto-e: oklch(78% .14 80 / .75);
-  --blk-x:    oklch(66% .13 170 / .26);            --blk-x-e:    oklch(70% .13 170 / .75);
-  --blk-card: oklch(72% .12 100 / .26);            --blk-card-e: oklch(76% .12 100 / .75);
-  --blk-music:oklch(64% .17 5 / .26);              --blk-music-e:oklch(68% .17 5 / .75);
-  --blk-cap:  oklch(70% .1 230 / .26);             --blk-cap-e:  oklch(74% .1 230 / .75);
+  /* timeline blocks (video editor): fill and edge per kind, muted so the picture stays the hero */
+  --blk-clip: oklch(from var(--acc) l c h / .24); --blk-clip-e: oklch(from var(--acc) l c h / .7);
+  --blk-zoom: oklch(66% .12 290 / .26);            --blk-zoom-e: oklch(72% .12 290 / .72);
+  --blk-auto: oklch(76% .12 82 / .24);             --blk-auto-e: oklch(80% .12 82 / .72);
+  --blk-x:    oklch(70% .1 170 / .24);             --blk-x-e:    oklch(74% .1 170 / .72);
+  --blk-card: oklch(74% .1 110 / .24);             --blk-card-e: oklch(78% .1 110 / .72);
+  --blk-music:oklch(66% .14 10 / .24);             --blk-music-e:oklch(70% .14 10 / .72);
+  --blk-cap:  oklch(72% .08 220 / .24);            --blk-cap-e:  oklch(76% .08 220 / .72);
 
-  /* depth: soft layered shadows, plus a hairline of light on dark surfaces */
-  --sh-c: light-dark(oklch(25% .02 var(--h) / .09), oklch(0% 0 0 / .42));
+  /* depth: soft layered shadows; dark mode leans on edges and deeper, wider shadows */
+  --sh-c: light-dark(oklch(20% .01 var(--n) / .08), oklch(0% 0 0 / .5));
   --sh-1: 0 1px 2px var(--sh-c);
-  --sh-2: 0 1px 2px var(--sh-c), 0 6px 16px -4px var(--sh-c);
-  --sh-3: 0 2px 6px var(--sh-c), 0 24px 56px -12px oklch(from var(--sh-c) l c h / calc(alpha * 2.2));
-  --glow: 0 0 0 1px oklch(from var(--acc) l c h / .5), 0 6px 20px -6px oklch(from var(--acc) l c h / .7);
+  --sh-2: 0 1px 2px var(--sh-c), 0 8px 20px -6px var(--sh-c);
+  --sh-3: 0 2px 6px var(--sh-c), 0 28px 64px -16px oklch(from var(--sh-c) l c h / calc(alpha * 2.2));
+  --glow: 0 0 0 1px oklch(from var(--acc) l c h / .55), 0 0 0 4px oklch(from var(--acc) l c h / .16);
 
   /* type, shape and motion */
   --font:Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
   --mono:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;
-  --r-xs:4px;--r-sm:6px;--r:8px;--r-md:10px;--r-lg:12px;--r-xl:16px;--r-full:999px;
+  --r-xs:4px;--r-sm:6px;--r:8px;--r-md:10px;--r-lg:12px;--r-xl:16px;--r-2xl:22px;--r-full:999px;
   --d-1:.12s;--d-2:.2s;--d-3:.32s;
   --ease:cubic-bezier(.2,.8,.2,1);--ease-out:cubic-bezier(.16,1,.3,1);
   --spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1);
@@ -116,9 +130,9 @@ a{color:var(--acc-text);text-decoration:none}a:hover{text-decoration:underline}
 .btn:hover{background:var(--hi);border-color:var(--line-hi)}
 .btn:active:not(:disabled){transform:scale(.97)}
 .btn:disabled{opacity:.42;cursor:default;box-shadow:none}
-.btn.primary{border-color:transparent;color:var(--on-acc);background:linear-gradient(oklch(from var(--acc) calc(l + .04) c h),var(--acc));
-  box-shadow:inset 0 1px 0 oklch(100% 0 0 / .18),0 1px 2px oklch(from var(--acc) calc(l - .3) c h / .4),0 4px 14px -6px oklch(from var(--acc) l c h / .75)}
-.btn.primary:hover{background:linear-gradient(oklch(from var(--acc) calc(l + .08) c h),var(--acc-hi))}
+.btn.primary{border-color:transparent;color:var(--on-ink);font-weight:560;background:linear-gradient(var(--ink-hi),var(--ink));
+  box-shadow:inset 0 1px 0 oklch(100% 0 0 / .16),0 1px 2px var(--sh-c),0 6px 16px -8px var(--sh-c)}
+.btn.primary:hover{background:var(--ink-hi)}
 .btn.rec{border-color:transparent;color:#fff;background:linear-gradient(oklch(from var(--rec) calc(l + .04) c h),var(--rec));
   box-shadow:inset 0 1px 0 oklch(100% 0 0 / .2),0 4px 14px -6px oklch(from var(--rec) l c h / .8)}
 .btn.rec:hover{background:oklch(from var(--rec) calc(l + .05) c h)}
@@ -131,14 +145,14 @@ a{color:var(--acc-text);text-decoration:none}a:hover{text-decoration:underline}
 .btn.lg{height:40px;padding:0 16px;font-size:14px;border-radius:var(--r-md)}.btn.lg.icon{width:40px;padding:0}
 .btn.block{display:flex;width:100%}
 .btn kbd{margin-left:2px}
-.btn.primary kbd{background:oklch(100% 0 0 / .18);border-color:transparent;box-shadow:none;color:inherit}
+.btn.primary kbd{background:oklch(from var(--on-ink) l c h / .12);border-color:transparent;box-shadow:none;color:inherit}
 
 /* joined buttons, and a split button (action + menu) */
 .group,.split{display:inline-flex;isolation:isolate}
 .group>.btn:not(:first-child),.split>.btn:not(:first-child){margin-left:-1px;border-top-left-radius:0;border-bottom-left-radius:0}
 .group>.btn:not(:last-child),.split>.btn:not(:last-child){border-top-right-radius:0;border-bottom-right-radius:0}
 .group>.btn:hover{z-index:1}
-.split>.btn.primary+.btn.primary{width:28px;padding:0;margin-left:0;box-shadow:inset 1px 0 0 oklch(100% 0 0 / .22),0 4px 14px -6px oklch(from var(--acc) l c h / .75)}
+.split>.btn.primary+.btn.primary{width:28px;padding:0;margin-left:0;box-shadow:inset 1px 0 0 oklch(from var(--on-ink) l c h / .2),0 6px 16px -8px var(--sh-c)}
 
 /* segmented control: <div class="seg"><button aria-pressed="true">…</button>…</div>; .seg.block fills the width */
 .seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:2px;border-radius:var(--r);background:var(--raise);border:1px solid var(--line)}
@@ -158,7 +172,7 @@ a{color:var(--acc-text);text-decoration:none}a:hover{text-decoration:underline}
 /* switch: <label class="toggle"><input type="checkbox"><i></i></label> */
 .toggle{position:relative;display:inline-block;flex:none;cursor:pointer}
 .toggle input{position:absolute;opacity:0;width:1px;height:1px}
-.toggle i{display:block;width:30px;height:18px;border-radius:9px;background:light-dark(oklch(85% .006 var(--h)),oklch(32% .008 var(--h)));transition:background-color var(--d-2)}
+.toggle i{display:block;width:30px;height:18px;border-radius:9px;background:light-dark(oklch(86% .004 var(--n)),oklch(31% .006 var(--n)));transition:background-color var(--d-2)}
 .toggle i::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px oklch(0% 0 0 / .3);transition:transform var(--d-3) var(--spring)}
 .toggle input:checked+i{background:var(--acc)}
 .toggle input:checked+i::after{transform:translateX(12px)}
@@ -213,7 +227,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
 
 /* surfaces */
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1)}
-.glass{background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);border:1px solid var(--line-hi);box-shadow:var(--sh-2),inset 0 1px 0 var(--edge)}
+.glass{background:var(--glass-sheen),var(--glass);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);box-shadow:var(--glass-spec),var(--sh-2)}
 hr,.sep{border:0;height:1px;margin:8px 0;background:var(--line)}
 
 /* a setting row: label (and hint) on the left, control on the right */
@@ -222,7 +236,7 @@ hr,.sep{border:0;height:1px;margin:8px 0;background:var(--line)}
 
 /* empty states */
 .empty{display:grid;justify-items:center;align-content:center;gap:10px;padding:40px 24px;text-align:center}
-.empty>.art{display:grid;place-items:center;width:52px;height:52px;border-radius:var(--r-xl);background:var(--acc-lo);color:var(--acc-text);margin-bottom:4px;box-shadow:inset 0 0 0 1px oklch(from var(--acc) l c h / .25)}
+.empty>.art{display:grid;place-items:center;width:52px;height:52px;border-radius:var(--r-xl);background:var(--glass-sheen),var(--raise);color:var(--soft);margin-bottom:4px;border:1px solid var(--line);box-shadow:var(--glass-spec),var(--sh-1)}
 .empty>.art .i{width:24px;height:24px}
 .empty h3{font-size:15px}.empty p{max-width:38ch;color:var(--mute)}
 
@@ -245,7 +259,7 @@ progress.bar::-webkit-progress-bar{background:var(--hi)}progress.bar::-webkit-pr
 
 /* menus (ui.js menu()) */
 .menu{position:fixed;inset:auto;margin:6px 0;min-width:210px;max-width:320px;padding:4px;border-radius:var(--r-lg);border:1px solid var(--line-hi);
-  background:color-mix(in oklch,var(--panel) 94%,transparent);backdrop-filter:blur(20px) saturate(1.5);color:var(--text);box-shadow:var(--sh-3),inset 0 1px 0 var(--edge);
+  background:var(--glass-sheen),color-mix(in oklch,var(--panel) 80%,transparent);backdrop-filter:var(--glass-blur);border-color:var(--glass-line);color:var(--text);box-shadow:var(--glass-spec),var(--sh-3);
   position-area:block-end span-inline-end;position-try-fallbacks:flip-block,flip-inline;
   opacity:0;scale:.98;translate:0 -4px;transform-origin:top left;
   transition:opacity var(--d-1),scale var(--d-2) var(--ease-out),translate var(--d-2) var(--ease-out),overlay var(--d-2) allow-discrete,display var(--d-2) allow-discrete}
@@ -264,8 +278,8 @@ progress.bar::-webkit-progress-bar{background:var(--hi)}progress.bar::-webkit-pr
 .menu hr{margin:4px 6px}
 
 /* dialogs (ui.js dialog()) */
-.dialog{width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--line-hi);border-radius:var(--r-xl);background:var(--panel);color:var(--text);
-  box-shadow:var(--sh-3),inset 0 1px 0 var(--edge);opacity:0;scale:.96;
+.dialog{width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--glass-line);border-radius:var(--r-2xl);color:var(--text);
+  background:var(--glass-sheen),color-mix(in oklch,var(--panel) 88%,transparent);backdrop-filter:var(--glass-blur);box-shadow:var(--glass-spec),var(--sh-3);opacity:0;scale:.96;
   transition:opacity var(--d-2),scale var(--d-3) var(--spring),overlay var(--d-2) allow-discrete,display var(--d-2) allow-discrete}
 .dialog[open]{opacity:1;scale:1}
 @starting-style{.dialog[open]{opacity:0;scale:.96}}
@@ -279,7 +293,7 @@ progress.bar::-webkit-progress-bar{background:var(--hi)}progress.bar::-webkit-pr
 /* toasts (ui.js toast()) */
 .toasts{position:fixed;inset:auto 0 20px;margin:0 auto;padding:0;border:0;background:none;overflow:visible;display:flex;flex-direction:column-reverse;align-items:center;gap:8px;pointer-events:none}
 .toast{display:flex;align-items:center;gap:10px;min-height:40px;max-width:min(520px,calc(100vw - 32px));padding:8px 8px 8px 14px;border-radius:var(--r-lg);
-  background:light-dark(var(--panel),oklch(23% .008 var(--h)));color:var(--text);border:1px solid var(--line-hi);font:500 13px/1.35 var(--font);box-shadow:var(--sh-3),inset 0 1px 0 var(--edge);pointer-events:auto;
+  background:var(--glass-sheen),color-mix(in oklch,var(--raise) 82%,transparent);backdrop-filter:var(--glass-blur);color:var(--text);border:1px solid var(--glass-line);font:500 13px/1.35 var(--font);box-shadow:var(--glass-spec),var(--sh-3);pointer-events:auto;
   transition:opacity var(--d-2),translate var(--d-3) var(--spring),scale var(--d-3) var(--spring)}
 @starting-style{.toast{opacity:0;translate:0 12px;scale:.96}}
 .toast.out{opacity:0;translate:0 6px;scale:.98}
@@ -296,7 +310,7 @@ progress.bar::-webkit-progress-bar{background:var(--hi)}progress.bar::-webkit-pr
 .doc-name:hover{background:var(--raise)}.doc-name:focus{outline:0;background:var(--field);border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-lo)}
 .stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--stage) radial-gradient(var(--dot) 1px,transparent 1.2px) 0 0/22px 22px}
 .hud{position:absolute;z-index:3;display:flex;align-items:center;gap:2px;padding:4px;border-radius:var(--r-lg);
-  background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);border:1px solid var(--line-hi);box-shadow:var(--sh-2),inset 0 1px 0 var(--edge)}
+  background:var(--glass-sheen),var(--glass);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);box-shadow:var(--glass-spec),var(--sh-2)}
 .hud .vr{width:1px;height:18px;margin:0 4px;background:var(--line-hi)}
 .rail{display:flex;flex-direction:column;align-items:center;gap:4px;width:52px;padding:8px 0;background:var(--panel);border-left:1px solid var(--line)}
 .rail>button{position:relative;isolation:isolate;display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:var(--r-md);background:none;color:var(--mute);
@@ -304,8 +318,9 @@ progress.bar::-webkit-progress-bar{background:var(--hi)}progress.bar::-webkit-pr
 .rail>button:hover{background:var(--raise);color:var(--text)}
 .rail>button:active{transform:scale(.92)}
 .rail>button .i{width:18px;height:18px}
-.rail>button[aria-selected=true]{color:var(--acc-text);background:none}
-.rail>button[aria-selected=true]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--acc-lo);box-shadow:inset 0 0 0 1px oklch(from var(--acc) l c h / .3);view-transition-name:rail-on}
+.rail>button[aria-selected=true]{color:var(--text);background:none}
+.rail>button[aria-selected=true]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--hi);box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px var(--line);view-transition-name:rail-on}
+.rail>button[aria-selected=true]::after{content:"";position:absolute;left:-7px;top:11px;bottom:11px;width:2px;border-radius:2px;background:var(--acc)}
 .inspector{container:inspector/inline-size;width:clamp(272px,22vw,328px);min-height:0;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);view-transition-name:inspector}
 .inspector>header{position:sticky;top:0;z-index:1;padding:16px 16px 12px;background:var(--panel)}
 .inspector>header h2{font-size:14px}.inspector>header p{margin-top:3px;color:var(--mute);font-size:12.5px}

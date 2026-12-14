@@ -1,14 +1,14 @@
 // Appearance: theme (auto / light / dark) and accent hue, stored in chrome.storage.local `appearance`
 // and applied to every open extension page at once. public/boot.js applies the cached copy before first paint.
 const KEY = 'attn-ui';
-export const DEFAULT_UI = { theme: 'auto', accent: 272 };
-// Chroma per hue, so every accent reads equally vivid without leaving the screen's gamut.
+export const DEFAULT_UI = { theme: 'auto', accent: 238 };
+// Chroma per hue, so every accent reads equally clear without leaving the screen's gamut. Graphite has none: a monochrome look.
 export const ACCENTS = [
-  { name: 'Iris', h: 272, c: .19 }, { name: 'Blue', h: 252, c: .17 }, { name: 'Sky', h: 228, c: .13 }, { name: 'Teal', h: 190, c: .11 },
-  { name: 'Green', h: 152, c: .15 }, { name: 'Amber', h: 70, c: .15 }, { name: 'Orange', h: 45, c: .17 }, { name: 'Rose', h: 12, c: .19 },
-  { name: 'Pink', h: 350, c: .18 }, { name: 'Violet', h: 300, c: .19 },
+  { name: 'Glacier', h: 238, c: .12 }, { name: 'Azure', h: 255, c: .15 }, { name: 'Indigo', h: 278, c: .14 }, { name: 'Orchid', h: 312, c: .13 },
+  { name: 'Mint', h: 168, c: .1 }, { name: 'Amber', h: 78, c: .13 }, { name: 'Coral', h: 35, c: .15 }, { name: 'Rose', h: 8, c: .15 },
+  { name: 'Graphite', h: 262, c: 0 },
 ];
-const chroma = h => ACCENTS.find(a => a.h === h)?.c ?? .15;
+const chroma = h => ACCENTS.find(a => a.h === h)?.c ?? .12;
 
 export function applyUI(u) {
   const d = document.documentElement;
