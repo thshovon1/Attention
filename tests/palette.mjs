@@ -1,6 +1,7 @@
 // Command palette end to end: opens with Ctrl+K on several pages, searches, runs commands with the keyboard.
 // Usage: node tests/palette.mjs <extension-dir> [screenshot-dir]
 import { chromium } from './pw.mjs';
+import { recStore } from './vrec.mjs';
 const [, , ext, shots] = process.argv;
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null,
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1400,900'], permissions: ['clipboard-read', 'clipboard-write'] });
@@ -51,8 +52,17 @@ await open(); R.recentFirst = (await page.$eval('.cmdk-g', g => g.textContent)) 
 R.noSelfLink = !(await results()).includes('Open Settings');
 await page.keyboard.press('Escape');
 
-// Editor commands exist
-await page.goto(`chrome-extension://${id}/editor.html`); await page.waitForTimeout(800);
+// Editor commands exist (the editor offers them once a recording is open)
+await ctx.addInitScript(recStore);
+await page.goto(`chrome-extension://${id}/help.html`);
+await page.evaluate(async () => {
+  const c = Object.assign(document.createElement('canvas'), { width: 320, height: 180 }), g = c.getContext('2d'), rec = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm;codecs=vp8' }), parts = [];
+  rec.ondataavailable = e => parts.push(e.data); let f = 0; const t = setInterval(() => { g.fillStyle = `hsl(${f++ * 9},60%,50%)`; g.fillRect(0, 0, 320, 180); }, 33);
+  rec.start(200); await new Promise(r => setTimeout(r, 1000)); rec.stop(); await new Promise(r => rec.onstop = r); clearInterval(t);
+  const blob = new Blob(parts, { type: 'video/webm' });
+  await REC.put({ id: 'pal', name: 'Palette test', blob, mime: 'video/webm', duration: 1, size: blob.size, created: Date.now(), w: 320, h: 180, events: [], cssW: 320, fps: 30, mode: 'tab' });
+});
+await page.goto(`chrome-extension://${id}/editor.html#pal`); await page.waitForFunction(() => document.querySelector('#load')?.hidden === true, null, { timeout: 30000 });
 await open(); await page.keyboard.type('split'); R.editorTop = await selected(); await page.keyboard.press('Escape');
 await sw.evaluate(() => chrome.storage.local.set({ appearance: { theme: 'dark', accent: 228 } }));
 const want = { lazy: true, escCloses: true, fuzzyTop: 'Capture full page', typoTop: 'Record the screen or a window', studioTop: 'Arrow tool', toolSet: true,

@@ -1,30 +1,45 @@
-// The interactive page the video editor exports (exportInteractive in editor.js): one self-contained HTML file.
+// The interactive page the video editor exports (interactive() in vexport.js): one self-contained HTML file, light and dark,
+// with the chosen accent hue H for the current chapter and step.
 const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function interactiveHtml(d, mime, b64video, H) {
   const json = JSON.stringify(d).replace(/</g, '\\u003c');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(d.title)}</title>
 <meta name="generator" content="Attention"><style>
-:root{color-scheme:light dark;--h:${H};--bg:light-dark(oklch(97.5% .006 var(--h)),oklch(17% .02 var(--h)));--panel:light-dark(#fff,oklch(21% .025 var(--h)));--line:light-dark(oklch(91% .012 var(--h)),oklch(30% .03 var(--h)));
---text:light-dark(oklch(24% .03 var(--h)),oklch(95% .01 var(--h)));--mute:light-dark(oklch(52% .03 var(--h)),oklch(70% .03 var(--h)));--acc:light-dark(oklch(54% .13 var(--h)),oklch(68% .12 var(--h)));--acc-lo:oklch(from var(--acc) l c h / .14)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-header{max-width:1280px;margin:0 auto;padding:22px 20px 14px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}h1{margin:0;font-size:22px;letter-spacing:-.01em}header span{color:var(--mute);font-size:13px}
-main{max-width:1280px;margin:0 auto;padding:0 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
-@media (max-width:900px){main{grid-template-columns:1fr}}
-.stage{position:sticky;top:12px}video{width:100%;display:block;border-radius:14px;background:#000;box-shadow:0 20px 50px -20px oklch(0% 0 0 / .45)}
-.bar{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--mute);font-size:13px}.bar button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:6px 12px;cursor:pointer}
-.bar button:hover{border-color:var(--acc)}.bar .sp{flex:1}kbd{font:600 11px system-ui;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px}
-nav{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-height:calc(100vh - 40px);overflow:auto;position:sticky;top:12px}
-.ch{border-bottom:1px solid var(--line)}.ch:last-child{border-bottom:0}
-.row{display:flex;gap:12px;align-items:flex-start;width:100%;padding:10px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;position:relative}
-.row:hover{background:var(--acc-lo)}.row.on{background:var(--acc-lo)}.row.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--acc)}
-.row img{width:88px;aspect-ratio:16/10;object-fit:cover;object-position:top;border-radius:7px;flex:none;border:1px solid var(--line)}
-.row b{display:block;font-size:14px;line-height:1.35}.row small{color:var(--mute);font-variant-numeric:tabular-nums}.row a{color:var(--mute);font-size:12px;text-decoration:none;word-break:break-all}
-.st{padding-left:24px}.st .row{padding:7px 14px;font-size:13.5px}.st .n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:600 11px system-ui;margin-top:1px}
-.st .row.on .n{box-shadow:0 0 0 3px var(--acc-lo)}footer{color:var(--mute);font-size:12px;text-align:center;padding:10px 0 30px}
+:root{color-scheme:light dark;--h:${H};--n:262;
+--bg:light-dark(oklch(98.6% .002 var(--n)),oklch(13.2% .004 var(--n)));--panel:light-dark(#fff,oklch(16.2% .005 var(--n)));--raise:light-dark(oklch(96.4% .003 var(--n)),oklch(20.4% .006 var(--n)));
+--line:light-dark(oklch(18% .01 var(--n) / .09),oklch(100% 0 0 / .075));--line-hi:light-dark(oklch(18% .01 var(--n) / .16),oklch(100% 0 0 / .13));
+--text:light-dark(oklch(19% .006 var(--n)),oklch(97% .002 var(--n)));--mute:light-dark(oklch(52% .008 var(--n)),oklch(66% .006 var(--n)));
+--ink:var(--text);--on-ink:light-dark(#fff,oklch(15% .005 var(--n)));
+--acc:light-dark(oklch(56% .14 var(--h)),oklch(74% .12 var(--h)));--acc-text:light-dark(oklch(50% .14 var(--h)),oklch(80% .1 var(--h)));--acc-lo:oklch(from var(--acc) l c h / .13);
+--sh:light-dark(oklch(20% .01 var(--n) / .1),oklch(0% 0 0 / .55))}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+header{max-width:1320px;margin:0 auto;padding:32px 24px 20px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{margin:0;font-size:24px;font-weight:650;letter-spacing:-.02em}header span{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+main{max-width:1320px;margin:0 auto;padding:0 24px 40px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+@media (max-width:920px){main{grid-template-columns:1fr}}
+.stage{position:sticky;top:16px}
+video{width:100%;display:block;border-radius:14px;background:#000;box-shadow:0 0 0 1px var(--line),0 2px 6px var(--sh),0 28px 64px -24px var(--sh)}
+.bar{display:flex;gap:6px;align-items:center;margin-top:12px;color:var(--mute);font-size:12.5px}.bar .sp{flex:1}
+button{font:inherit;color:inherit}
+.bar button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--raise);font-weight:500;cursor:pointer;transition:background-color .12s,border-color .12s}
+.bar button:hover{border-color:var(--line-hi);background:var(--panel)}.bar button:focus-visible,.row:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bar #next{border-color:transparent;background:var(--ink);color:var(--on-ink)}.bar #next:hover{opacity:.9}
+kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:4px;border:1px solid var(--line);background:var(--raise);font:500 11px/1 inherit}
+nav{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-height:calc(100vh - 32px);overflow:auto;position:sticky;top:16px;box-shadow:0 1px 2px var(--sh)}
+.ch{padding:6px;border-bottom:1px solid var(--line)}.ch:last-child{border-bottom:0}
+.row{display:flex;gap:12px;align-items:flex-start;width:100%;padding:8px;border:0;border-radius:10px;background:none;text-align:left;cursor:pointer;position:relative;transition:background-color .12s}
+.row:hover{background:var(--raise)}.row.on{background:var(--acc-lo)}
+.row img{width:92px;aspect-ratio:16/10;object-fit:cover;object-position:top;border-radius:7px;flex:none;box-shadow:0 0 0 1px var(--line)}
+.row b{display:block;font-size:13.5px;font-weight:600;line-height:1.35}.row small{color:var(--mute);font-variant-numeric:tabular-nums}.row.on small{color:var(--acc-text)}
+.row a{color:var(--mute);font-size:12px;text-decoration:none;word-break:break-all}.row a:hover{color:var(--text)}
+.st{padding:2px 0 2px 20px}.st .row{padding:6px 8px;font-size:13px}
+.st .n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line-hi);display:grid;place-items:center;font:600 11px/1 inherit;font-variant-numeric:tabular-nums;margin-top:-1px}
+.st .row.on .n{background:var(--acc);color:var(--on-ink);box-shadow:none}
+footer{color:var(--mute);font-size:12px;text-align:center;padding:8px 0 32px}
 </style></head><body>
 <header><h1>${escH(d.title)}</h1><span id="meta"></span></header>
 <main><div class="stage"><video id="v" controls playsinline preload="auto"></video>
-<div class="bar"><button id="prev" title="Previous step (←)">← Previous</button><button id="next" title="Next step (→)">Next →</button><span class="sp"></span><span><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> steps</span><button id="link" title="Copy a link to this moment">Copy link to here</button></div></div>
+<div class="bar"><button id="prev" title="Previous step (←)">Previous</button><button id="next" title="Next step (→)">Next step</button><span class="sp"></span><span><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> steps</span><button id="link" title="Copy a link to this moment">Copy link to here</button></div></div>
 <nav id="toc" aria-label="Contents"></nav></main>
 <footer>Made with Attention</footer>
 <script id="data" type="application/json">${json}</script>
