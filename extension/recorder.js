@@ -1,4 +1,4 @@
-import { $, $$, h, icon, keys, dialog, toast, clock } from './ui.js';
+import { $, $$, h, icon, keys, dialog, toast, clock, MOD } from './ui.js';
 import { cssColor, getUI } from './theme.js';
 import { initPalette, openPalette } from './palette.js';
 import { RecStore, pageName } from './db.js';
@@ -10,7 +10,7 @@ const host = u => { try { return new URL(u).host; } catch { return ''; } };
 const gUM = c => navigator.mediaDevices.getUserMedia(c);
 const { CORES, MEM, AUTOQ, QUAL, LAYOUTS } = Engine;
 const LAYOUT = { bubble: ['Bubble', 'circle-user-round'], side: ['Side by side', 'columns-2'], full: ['Camera only', 'square-user-round'] };
-const COLORS = ['#ff4565', '#ff9f0a', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#ffffff', '#1c1c1e'], PENS = [2, 4, 7, 11, 16];
+const COLORS = ['#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#0a84ff', '#f5f5f7', '#1c1c1e'], PENS = [2, 4, 7, 11, 16]; // Studio's annotation colours
 const WALLS = ['aurora', 'dusk', 'ocean', 'mountains', 'bokeh', 'silk', 'peach', 'forest'];
 // Saved recorder settings (chrome.storage.local `rs`; the popup shares sound, mic and cam).
 const C = { sound: true, devs: { mic: '', cam: '' }, bubble: { x: .12, y: .8, size: 'm' }, self: false, quality: 'auto', fps: 0, speed: 'off',
@@ -40,9 +40,12 @@ function paintSetup() {
   hw();
 }
 const hw = () => {
-  const q = C.quality === 'auto' ? AUTOQ : C.quality, fps = C.fps || QUAL[q].fps;
+  const q = C.quality === 'auto' ? AUTOQ : C.quality, fps = C.fps || QUAL[q].fps, sp = $('#spec');
   $('#hw').textContent = `Tuned for this computer: ${CORES} cores${MEM ? `, ${MEM} GB or more` : ''}. Auto picks ${AUTOQ} quality here. Hardware H.264 when available.`;
-  $('#spec').textContent = R.src === 'live' && R.W ? `${R.W} × ${R.H} · ${fps} fps · ${q[0].toUpperCase() + q.slice(1)} quality` : '';
+  sp.hidden = !(R.src === 'live' && R.W);
+  if (!sp.hidden) sp.replaceChildren(`${R.W} × ${R.H}`, h('b', {}, `${fps} fps`), h('b', {}, q[0].toUpperCase() + q.slice(1)));
+  const cap = R.speech === 'downloading' ? 'Downloading the speech model…' : R.speech === 'downloadable' ? 'Downloads Chrome’s speech model once' : 'On-device, from your microphone';
+  $('#capHint').textContent = R.mic ? cap : 'Turn on the microphone to use them';
 };
 function build() {
   $('#layout').append(...LAYOUTS.map(l => h('button', { dataset: { v: l } }, icon(LAYOUT[l][1]), LAYOUT[l][0])));
@@ -51,6 +54,7 @@ function build() {
   $('#colors').append(...COLORS.map(c => h('button', { dataset: { v: c }, style: `--c:${c}`, 'aria-label': c })));
   $('#pens').append(...PENS.map((w, i) => h('button', { dataset: { v: i }, 'aria-label': `Stroke ${w} px` }, h('i', { style: `--w:${w + 1}px` }))));
   $$('.keys').forEach(k => k.append(...keys('Alt', 'Shift', k.dataset.k)));
+  $('#find').dataset.keys = `${MOD} K`;
 }
 
 /* ---------- the one message in the preview ---------- */
@@ -242,6 +246,9 @@ async function devices() {
     const l = DEV.filter(d => d.kind === kind && d.deviceId && d.deviceId !== 'default');
     $(`#${k}Dev`).replaceChildren(h('option', { value: '' }, def), ...l.map((d, i) => h('option', { value: d.deviceId }, d.label || `${k === 'mic' ? 'Microphone' : 'Camera'} ${i + 1}`)));
     $(`#${k}Dev`).value = l.some(d => d.deviceId === C.devs[k]) ? C.devs[k] : '';
+    const none = !DEV.some(d => d.kind === kind); // nothing connected at all (labels and ids may be hidden until access is granted)
+    $(`#${k}Sec`).classList.toggle('none', none); $(`#${k}On`).disabled = none;
+    $(`#${k}Sub`).hidden = !none; $(`#${k}Sub`).textContent = `No ${k === 'mic' ? 'microphone' : 'camera'} connected`;
   }
 }
 navigator.mediaDevices.addEventListener('devicechange', devices);
@@ -322,14 +329,13 @@ $('#file').onchange = async e => {
 /* ---------- captions: only with Chrome's on-device speech recognition ---------- */
 async function speech() {
   const { speechState } = await import('./captions.js');
-  R.speech = await speechState(); $('#capRow').hidden = R.speech === 'unavailable';
-  $('#capHint').textContent = R.speech === 'available' ? 'On-device, from your microphone' : R.speech === 'downloading' ? 'Downloading the speech model…' : 'Downloads Chrome’s speech model once';
+  R.speech = await speechState(); $('#capRow').hidden = R.speech === 'unavailable'; hw();
 }
 $('#caps').onchange = async e => {
   R.captions = e.target.checked; chrome.storage.local.set({ captions: R.captions });
   if (!R.captions || R.speech !== 'downloadable') return;
   const { installSpeech } = await import('./captions.js');
-  $('#capHint').textContent = 'Downloading the speech model…';
+  R.speech = 'downloading'; hw();
   await installSpeech().catch(() => { }); speech();
 };
 
@@ -474,11 +480,11 @@ function showKeys() {
   build(); await load(); paintSetup(); recKeys();
   if (!R.tabId) R.tabId = (await chrome.tabs.query({})).filter(t => okUrl(t.url)).sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0]?.id || 0;
   if (R.tabId) { try { R.tab = tabInfo(await chrome.tabs.get(R.tabId)); } catch { R.tabId = 0; } }
-  paintSrc(); devices(); speech();
+  paintSrc(); speech(); await devices();
   if (C.bg === 'image') paintWalls();
   RecStore.recover().then(ids => ids.length && toast(`Recovered ${ids.length} unfinished recording${ids.length > 1 ? 's' : ''}. ${ids.length > 1 ? 'They are' : 'It is'} in Recordings.`, { ms: 6000 }));
   if (H.get('why')) toast(`One-click recording couldn’t start here (${H.get('why')}). Set it up and record from this page.`, { tone: 'err', ms: 7000 });
-  if (C.mic) setMic(true); if (C.cam) setCam(true);
+  if (C.mic && !$('#micOn').disabled) setMic(true); if (C.cam && !$('#camOn').disabled) setCam(true);
   if (R.mode === 'screen') srcState('none');
   else { await acquire(); if (R.mode === 'area' && R.src === 'live' && H.get('auto') !== '1') pickArea(); }
   if (H.get('auto') === '1' && (R.mode !== 'screen' || navigator.userActivation.isActive)) startRecord();
@@ -486,8 +492,8 @@ function showKeys() {
 
 initPalette({
   actions: () => [
-    { id: 'recorder-go', title: R.state === 'idle' ? 'Start recording' : 'Stop recording', group: 'Recorder', icon: R.state === 'idle' ? 'record' : 'stop', kw: 'start stop record', run: recordOrStop },
-    { id: 'recorder-layout', title: `Camera layout: ${LAYOUT[nextLayout()][0]}`, group: 'Recorder', icon: 'panel', kw: 'camera bubble side full', hidden: !R.cam, run: () => setLayout(nextLayout()) },
+    { id: 'recorder-go', title: R.state === 'idle' ? 'Start recording' : 'Stop recording', group: 'Recorder', icon: R.state === 'idle' ? 'circle' : 'square', kw: 'start stop record', run: recordOrStop },
+    { id: 'recorder-layout', title: `Camera layout: ${LAYOUT[nextLayout()][0]}`, group: 'Recorder', icon: 'layout-template', kw: 'camera bubble side full', hidden: !R.cam, run: () => setLayout(nextLayout()) },
     { id: 'recorder-keys', title: 'Recorder shortcuts', group: 'Recorder', icon: 'keyboard', kw: 'keys help', run: showKeys },
   ],
 });

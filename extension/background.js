@@ -887,7 +887,7 @@ async function setRecState(st) {
   if (st) {
     await chrome.storage.session.set({ recState: st });
     chrome.action.setBadgeText({ text: st.s === 'paused' ? 'II' : (st.s === 'stopping' || st.s === 'starting') ? '…' : clock(st.acc + (Date.now() - st.t0) / 1000) });
-    chrome.action.setBadgeBackgroundColor({ color: st.s === 'paused' ? '#E0A800' : '#EF476F' });
+    chrome.action.setBadgeBackgroundColor({ color: st.s === 'paused' ? '#CE871B' : '#F53D3D' }); // --warn and --rec
     chrome.action.setTitle({ title: `Attention · ${st.s === 'paused' ? 'paused' : st.s === 'recording' ? 'recording' : st.s}` });
   } else { await chrome.storage.session.remove('recState'); chrome.action.setBadgeText({ text: '' }); chrome.action.setTitle({ title: 'Attention' }); }
 }
@@ -900,7 +900,7 @@ function recTick(m) {
 }
 async function pushTools(tabId, extra = {}) {
   const { rs = {}, privacy = false } = await chrome.storage.local.get(['rs', 'privacy']);
-  await chrome.tabs.sendMessage(tabId, { type: 'tools-config', cfg: { color: rs.color || '#ff4565', size: rs.pen ?? 1, speed: rs.speed || 'off', privacy: !!privacy, ...extra } }).catch(() => { });
+  await chrome.tabs.sendMessage(tabId, { type: 'tools-config', cfg: { color: rs.color || '#ff453a', size: rs.pen ?? 1, speed: rs.speed || 'off', privacy: !!privacy, ...extra } }).catch(() => { });
 }
 chrome.tabs.onUpdated.addListener(async (id, ch) => {
   if (ch.status !== 'complete') return;
@@ -930,11 +930,12 @@ async function quickRecord(o) {
   try {
     tab = await chrome.tabs.get(o.tabId);
     if (!okUrl(tab.url)) throw new Error('This page can’t be recorded');
-    const { rs = {}, privacy = false } = await chrome.storage.local.get(['rs', 'privacy']);
+    const { rs = {}, privacy = false, captions, camImage = '' } = await chrome.storage.local.get(['rs', 'privacy', 'captions', 'camImage']);
     await setRecState({ s: 'starting', t0: Date.now(), acc: 0, tabId: tab.id, host: 'offscreen' });
     await ensureOffscreen(); // the stream id must be made after the offscreen page exists, or Chrome can't hand it over
     let sid = ''; try { sid = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id }); } catch (e) { if (!o.sid) throw e; sid = o.sid; }
-    const r = await toOff({ type: 'off-acquire', sid, sound: o.sound !== false, mic: !!o.mic, cam: !!o.cam, devs: rs.devs || {} });
+    const camera = { layout: rs.layout || 'bubble', bg: rs.bg || 'none', wall: rs.wall || 'aurora', img: rs.wall === 'custom' ? camImage : '' };
+    const r = await toOff({ type: 'off-acquire', sid, sound: o.sound !== false, mic: !!o.mic, cam: !!o.cam, devs: rs.devs || {}, camera });
     if (!r || r.error) throw new Error((r && r.error) || 'The recorder did not respond');
     acquired = true;
     await chrome.windows.update(tab.windowId, { focused: true }); await chrome.tabs.update(tab.id, { active: true });
@@ -943,9 +944,8 @@ async function quickRecord(o) {
     await inject(tab.id); await pushTools(tab.id, { privacy: !!privacy });
     const go = await run(tab.id, () => window.__srTools ? window.__srTools.countdown(3) : true);
     if (!go) throw 'cancel';
-    const { save = {} } = await chrome.storage.local.get('save');
     const s = await toOff({ type: 'off-start', tabId: tab.id, area, bubble: rs.bubble, quality: rs.quality || 'auto', fps: rs.fps || 0, page: { url: tab.url, title: tab.title }, mode: o.mode,
-      name: makeName(save.pattern, { url: tab.url, title: tab.title, kind: 'Recording' }) });
+      name: pageName(tab.title, tab.url), camera: { layout: camera.layout, bg: camera.bg }, captions: captions !== false });
     if (!s || s.error) throw new Error((s && s.error) || 'Recording did not start');
     await pushTools(tab.id, { log: true });
   } catch (e) {
