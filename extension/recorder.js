@@ -399,7 +399,7 @@ function setState(s) {
   }
   const rec = $('#rec');
   rec.disabled = s === 'starting' || s === 'stopping';
-  rec.classList.toggle('on', on); $('#recLab').textContent = s === 'stopping' ? 'Saving…' : s === 'countdown' ? 'Cancel' : on ? 'Stop recording' : 'Record';
+  rec.classList.toggle('on', on); rec.classList.toggle('rec', s !== 'countdown'); $('#recLab').textContent = s === 'stopping' ? 'Saving…' : s === 'countdown' ? 'Cancel' : on ? 'Stop recording' : 'Record';
   if (s === 'stopping') note('saving');
   layoutPreview(); paintSetup();
 }

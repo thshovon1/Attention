@@ -47,6 +47,8 @@ R.plainBefore = !(await page.evaluate(fx));
 await page.click('#layout [data-v=side]');
 await page.click('#bg [data-v=blur]');
 R.effectOn = await until(fx);
+R.fxInfo = await page.evaluate(() => { const t = document.querySelector('#cv').srcObject?.getVideoTracks()[0];
+  return { kind: t?.constructor.name, label: t?.label, settings: t?.getSettings(), msg: document.querySelector('#camMsg').textContent, bg: document.querySelector('#bg [aria-pressed=true]')?.dataset.v }; });
 R.effectReady = R.effectOn && await until(() => document.querySelector('.thumb .spin').hidden && document.querySelector('#camMsg').hidden, 20000); // MediaPipe loaded and running
 
 /* ---------- engine: camera with blur, captions, layouts, pause ---------- */

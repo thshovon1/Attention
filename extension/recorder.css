@@ -128,10 +128,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:0}
 .hw{color:var(--mute);font-size:12px}
 .setup footer{padding:14px 16px 16px;border-top:1px solid var(--line)}
 #rec{position:relative;gap:10px;height:44px;font-weight:600}
+#rec:not(.rec) .dot{display:none}
 #rec .dot{width:10px;height:10px;border-radius:50%;background:currentColor;transition:border-radius var(--d-2) var(--ease)}
 #rec.on .dot{border-radius:2px}
 #rec .rk{position:absolute;right:12px;display:flex;gap:3px}
-#rec kbd{background:oklch(100% 0 0 / .18);border-color:transparent;box-shadow:none;color:inherit}
+#rec.rec kbd{background:oklch(100% 0 0 / .18);border-color:transparent;box-shadow:none;color:inherit}
 
 /* dialogs: tab chooser and shortcuts */
 .tabs{display:grid;gap:2px;max-height:min(420px,56vh);margin:0 -10px;overflow-y:auto}
