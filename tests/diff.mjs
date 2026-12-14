@@ -5,7 +5,7 @@ const [, , ext, shots] = process.argv;
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1000,700'] });
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
 const id = sw.url().split('/')[2], page = ctx.pages()[0], errs = [], R = {};
-page.on('pageerror', e => errs.push(e.message));
+page.on('pageerror', e => errs.push(`${page.url().split('/').pop()}: ${e.message} @ ${(e.stack || '').split('\n').slice(1, 4).join(' ')}`));
 const rects = {};
 for (const v of [1, 2]) {
   await page.goto(`http://127.0.0.1:8765/diff.html?v=${v}`); await page.bringToFront(); await page.waitForTimeout(300);

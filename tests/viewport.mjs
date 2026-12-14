@@ -6,7 +6,7 @@ const ctx = await chromium.launchPersistentContext('', { headless: true, channel
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1400,900'] });
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
 const id = sw.url().split('/')[2], page = ctx.pages()[0] || await ctx.newPage(), errs = [], R = {};
-page.on('pageerror', e => errs.push(e.message)); page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && errs.push(m.text()));
+page.on('pageerror', e => errs.push(`${page.url().split('/').pop()}: ${e.message} @ ${(e.stack || '').split('\n').slice(1, 4).join(' ')}`)); page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && errs.push(m.text()));
 const cap = async (url, mode) => { await page.goto(url); await page.bringToFront(); await page.waitForTimeout(300); const n0 = await sw.evaluate(async () => (await DB.all()).length);
   await sw.evaluate(m => go(m), mode); for (let i = 0; i < 200 && (await sw.evaluate(async () => (await DB.all()).length)) <= n0; i++) await page.waitForTimeout(200); await page.waitForTimeout(1200); };
 await cap('http://127.0.0.1:8765/long.html?n=10', 'visible');

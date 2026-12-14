@@ -6,7 +6,9 @@ const ctx = await chromium.launchPersistentContext('', { headless: true, channel
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
 const id = new URL(sw.url()).host, errs = [];
 const page = ctx.pages()[0];
-page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(`[${m.type()}] ${page.url().split('/').pop()}: ${m.text()}`); });
+// Chrome itself warns when its on-device model service isn't running (headless CI); the pages handle that state.
+const benign = /Unable to create a text session because the service is not running/;
+page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !benign.test(m.text())) errs.push(`[${m.type()}] ${page.url().split('/').pop()}: ${m.text()}`); });
 page.on('pageerror', e => errs.push(`[pageerror] ${page.url().split('/').pop()}: ${e.message}`));
 // a sample screenshot so Studio and the popup have content
 await page.goto('http://127.0.0.1:8765/sticky.html'); await page.bringToFront(); await page.waitForTimeout(300);

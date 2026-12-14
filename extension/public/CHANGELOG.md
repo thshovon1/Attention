@@ -1,3 +1,25 @@
+# Attention 2.0.0
+
+## A new look
+- **New icon and interface.** A monogram icon, and one calm design across every page: obsidian dark and clean paper light, frosted glass for floating panels, black or white main buttons, and a single cool accent (Glacier) for focus and selection.
+- **Library.** Screenshots and recordings in one place, grouped by day, with search (including text inside screenshots), filters, grid and list views, and bulk download, pin and delete.
+- **Welcome and Help** pages rebuilt, with a "What's new" section.
+
+## Capture
+- **Your capture style.** New screenshots copy to the clipboard with your saved style: rounded corners and no padding by default, with transparent corners and the picture's own size. Change corners, padding, background and shadow in Settings, use "Original pixels" to turn it off, or save any shot's look from Studio with "Use as my capture style".
+- **Popup** rebuilt: Visible area, Full page and Select area in one row with their shortcuts, Element, Responsive and All tabs below, delay and privacy options, and your recent captures. It never scrolls.
+- **Area and element pickers** restyled, and the capture card rebuilt with Annotate as the main action.
+
+## Studio
+- Rebuilt editor: a tool dock on the canvas, a screenshots sidebar with multi-select and Combine, zoom controls and minimap, and panels for Style, Annotate, Crop, Colours, Text and Layers. New tools: Callout, Pixelate and Emoji.
+
+## Recorder and video editor
+- **Recorder:** a calm setup screen with a live preview, camera layouts and background blur, microphone level, and every state designed (countdown, recording, paused, saving). While recording, a glass control pill.
+- **Video editor:** a timeline with lanes, zoom and snapping, J/K/L playback, an export sheet with progress and a working Cancel, vertical 9:16 export, and on-device captions where Chrome supports them.
+
+## Settings
+- Rebuilt as a preferences page with sections for Appearance, Capture style, Capture, Saving, Shortcuts, On-device AI, Captions, Storage and Privacy.
+
 # Attention 1.5.0
 
 ## Studio
