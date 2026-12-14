@@ -66,6 +66,7 @@
   --dot:         light-dark(oklch(18% .01 var(--n) / .11), oklch(100% 0 0 / .06));
   --canvas-ring: light-dark(oklch(18% .01 var(--n) / .12), oklch(100% 0 0 / .1));
   --scrim:       light-dark(oklch(18% .01 var(--n) / .3), oklch(4% .003 var(--n) / .7));
+  --media-scrim: oklch(16% .005 var(--n) / .62); /* dark glass over pictures and video, the same in both themes */
   --inverse:     light-dark(oklch(19% .006 var(--n)), oklch(96% .002 var(--n)));
   --on-inverse:  light-dark(oklch(97% .002 var(--n)), oklch(17% .005 var(--n)));
 

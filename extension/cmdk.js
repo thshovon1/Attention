@@ -88,7 +88,7 @@ const recent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY))
 const remember = id => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recent().filter(x => x !== id)].slice(0, 6))); } catch { } };
 
 function build() {
-  input = h('input', { type: 'text', placeholder: 'Search commands, captures and settings…', autocomplete: 'off', role: 'combobox',
+  input = h('input', { type: 'text', placeholder: IN_POPUP ? 'Search commands…' : 'Search commands, captures and settings…', // the popup is 360 px wide autocomplete: 'off', role: 'combobox',
     'aria-controls': 'cmdk-list', 'aria-expanded': 'true', 'aria-label': 'Command', oninput: () => { state.sel = 0; render(); } });
   input.spellcheck = false;
   list = h('div', { class: 'cmdk-list', id: 'cmdk-list', role: 'listbox' });

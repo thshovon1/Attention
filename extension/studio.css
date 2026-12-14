@@ -31,13 +31,13 @@ main{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;min-height:
 .shot .meta small{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:11.5px}
 .shot .meta small .i{width:11px;height:11px}
 .tick{position:absolute;left:6px;top:6px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;color:transparent;opacity:0;
-  background:oklch(16% .005 262 / .35);box-shadow:inset 0 0 0 1.5px oklch(100% 0 0 / .85);backdrop-filter:blur(8px);transition:opacity var(--d-1)}
+  background:oklch(from var(--media-scrim) l c h / .35);box-shadow:inset 0 0 0 1.5px oklch(100% 0 0 / .85);backdrop-filter:blur(8px);transition:opacity var(--d-1)}
 .tick .i{width:12px;height:12px;stroke-width:3}
 .shot:hover .tick{opacity:1}
 .shot.picked .tick{opacity:1;background:var(--acc);box-shadow:none;color:var(--on-acc)}
-.shot .more{position:absolute;right:12px;top:12px;opacity:0;border:0;color:#fff;background:oklch(16% .005 262 / .58);backdrop-filter:blur(12px);
+.shot .more{position:absolute;right:12px;top:12px;opacity:0;border:0;color:#fff;background:var(--media-scrim);backdrop-filter:blur(12px);
   box-shadow:inset 0 0 0 1px oklch(100% 0 0 / .14);transition:opacity var(--d-1)}
-.shot .more:hover{background:oklch(16% .005 262 / .75)}
+.shot .more:hover{background:oklch(from var(--media-scrim) l c h / .78)}
 .shot:hover .more,.shot .more[aria-expanded=true]{opacity:1}
 #side>footer{display:grid;gap:8px;padding:10px 12px 12px;border-top:1px solid var(--line);flex:none}
 #combine{display:flex;align-items:center;gap:4px;font-size:12.5px;font-weight:500}

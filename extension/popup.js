@@ -129,9 +129,9 @@ initPalette({
       cap('responsive', 'Capture on phone, tablet and desktop', 'monitor-smartphone', 'responsive mobile device sizes breakpoints'),
       cap('tabs', 'Capture all tabs in this window', 'square-stack', 'every'),
       rec('tab', 'Record this tab', 'app-window', 'with sound'), rec('screen', 'Record the screen or a window', 'monitor', 'desktop'), rec('area', 'Record part of this tab', 'square-dashed', 'area region'),
-      { id: 'priv', title: privacy ? 'Stop hiding private info' : 'Hide private info', sub: 'Blur emails, card numbers, keys and passwords', group: 'Capture', icon: 'eye-off', kw: 'privacy blur redact',
+      { id: 'priv', title: privacy ? 'Stop hiding private info' : 'Hide private info', sub: 'Blur emails, card numbers, keys and passwords', group: 'Options', icon: 'eye-off', kw: 'privacy blur redact',
         run: () => setPrivacy(!privacy) },
-      ...[0, 3, 5, 10].map(d => ({ id: 'delay-' + d, title: d ? `Capture delay: ${d} seconds` : 'Capture delay: off', group: 'Capture', icon: 'timer', kw: 'timer wait countdown', hidden: delay === d, run: () => setDelay(d) })),
+      ...[0, 3, 5, 10].map(d => ({ id: 'delay-' + d, title: d ? `Capture delay: ${d} seconds` : 'Capture delay: off', group: 'Options', icon: 'timer', kw: 'timer wait countdown', hidden: delay === d, run: () => setDelay(d) })),
     ];
   },
 });

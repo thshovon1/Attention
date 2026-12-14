@@ -68,7 +68,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;padding:4px 16px 14p
 .fig:hover .pic{transform:translateY(-1px)}.fig:hover .pic::after{box-shadow:inset 0 0 0 1px var(--line-hi)}
 .fig:focus-visible{outline:0}.fig:focus-visible .pic::after{box-shadow:inset 0 0 0 2px var(--acc)}
 .dur{position:absolute;right:4px;bottom:4px;display:inline-flex;align-items:center;gap:3px;height:16px;padding:0 5px;border-radius:var(--r-full);
-  background:oklch(16% .005 262 / .62);color:#fff;backdrop-filter:blur(10px);font:600 10px/1 var(--font)}
+  background:var(--media-scrim);color:#fff;backdrop-filter:blur(10px);font:600 10px/1 var(--font)}
 .dur .i{width:9px;height:9px;fill:currentColor;stroke:none}
 .cap{display:block;margin-top:6px;font-size:11.5px;font-weight:500;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* the banner, the note and Same area again each take room; with any two of them the strip steps aside so nothing scrolls */
