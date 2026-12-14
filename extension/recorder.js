@@ -37,9 +37,10 @@ function paintSetup() {
   $('#caps').checked = R.captions; $('#self').checked = C.self; $('#self').disabled = R.mode !== 'screen'; $('#priv').checked = R.privacy; $('#fps').value = C.fps;
   $$('#colors button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === C.color)); $$('#pens button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === C.pen));
   $$('#walls button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === C.wall));
-  hw();
+  hints();
 }
-const hw = () => {
+// The lines that follow from the settings: the spec under the preview, the hardware note and the captions hint.
+const hints = () => {
   const q = C.quality === 'auto' ? AUTOQ : C.quality, fps = C.fps || QUAL[q].fps, sp = $('#spec');
   $('#hw').textContent = `Tuned for this computer: ${CORES} cores${MEM ? `, ${MEM} GB or more` : ''}. Auto picks ${AUTOQ} quality here. Hardware H.264 when available.`;
   sp.hidden = !(R.src === 'live' && R.W);
@@ -84,7 +85,7 @@ function paintSrc() {
   $('#fav').hidden = sc || !t?.fav; if (!sc && t?.fav) $('#fav').src = t.fav;
   $('#src .ico use').setAttribute('href', `/icons.svg#${sc ? 'monitor' : 'app-window'}`);
   $('#change').textContent = sc ? (on ? 'Change' : 'Choose') : R.mode === 'area' ? 'Select area' : 'Change';
-  $('#retab').hidden = R.mode !== 'area'; hw();
+  $('#retab').hidden = R.mode !== 'area'; hints();
 }
 
 /* ---------- preview: the source and the camera, placed exactly as they will be recorded ---------- */
@@ -333,13 +334,13 @@ $('#file').onchange = async e => {
 /* ---------- captions: only with Chrome's on-device speech recognition ---------- */
 async function speech() {
   const { speechState } = await import('./captions.js');
-  R.speech = await speechState(); $('#capRow').hidden = R.speech === 'unavailable'; hw();
+  R.speech = await speechState(); $('#capRow').hidden = R.speech === 'unavailable'; hints();
 }
 $('#caps').onchange = async e => {
   R.captions = e.target.checked; chrome.storage.local.set({ captions: R.captions });
   if (!R.captions || R.speech !== 'downloadable') return;
   const { installSpeech } = await import('./captions.js');
-  R.speech = 'downloading'; hw();
+  R.speech = 'downloading'; hints();
   await installSpeech().catch(() => { }); speech();
 };
 
@@ -439,7 +440,7 @@ $('#size').onclick = e => { const b = e.target.closest('button'); if (b) { C.bub
 $('#bg').onclick = e => { const b = e.target.closest('button'); if (!b) return; C.bg = b.dataset.v; save(); paintSetup(); if (C.bg === 'image') paintWalls(); camFx(); };
 $('#sound').onchange = e => { C.sound = e.target.checked; save(); if (R.via === 'tab' && R.state === 'idle') acquire(); };
 $('#quality').onclick = e => { const b = e.target.closest('button'); if (b) { C.quality = b.dataset.v; save(); paintSetup(); } };
-$('#fps').onchange = e => { C.fps = +e.target.value; save(); hw(); };
+$('#fps').onchange = e => { C.fps = +e.target.value; save(); hints(); };
 $('#speed').onclick = e => { const b = e.target.closest('button'); if (b) { C.speed = b.dataset.v; save(); paintSetup(); pushCfg(); } };
 $('#colors').onclick = e => { const b = e.target.closest('button'); if (b) { C.color = b.dataset.v; save(); paintSetup(); pushCfg(); } };
 $('#pens').onclick = e => { const b = e.target.closest('button'); if (b) { C.pen = +b.dataset.v; save(); paintSetup(); pushCfg(); } };
