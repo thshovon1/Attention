@@ -4,8 +4,8 @@
 // Usage: node tests/rec.mjs <extension-dir>   (needs tests/server.py on :8765). Uses Chromium's fake camera and microphone.
 import { chromium } from './pw.mjs';
 const [, , ext] = process.argv;
-const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null,
-  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1440,900', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
+const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null, permissions: ['camera', 'microphone'],
+  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1440,900', '--use-fake-device-for-media-stream',
     '--auto-select-tab-capture-source-by-title=Element'] }); // Chrome's own tab picker answers with the “Element” tab
 // On-device speech recognition stand-in: says a numbered phrase every 0.6 s while started, and records how it was asked to run.
 await ctx.addInitScript(() => {
@@ -36,18 +36,18 @@ const id = sw.url().split('/')[2], base = `chrome-extension://${id}/`, page = ct
 page.on('pageerror', e => /recorder\.html/.test(page.url()) && errs.push(e.message)); // the editor it opens at the end is tested elsewhere
 const wait = ms => page.waitForTimeout(ms);
 const until = async (fn, ms = 8000) => { for (const t = Date.now() + ms; Date.now() < t; await wait(100)) if (await page.evaluate(fn)) return true; return false; };
-const mp = async () => page.workers().some(w => /camfx/.test(w.url())); // the effect's MediaPipe worker
+const fx = () => page.evaluate(() => document.querySelector('#cv').srcObject?.getVideoTracks()[0] instanceof MediaStreamTrackGenerator); // the effect's output
 
 /* ---------- setup on the recorder page ---------- */
 await page.goto(base + 'recorder.html'); await wait(900);
 R.captionsOffered = await page.isVisible('#capRow');
 await page.click('#micSec .toggle'); R.micOn = await until(() => document.querySelector('#micSec').classList.contains('on') && !!document.querySelector('#micDev').options.length);
 await page.click('#camSec .toggle'); R.camOn = await until(() => document.querySelector('#camSec').classList.contains('on') && document.querySelector('#ct').videoWidth > 0);
-R.noMediaPipeYet = !(await mp());
+R.plainBefore = !(await fx());
 await page.click('#layout [data-v=side]');
 await page.click('#bg [data-v=blur]');
 R.effectReady = await until(() => document.querySelector('.thumb .spin').hidden && document.querySelector('#camMsg').hidden, 20000);
-R.mediaPipeLoaded = await mp();
+R.effectOn = await fx();
 
 /* ---------- engine: camera with blur, captions, layouts, pause ---------- */
 Object.assign(R, await page.evaluate(async () => {
@@ -105,7 +105,7 @@ if (R.tabLive) {
   }
 }
 await ctx.close();
-const need = ['captionsOffered', 'micOn', 'camOn', 'noMediaPipeYet', 'effectReady', 'mediaPipeLoaded', 'framesKept', 'cameraStored', 'layoutsLogged', 'captioned', 'pauseResumes',
+const need = ['captionsOffered', 'micOn', 'camOn', 'plainBefore', 'effectReady', 'effectOn', 'framesKept', 'cameraStored', 'layoutsLogged', 'captioned', 'pauseResumes',
   ...R.tabLive ? ['countdown', 'recording', 'pausedUi', 'layoutKey', 'toEditor', 'named'] : []];
 const failed = need.filter(k => !R[k]), ok = !failed.length && !errs.length;
 console.log(JSON.stringify({ ...R, transcript: tx.slice(0, 2), errs, failed, ok }, null, 1)); process.exit(ok ? 0 : 1);

@@ -5,8 +5,8 @@ import fs from 'fs';
 const [, , ext, out = '/tmp/shots'] = process.argv; fs.mkdirSync(out, { recursive: true });
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', viewport: null,
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1440,900', '--force-device-scale-factor=1',
-    '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--auto-select-tab-capture-source-by-title=Element'],
-  permissions: ['clipboard-read', 'clipboard-write'] });
+    '--use-fake-device-for-media-stream', '--auto-select-tab-capture-source-by-title=Element'],
+  permissions: ['clipboard-read', 'clipboard-write', 'camera', 'microphone'] });
 let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
 const id = sw.url().split('/')[2], base = `chrome-extension://${id}/`, log = [];
 const page = ctx.pages()[0] || await ctx.newPage();

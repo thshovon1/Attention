@@ -43,8 +43,8 @@ const hw = () => {
   const q = C.quality === 'auto' ? AUTOQ : C.quality, fps = C.fps || QUAL[q].fps, sp = $('#spec');
   $('#hw').textContent = `Tuned for this computer: ${CORES} cores${MEM ? `, ${MEM} GB or more` : ''}. Auto picks ${AUTOQ} quality here. Hardware H.264 when available.`;
   sp.hidden = !(R.src === 'live' && R.W);
-  if (!sp.hidden) sp.replaceChildren(`${R.W} × ${R.H}`, h('b', {}, `${fps} fps`), h('b', {}, q[0].toUpperCase() + q.slice(1)));
-  const cap = R.speech === 'downloading' ? 'Downloading the speech model…' : R.speech === 'downloadable' ? 'Downloads Chrome’s speech model once' : 'On-device, from your microphone';
+  if (!sp.hidden) sp.replaceChildren(`${R.W} × ${R.H}`, h('b', {}, `${fps} fps · ${q[0].toUpperCase() + q.slice(1)}`));
+  const cap = R.speech === 'downloading' ? 'Downloading the speech model…' : R.speech === 'downloadable' ? 'Needs a one-time download' : 'On-device, from your microphone';
   $('#capHint').textContent = R.mic ? cap : 'Turn on the microphone to use them';
 };
 function build() {
