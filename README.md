@@ -128,8 +128,8 @@ The [changelog](extension/public/CHANGELOG.md) has every detail.
 
 5.0.0 is a **release candidate**.
 
-- **Tested:** 69 of 70 test suites pass, more than half of them in a real browser. All data is made up. A profile filled by 4.0 upgraded without losing anything.
-- **Known fault:** the last suite fails some of the time. If a microphone only starts to deliver sound after the recording has begun, its track can be up to about 40 ms out of step. A microphone that is already on isn't affected.
+- **Tested:** 69 of 70 test suites pass, more than half of them in a real browser: Chrome 153 and 159 on Linux, with made-up data. A profile filled by 4.0 upgraded without losing anything. [See the test runs](https://github.com/thshovon1/Attention/actions).
+- **Known fault:** the last suite, for recorded sound, fails some of the time. If a microphone only starts to deliver sound after the recording has begun, its track can be up to about 40 ms out of step. A microphone that is already on isn't affected.
 - **Not tested yet:** real microphones, cameras and whole screens, and Windows.
 
 If something looks wrong on your computer, please [open an issue](https://github.com/thshovon1/Attention/issues).
