@@ -24,8 +24,9 @@ jobs:
       - run: pip install pillow
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm ci
-      - name: Playwright and Chromium
-        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      # One command for both: a second "npm install --no-save" would remove what the first one added.
+      - name: Test tools and Chromium
+        run: npm install --no-save playwright@1.63.0 @napi-rs/canvas@0.1.100 && npx playwright install --with-deps chromium
       - name: Build
         run: npm run build:offline
       - name: Logic tests

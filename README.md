@@ -1,135 +1,139 @@
-# Attention 5.0.0
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.webp">
+    <img src="docs/images/banner-light.webp" alt="Attention 5. Capture it once, tell it six ways. Story Studio with a report being explained, a styled screenshot and a vertical video." width="100%">
+  </picture>
+</p>
 
-A Chrome extension to capture, record and polish your screen.
+<p align="center">
+  <a href="#whats-new-in-5"><b>What's new</b></a> &nbsp;·&nbsp;
+  <a href="#40-and-50-side-by-side"><b>4.0 and 5.0 side by side</b></a> &nbsp;·&nbsp;
+  <a href="#speed"><b>Speed</b></a> &nbsp;·&nbsp;
+  <a href="#try-it"><b>Try it</b></a> &nbsp;·&nbsp;
+  <a href="docs/COMPARE.md"><b>Full comparison</b></a>
+</p>
 
-## Try the 5.0 test build
+Attention is a Chrome extension that takes screenshots, records your screen and polishes both. Version 5 adds the step after that: put your captures in order, say what matters, and get a video, a vertical clip, a guide, a walkthrough, pictures and a cover from the same story.
 
-Use Chrome 135 or newer. Extract the extension ZIP, go to `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select the directory containing `manifest.json`.
+Everything happens on your computer. There is no account, no upload and no tracking.
 
-Test in a separate Chrome profile first. Export important captures before upgrading and do not uninstall the existing copy: uninstalling deletes its data. Attention 5 moves the local database `snapreel` from version 4 to 5 when it first opens. Attention 4 cannot open it afterwards, so the way back is a copy of the Chrome profile made before the upgrade together with the 4.0 build.
+## See it move
 
-Open **Projects** to create a workspace, add existing captures and set a shared kit. Backups contain the editable originals and are unencrypted. Restore trusted .attention files only. Restore creates new copies and disables live page refresh links. An unfinished video export can be picked up for 24 hours. It carries on after the last finished part when the recording, edit and sound are unchanged, and otherwise starts from the beginning.
+<img src="docs/images/demo.webp" alt="The same story as a wide video and as a vertical video, playing next to each other. A pointer opens the export menu and sends a report." width="100%">
 
-To regenerate the supplied build from this source archive, use Node 22.13 or newer in the project directory. No dependency installation is needed for this path.
+<p align="center"><sub>Two files from one export, playing side by side. Attention made both. Every company and person in these pictures is made up.</sub></p>
 
-```sh
-node scripts/offline.mjs
-node --experimental-vm-modules tests/package3.mjs
-```
+## What's new in 5
 
-Load the resulting `dist/` folder. This build uses native ES modules and verifies the bundled camera worker and MediaPipe runtime from the supplied Attention 2.0.0 package. To rebuild the camera worker from source, use the Vite workflow below.
+### One story, six files
 
-See [the changelog](extension/public/CHANGELOG.md) for features and camera and export limitations. Keep the export tab open until downloads finish.
+<img src="docs/images/one-story-six-files.webp" alt="Six finished files from one story: tutorial video, vertical demo, illustrated guide, interactive walkthrough, promotional screenshots and a cover." width="100%">
 
-## Verification
+Story Studio puts recordings, screenshots and title cards on one timeline. Stop the video for a moment, circle what matters and write one sentence. That sentence appears in the video, the guide and the walkthrough. Change it later, and Attention tells you which files are out of date.
 
-Use Node 22.13 or newer, Bash, Python 3, FFmpeg and the optional Node package `@napi-rs/canvas` for the full offline regression suite.
+### Six collections
 
-```sh
-bash tests/offline4.sh
-```
+<img src="docs/images/collections.webp" alt="Six screenshots, each in another collection: Eclipse, Prism, Glacier, Atelier, Blueprint and Gallery." width="100%">
 
-These checks exercise rendering and application logic with simulated browser APIs. The browser suites load the built extension into temporary Chromium profiles. Install Playwright with its matching Chromium first:
+One click gives a screenshot light, depth and a backdrop. Your marks stay editable, even on a tilted picture.
 
-```sh
-node tests/all5.mjs dist
-```
+### Pages change. Your screenshots can follow.
 
-`node tests/all4.mjs dist` runs the browser checks that came with 4.0. Five of them are known to end differently, three of those on an untouched 4.0 as well. The top of `tests/all4.mjs` says why. Before distributing this build, check the popup and keyboard shortcuts, upgrade a test Library, capture a dynamic page, record with a real camera and microphone, check synchronized MP4 and WebM playback, and run the Chromium performance suite.
+<img src="docs/images/review-an-update.webp" alt="The review window: the new picture with changed areas outlined, and a list of marks that moved or need a decision." width="100%">
 
-## Develop with Vite
+Update a screenshot from its page and Attention looks for the new place of every arrow, box and cover. You see before and after. Whatever it can't place for certain, it asks you about first.
+
+### More to discover
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/first-cut.webp" alt="Story Studio with a suggested zoom"><br><b>Suggest first cut</b><br>Finds clicks, spoken steps and quiet moments, then proposes zooms and cuts. Play each one before you accept it.</td>
+<td width="50%" valign="top"><img src="docs/images/compare-versions.webp" alt="Two versions of a story next to each other"><br><b>Versions and branches</b><br>Save a version, try something else on a branch, and compare the two side by side.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/images/check-before-sharing.webp" alt="A list with an email address and a card number that were found"><br><b>Check before sharing</b><br>Lists email addresses, card numbers and other details it could read. One click covers them for good.</td>
+<td valign="top"><img src="docs/images/editor-dark.webp" alt="The video editor in the dark theme"><br><b>Sound you can shape</b><br>Microphone, tab sound and music stay on separate tracks, and music gets quieter while you speak.</td>
+</tr>
+</table>
+
+## 4.0 and 5.0 side by side
+
+The same capture and the same title, in both versions:
+
+<img src="docs/images/studio-4-and-5.webp" alt="Studio in 4.0 with smart composition, and in 5.0 with the Eclipse collection." width="100%">
+
+<img src="docs/images/editor-4-and-5.webp" alt="The video editor in 4.0 and in 5.0." width="100%">
+
+| | 4.0 | 5.0 |
+|---|---|---|
+| **From captures to a result** | One export per capture | One story, up to six files |
+| **Projects** | Share one edit of each capture | Each has its own edits, versions and branches |
+| **Updating a screenshot** | Replaces the picture at once | Shows before and after, and moves your marks |
+| **First edit of a recording** | You find the moments | Attention suggests them, you decide |
+| **Looks** | Backgrounds and smart composition | Also six collections and five arrangements |
+| **Motion** | Zooms and focus paths | Also three styles, dimming and a magnifier |
+| **Sound** | Microphone and tab in one track | Separate tracks |
+| **Private details** | Blur and a preview before sharing | Also covers that replace the picture, silenced sound and a list of findings |
+| **A stopped export** | Starts again from the beginning | Carries on after the last finished part |
+| **Permissions** | | The same as 4.0 |
+
+[**Read the full comparison →**](docs/COMPARE.md) It covers all 17 upgrades, and what got slower. You can also [see every changed line](https://github.com/thshovon1/Attention/compare/aa741b0c25591ffd5ca59da82659e246061e2205...bc22e793c61614ebd5a9b7ec4eb977c12bfe02ad).
+
+## Speed
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-dark.webp">
+  <img src="docs/images/speed-light.webp" alt="Bar charts, 4.0 against 5.0. Search in 100,000 captures: 2,260 ms and 67 ms. Dragging through 45 minutes of 4K video: 1,642 ms and 68 ms. Opening the popup: 572 ms and 98 ms. Selecting a mark: 107 ms and 28 ms. Extra memory on a tall page: 361 MiB and 170 MiB. Exporting three video shapes: 28.0 s and 16.4 s." width="100%">
+</picture>
+
+[How this was measured, and what the numbers don't show →](docs/PERFORMANCE.md)
+
+## Try it
+
+> [!IMPORTANT]
+> Coming from version 4? Read [Upgrading safely](docs/UPGRADING.md) first. Version 5 changes the local database, and version 4 can't open it afterwards. **Never remove the extension to start clean.** Chrome deletes all its captures with it.
+
+You need Chrome 135 or newer, and [Node](https://nodejs.org) 22.13 or newer to build it. Nothing else has to be installed.
 
 ```bash
-npm install
+git clone https://github.com/thshovon1/Attention.git
 ```
 
 ```bash
-npm run build
+cd Attention && node scripts/offline.mjs
 ```
 
-Then open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the `dist/` folder.
-To rebuild on every save, run `npm run dev` and press the reload arrow on the extension card after each change.
+Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the new `dist` folder.
 
-| Command | What it does |
+| Shortcut | What it does |
 |---|---|
-| `npm run build` | Production build into `dist/` |
-| `npm run dev` | Unminified build with source maps, rebuilt on save |
-| `npm test` | Build, then every end-to-end check (screenshots, UI, video, workflow, privacy, clipboard, command palette) |
-| `npm run perf` | Build, then page and palette benchmarks checked against `tests/perf-budget.json` |
-| `npm run bench` | Build, then engine benchmarks: a 1080p screen recording through the real recorder, MP4/WebM/GIF export speed, Studio on very tall captures (about 3 minutes) |
-| `npm run zip` | Build and pack `attention.zip` for the Chrome Web Store |
+| <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>V</kbd> | Capture what you see |
+| <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>F</kbd> | Capture the whole page |
+| <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd> | Select an area |
+| <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>Q</kbd> | Stop the recording |
 
-Tests need Python 3 with Pillow and Playwright's Chromium. Set `PLAYWRIGHT_PATH` if Playwright isn't installed where `tests/pw.mjs` looks.
+## How it got here
 
-## Layout
+| Version | The big step |
+|---|---|
+| **5** | Stories, versions, collections, updates you review, separate sound |
+| **4** | Projects, backups, export recovery, tall native screenshots |
+| **3** | Folders, Quick Look, Quick Edit, brand kits, artboards |
+| **2** | A new design, the Library, your own capture style, a timeline with lanes |
+| **1** | Screenshots, full pages, recording and a simple editor |
 
-```
-extension/            source (Vite root)
-  public/             copied as-is: manifest.json, icons.js (made by scripts/icons.mjs), tools.js (injected into pages), boot.js
-  *.html              one page each: popup, studio, editor, story, recorder, library, projects, options, help, welcome, offscreen
-  background.js       service worker (ES module)
-  theme.css           design tokens and shared base styles
-  theme.js            appearance runtime: theme + accent, synced across pages
-  palette.js          command palette entry (tiny); cmdk.js + cmdk.css hold the UI and load when idle
-  ui.js               shared controls, dialogs, toasts, view transitions and slider fills
-  kits.js kit-model.js kits.css   shared style and watermark controls
-  db.js look.js wallpapers.js engine.js zip.js save.js   shared modules
-  project-store.js    versions, branches and each project's own edits
-  story-*.js          the story model, its stage, timeline and outputs
-  tile-*.js proxy*.js cache-store.js   tall pictures in tiles, preview copies of long recordings
-  search-store.js     the Library's text index on disk
-  privacy*.js         covers for good and the check before sharing
-tests/                Playwright end-to-end tests, benchmarks, test pages
-```
+The [changelog](extension/public/CHANGELOG.md) has every detail.
 
-## Design tokens
+## Where 5.0 stands
 
-All colour comes from `extension/theme.css`. Each token is defined once with `light-dark()`, and `--h` is the accent hue the neutrals are tinted with. Use the semantic names in new CSS:
+5.0.0 is a **release candidate**.
 
-- **Surfaces:** `--bg`, `--panel`, `--raise`, `--hi`
-- **Lines:** `--line`, `--line-hi`
-- **Text:** `--text`, `--soft`, `--mute`
-- **Headers:** `--chrome`, `--on-chrome`
-- **Accent:** `--acc`, `--acc-lo`, `--acc-text`
-- **Status:** `--ok`, `--warn`, `--danger`, plus their `-lo`, `-line` and `-text` variants
+- **Tested:** 69 of 70 test suites pass, more than half of them in a real browser. All data is made up. A profile filled by 4.0 upgraded without losing anything.
+- **Known fault:** the last suite fails some of the time. If a microphone only starts to deliver sound after the recording has begun, its track can be up to about 40 ms out of step. A microphone that is already on isn't affected.
+- **Not tested yet:** real microphones, cameras and whole screens, and Windows.
 
-For translucency, use relative colour syntax, for example `oklch(from var(--acc) l c h / .2)`. Canvas code can't read CSS variables; use `cssColor('--acc')` from `theme.js`.
+If something looks wrong on your computer, please [open an issue](https://github.com/thshovon1/Attention/issues).
 
-`<html data-theme="light|dark">` forces a theme, and no attribute means follow the system. `boot.js` applies the saved choice before first paint.
+## For developers
 
-## Command palette
-
-Pages register their own commands:
-
-```js
-import { initPalette, MOD } from './palette.js';
-initPalette({
-  trigger: '#name',               // optional: put a Search button after this element
-  actions: () => [                 // called each time the palette opens
-    { id: 'tool-arrow', title: 'Arrow tool', group: 'Annotate', icon: 'tool', keys: 'A', kw: 'draw', run: () => setTool('arrow') },
-  ],
-});
-```
-
-`hidden: true` leaves an action out for now. `keep: true` keeps the palette open after running, which suits commands like theme and accent where you want to compare. Global commands (navigation, appearance, recent captures, recording controls) live in `cmdk.js`.
-
-## Export frame merging
-
-`frameKey(t, sourceFrameTimestamp)` in `editor.js` describes everything an exported frame depends on that changes over time: the source frame, zoom, click ripples, cursor, key badge, marks and texts. While the key stays the same, the exporter makes the previous frame last longer instead of drawing and encoding a new one, refreshing at least once a second (`HOLD_MAX`). If you add anything to `drawFrame` that changes over time, add it to `frameKey` too. `tests/merge.mjs` renders every frame losslessly and fails if two frames with the same key differ.
-
-## Studio viewport
-
-Studio draws through a viewport `V` (`studio.js`): `V.z` is CSS pixels per picture pixel and `(V.x, V.y)` the picture point at the stage's top-left. `LOOK.render(..., { view })` draws only the visible part; `LOOK.size()` gives the picture's size without drawing. Pointer positions go through `pt()`, so new tools work at any zoom without extra code. `tests/viewport.mjs` checks zoom anchoring, exact annotation placement, the minimap and the keys.
-
-## Phase 4 features, where they live
-
-- Element and responsive capture: `pickElement`, `isolateEl`, `capElement`, `capResponsive` in `background.js`; tests in `tests/capture2.mjs` with `tests/pages/element.html` and `responsive.html`.
-- Compare: `extension/diff.js` (loaded on demand) and `compareWith` in `studio.js`; `tests/diff.mjs`.
-- Chapters, pauses and the interactive page: `chapters`, `findPauses`, `cutSource`, `exportInteractive` in `editor.js`, the page template in `extension/interactive.js` (loaded on demand); `tests/editor2.mjs`.
-
-## Phase 5 features, where they live
-
-- Permission log: `logUse` in `background.js` (recordings report it from `engine.js`), shown in `options.html`; `tests/ledger.mjs`.
-- Colours: the `colors` panel, loupe and `contrast()` in `studio.js`; `tests/colors.mjs`.
-- Live screenshots: `refreshShot`, `markElement`, `capElementAt` in `background.js`, `updateFromPage` / `compareVersion` in `studio.js`; `tests/live.mjs` with `tests/pages/live.html`.
-- Marks that follow content: `trackAt` and `followMark` in `editor.js`, the tracker in `extension/track.js` (loaded on demand); `frameKey` includes the offsets; `tests/track.mjs`.
+Plain JavaScript modules, no framework, Manifest V3. Start with [Developing](docs/DEVELOPING.md) for the build, the tests and a map of the source, and [DESIGN.md](DESIGN.md) for the reasons behind it. Other people's work in here is listed in [THIRD_PARTY.txt](extension/public/THIRD_PARTY.txt).

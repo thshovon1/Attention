@@ -20,7 +20,7 @@ export function zip(list) { // [[name in the ZIP, bytes]]
   const dir = Buffer.concat(index), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(list.length, 8); e.writeUInt16LE(list.length, 10); e.writeUInt32LE(dir.length, 12); e.writeUInt32LE(at, 16); return Buffer.concat([...parts, dir, e]);
 }
 const entries = (dir, prefix = '', keep = () => true) => walk(dir).map(p => [relative(dir, p).split('\\').join('/'), p]).filter(([n]) => keep(n)).map(([n, p]) => [prefix + n, readFileSync(p)]);
-const SOURCE = ['.gitignore', '.github', 'CHANGELOG.md', 'DESIGN.md', 'README.md', 'extension', 'index.html', 'offline', 'package-lock.json', 'package.json', 'privacy.html', 'scripts', 'tests', 'vite.config.js'];
+const SOURCE = ['.gitignore', '.github', 'CHANGELOG.md', 'DESIGN.md', 'README.md', 'docs', 'extension', 'index.html', 'offline', 'package-lock.json', 'package.json', 'privacy.html', 'scripts', 'tests', 'vite.config.js'];
 // Nothing personal, no media, no archives and no leftovers of a run may get in, whatever the list says.
 const FORBIDDEN = /(^|\/)(node_modules|\.git|dist|release|\.DS_Store|Thumbs\.db)(\/|$)|\.(zip|attention|webm|mp4|log|tmp|bak|orig|swp|pem|key|env)$/i, check = (list, what) => { const bad = list.filter(([n]) => FORBIDDEN.test(n)).map(([n]) => n); if (bad.length) throw Error(`${what} would hold ${bad.join(', ')}`); return list; };
 mkdirSync(out, { recursive: true }); const made = [], put = (file, data) => { writeFileSync(join(out, file), data); made.push(file); };
