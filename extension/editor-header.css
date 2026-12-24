@@ -1,46 +1,30 @@
-/* The save indicator and Export remain available at every working width. */
-.topbar #saved:not(:empty){
-  display:inline-flex;align-items:center;gap:6px;flex:none;
-  min-height:24px;white-space:nowrap;font-size:12px;line-height:1.2
-}
+/* The save status and Export stay in view at every width. What doesn't fit moves to More. */
+.topbar #saved:not(:empty){display:inline-flex;align-items:center;gap:6px;flex:none;min-height:24px;white-space:nowrap;font-size:12px;line-height:16px}
 .topbar #saved:empty{display:none}
-.topbar #saved::before{
-  content:"";width:6px;height:6px;flex:none;border-radius:50%;background:currentColor
-}
+.topbar #saved::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}
 .topbar #saved[data-state=saved]::before{background:var(--ok)}
-.topbar #saved[data-state=saving]::before{
-  background:transparent;border:1.5px solid var(--acc);border-inline-end-color:transparent;
-  width:10px;height:10px;animation:spin .75s linear infinite
-}
+.topbar #saved[data-state=saving]::before{background:transparent;border:1.5px solid var(--acc);border-inline-end-color:transparent;width:10px;height:10px;animation:spin .75s linear infinite}
 .topbar #saved[data-state=error]{color:var(--danger-text);font-weight:600}
-.topbar #saved[role=button]{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.topbar #editor-more{display:none}
+.topbar #saved[role=button]{cursor:pointer;border-radius:var(--r-xs)}
+.topbar #saved[role=button]::after{content:"Retry";color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.topbar .btn{flex:none}
 @media(max-width:1180px){
-  .topbar:has(#board) #editor-more{display:inline-flex}
+  .topbar :is(#board,#review,#pin){display:none}
   .topbar #name{min-width:58px;max-width:220px}
   .topbar #upd{font-size:0;gap:0;width:32px;padding:0}
 }
 @media(max-width:960px){
-  .topbar #board,.topbar #review,.topbar #pin,.topbar .vr,.topbar .back{display:none}
-  .topbar{gap:3px;padding-inline:8px}
+  .topbar .back,.topbar .back+.vr,.topbar #upd{display:none}
   .topbar #name{max-width:190px}
 }
-@media(max-width:760px){
-  .topbar #upd,.topbar #focusview,.topbar .cmdk-trigger{display:none}
-  .topbar #editor-more{display:inline-flex}
-  .topbar #saved:not(:empty){font-size:11.5px}
-}
+@media(max-width:760px){.topbar :is(#focusview,#present,.cmdk-trigger){display:none}}
 @media(max-width:640px){
-  header.topbar{gap:2px;padding-inline:6px;overflow:visible}
-  header.topbar #name{width:auto;flex:1 1 auto;min-width:0;padding-inline:4px}
-  .topbar #copy,.topbar #undo,.topbar #redo{display:none}
-  .topbar #saved:not(:empty){margin-right:3px}
+  .topbar #name{width:auto;flex:1 1 auto;min-width:0;padding-inline:4px}
+  .topbar :is(#copy,.mark){display:none}
+  .topbar #saved:not(:empty){font-size:12px;margin-right:3px}
 }
 @media(max-width:420px){
-  header.topbar .mark{display:none}
-  .topbar #dl,.topbar #exp{min-width:0;padding-inline:10px;margin-left:0}
+  .topbar :is(#dl,#exp){min-width:0;padding-inline:10px;margin-left:0}
   .topbar #saved:not(:empty){gap:4px;font-size:11px}
 }
-@media(forced-colors:active){
-  .topbar #saved[role=button]{outline:1px solid LinkText}
-}
+@media(forced-colors:active){.topbar #saved[role=button]{outline:1px solid LinkText}.topbar #saved::before{forced-color-adjust:none}}

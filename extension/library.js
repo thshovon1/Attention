@@ -1,13 +1,14 @@
 // The Library keeps display metadata in memory and mounts full cards around the
 // viewport. Source files are fetched only for preview, editing and downloading.
-import { $, $$, h, icon, keys, menu, dialog, toast, clock, ago, MOD } from './ui.js';
+import { $, $$, h, icon, keys, menu, dialog, toast, unsaved, settled, keep, clock, ago, MOD } from './ui.js';
 import { initPalette } from './palette.js';
 import { getProjectIds, expandAssets } from './project-data.js';
+import { onProjectChange } from './project-store.js';
 import { projectActions } from './projects.js';
 import { safeLines, needsMask } from './library-privacy.js';
 import { searchClient, matchesTerms } from './library-query.js';
 import { layoutRows, windowAt, neighbor } from './library-window.js';
-import { DB, REC, RecStore, makeThumb, ensureSafeIndex } from './db.js';
+import { CORE, DB, REC, RecStore, makeThumb, ensureSafeIndex } from './db.js';
 import { saveBlob } from './save.js';
 
 const DAY = 864e5, HOUR = 36e5, PREFS = 'attn-library';
@@ -28,7 +29,7 @@ const titleOf = it => (isRec(it) ? it.r.page?.title : it.r.title) || '';
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const site = it => it.host;
 const siteLabel = s => s === 'Screen' ? 'Screen recordings' : s;
-let protectedIds = new Set(), results = new Map();
+let protectedIds = new Set(), results = new Map(), unfinished = false; // unfinished: the search has filled the window and is still looking further down
 const searcher = searchClient(() => toast('Text search is unavailable. Search by name or site instead.', {tone:'err'}));
 const original = async it => {
   const item = await store(it).get(it.id);
@@ -36,7 +37,7 @@ const original = async it => {
   return item;
 };
 const nameOf = it => it.r.name || (isRec(it) ? 'Recording' : 'Screenshot');
-const bytes = it => it.r.size + (it.r.camSize || 0) + (it.r.thumb?.size || 0);
+const bytes = it => it.r.size + (it.r.camSize || 0) + (it.r.micSize || 0) + (it.r.thumb?.size || 0);
 const mb = n => n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 const pinWord = on => on ? 'Unpin' : 'Pin';
 
@@ -47,13 +48,15 @@ function fav(s) {
   return h('i', { class: 'fav', style: `--fh:${hue}` }, s[0].toUpperCase());
 }
 const dayStart = t => new Date(t).setHours(0, 0, 0, 0);
-const time = t => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+// Making a formatter takes far longer than using one, and every card shows a date.
+const formatters = new Map(), dated = (t, o, k = JSON.stringify(o)) => { let f = formatters.get(k); if (!f) formatters.set(k, f = new Intl.DateTimeFormat(undefined, o)); return f.format(t); };
+const time = t => dated(t, { hour: '2-digit', minute: '2-digit' });
 // "2 min ago" today, "Yesterday, 18:20", "Fri, 15:30" this week, then the date.
 function when(t) {
   const d = Math.round((dayStart(Date.now()) - dayStart(t)) / DAY), dt = new Date(t);
   if (d === 0) return Date.now() - t < 6 * HOUR ? ago(t) : time(t);
   if (d === 1) return `Yesterday, ${time(t)}`;
-  return `${dt.toLocaleDateString(undefined, d < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short', ...(dt.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })}, ${time(t)}`;
+  return `${dated(t, d < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short', ...(dt.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })}, ${time(t)}`;
 }
 
 // When the hourly clean-up removes an item, from the retention chosen in Settings; null for pinned items.
@@ -77,7 +80,7 @@ function card(it) {
       h('span', { class: 'stamp on-pic', hidden: true }),
       h('span', { class: 'badge-pin on-pic' }, icon('pin'))),
     h('input', { type: 'checkbox', class: 'ck', tabIndex: -1, 'aria-label': 'Select' }),
-    h('div', { class: 'qa' }, qa('peek', 'Quick Look', 'expand', 'Q'), !isRec(it) && qa('copy', 'Copy', 'copy', `${MOD} C`), qa('download', 'Download', 'download'),
+    h('div', { class: 'qa' }, qa('peek', 'Quick Look', 'expand', 'Q'), !isRec(it) && qa('copy', 'Copy', 'copy', `${MOD} C`), qa('download', isRec(it) ? 'Download original' : 'Download', 'download'),
       qa('pin', 'Pin', 'pin', 'P'), qa('more', 'More', 'ellipsis')),
     h('div', { class: 'meta' }, h('div', { class: 'l1' }, icon('pin', 'i np'), h('b', { class: 'name' })),
       h('div', { class: 'l2' }, s && [fav(s), h('span', { class: 'site' }, siteLabel(s)), h('em', {}, '·')], h('span', { class: 'when' }), h('span', { class: 'exp' })),
@@ -86,12 +89,21 @@ function card(it) {
 }
 // Words of the name that match the search, marked.
 const marked = text => S.re ? text.split(S.re).map((p, i) => i % 2 ? h('mark', {}, p) : p) : [text];
+// Results further down the list arrive without the words around the match. They are asked for once their cards are there.
+let toQuote=null;
+function quoteSoon(it) {
+  if (!toQuote) { const mine=toQuote={items:new Set()}; mine.done=new Promise(r=>setTimeout(r)).then(async()=>{
+    toQuote=null; const from=results, terms=S.terms, list=[...mine.items], words=await searcher.quote(list.map(itemKey),terms); if (results!==from) return;
+    for (const x of list) if (results.has(x.id)) { results.set(x.id,words.get(x.id) || {}); if (x.mounted) paint(x); }
+  }); }
+  toQuote.items.add(it); return toQuote.done;
+}
 // The words around the first match in the screenshot's text or the recording's transcript, when the name doesn't explain the match.
 function hit(it) {
   it.where = '';
   if (!S.terms.length || S.terms.every(t => it.head.includes(t))) return [];
   const result=results.get(it.id);
-  if (!result?.snippet) return [];
+  if (!result?.snippet) { if (result===null) quoteSoon(it); return []; }
   const {snippet,t0,term}=result;
   it.where=t0!=null ? '?time='+t0 : '?text='+encodeURIComponent(term);
   return [...(t0!=null ? [h('span',{class:'at'},clock(t0))] : []), ...marked(snippet)];
@@ -134,7 +146,7 @@ function setThumb(it) {
   }
 }
 function index(it) {
-  it.head = [nameOf(it), titleOf(it), urlOf(it)].join('\n').toLowerCase();
+  it.head = [nameOf(it), titleOf(it), urlOf(it)].join('\n').toLowerCase(); sorted=null;
   it.day=dayStart(it.r.created); it.host=hostOf(urlOf(it)) || (isRec(it) && it.r.mode === 'screen' ? 'Screen' : '');
 }
 function add(kind, r) {
@@ -161,16 +173,17 @@ function unmount(it) {
   it.url = null; it.cleanup?.();
   it.el.remove(); it.el=null;
 }
-function forget(it) {unmount(it); S.items.delete(it.id); S.sel.delete(it.id);}
+function forget(it) {unmount(it); S.items.delete(it.id); S.sel.delete(it.id); sorted=null;}
 async function update(it, change) {
   const cur = await store(it).get(it.id);
   if (!cur || change(cur) === false) return false;
-  await store(it).put(cur); it.r = store(it).summary(cur);
+  try { await store(it).put(cur); } catch (e) { console.warn(e); unsaved(`Couldn’t save changes to ${nameOf(it)}.`, () => update(it, change)); return false; }
+  settled(`Couldn’t save changes to ${nameOf(it)}.`); it.r = store(it).summary(cur);
   it.el?.setAttribute('aria-label', nameOf(it)); index(it); paint(it); return true;
 }
 
 /* ---------- loading ---------- */
-let since=0, loading=null;
+let loading=null;
 async function protection() {
   const ids=await getProjectIds();
   protectedIds=expandAssets(ids,[...S.items.values()].map(it=>it.r));
@@ -181,35 +194,53 @@ function load() {
   loading = refresh().finally(() => { loading = null; });
   return loading;
 }
-async function refresh() {
-  if(!since) await ensureSafeIndex();
-  await RecStore.recover().catch(() => {});
-  const now = Date.now(), start = now >= since ? since : 0;
-  const [shots, recs, st, keys] = await Promise.all([DB.summaries(start), REC.summaries(start),
-    chrome.storage.local.get(['store', 'shotFmt', 'projectFolders']), start && Promise.all([DB.keys(), REC.keys()])]);
-  since = now;
-  S.keep = st.store || {}; S.fmt = st.shotFmt || 'png';
-  S.projects = st.projectFolders || { folders: [], labels: {} };
-  if (keys) {
-    const ids = new Set(keys.flat());
-    for (const it of S.items.values()) if (!ids.has(it.id)) forget(it);
-  }
-  for (const [kind, list] of [['shot', shots], ['rec', recs]]) for (const r of list) {
+// The first page is on screen before the rest is read. After that only what the change log names is read again, so
+// coming back to an unchanged Library reads no captures at all.
+const FIRST=240, NEXT=2000;
+let seen=null, filling=null;
+function take(kind, list) {
+  for (const r of list) {
     const it = S.items.get(r.id);
     if (!it) { S.items.set(r.id, add(kind, r)); continue; }
     it.r = r; it.el?.setAttribute('aria-label', nameOf(it)); index(it);
     if (it.mounted) unmount(it);
   }
+}
+async function fill(starts) {
+  for (const [kind, st, next] of starts) for (let after = next; after;) {
+    const page = await st.page({ after, limit: NEXT });
+    take(kind, page.items.filter(r => !S.items.has(r.id))); after = page.next;
+    await new Promise(r => setTimeout(r));
+  }
+}
+async function readAll() {
+  const last = await CORE.lastChange(), before = new Set(S.items.keys());
+  const pages = await Promise.all([['shot', DB], ['rec', REC]].map(async ([kind, st]) => { const p = await st.page({ limit: FIRST }); take(kind, p.items); for (const r of p.items) before.delete(r.id); return [kind, st, p.next]; }));
+  const rest = pages.filter(p => p[2]);
+  if (before.size) { const keys = new Set((await Promise.all([DB.keys(), REC.keys()])).flat()); for (const id of before) if (!keys.has(id)) forget(S.items.get(id)); }
+  seen = last;
+  if (rest.length) { grid.setAttribute('aria-busy', 'true'); filling = fill(rest).then(async () => { filling = null; grid.removeAttribute('aria-busy'); await protection(); render(S.cur); }, () => { filling = null; seen = null; }); }
+}
+async function refresh() {
+  const first = seen == null;
+  if (first) await ensureSafeIndex();
+  await RecStore.recover().catch(() => {});
+  const st = await chrome.storage.local.get(['store', 'shotFmt', 'projectFolders']);
+  S.keep = st.store || {}; S.fmt = st.shotFmt || 'png';
+  S.projects = st.projectFolders || { folders: [], labels: {} };
+  let touched = first;
+  if (filling) await filling;
+  const log = seen == null ? null : await CORE.changesSince(seen);
+  if (!log || log.gap) { await readAll(); touched = true; }
+  else if (log.rows.length) {
+    touched = true; const ids = { frames: new Set(), recordings: new Set() };
+    for (const r of log.rows) { ids[r.store]?.delete(r.id); if (r.op !== 'del') ids[r.store]?.add(r.id); else if (S.items.has(r.id) && !log.rows.some(x => x.id === r.id && x.n > r.n && x.op === 'put')) forget(S.items.get(r.id)); }
+    take('shot', await DB.summariesOf([...ids.frames])); take('rec', await REC.summariesOf([...ids.recordings])); seen = log.last;
+  }
   await protection();
-  if (shots.length || recs.length || keys) {
-    searcher.release(); results=new Map();
-    const value=q.value, terms=[...new Set(value.toLowerCase().split(/\s+/).filter(Boolean))];
-    if (terms.length) {
-      const hits=await searcher.search(terms);
-      if(hits && q.value===value) {
-        results=hits; S.terms=terms; S.re=matchPattern(terms);
-      }
-    }
+  if (touched) {
+    results=new Map(); unfinished=false; const terms=termsNow();
+    if (terms.length) await new Promise(ok=>find(terms,()=>{S.terms=terms; S.re=matchPattern(terms); ok();}).then(ok,ok));
   }
 }
 
@@ -221,7 +252,41 @@ const SORTS = {
 };
 const inShow = (it, show) => show === 'all' || (show === 'pinned' ? kept(it) : (show === 'recordings') === isRec(it));
 const fitsCollection = it => (!S.folder || S.projects.labels[it.id] === S.folder) && (!S.smart || SMART[S.smart].test(it));
-const matches = it => fitsCollection(it) && inShow(it, S.show) && (!S.site || site(it) === S.site) && matchesTerms(S.terms,it.head,results.get(it.id));
+const fits = it => fitsCollection(it) && inShow(it, S.show) && (!S.site || site(it) === S.site);
+// Every capture in the chosen order. Sorting a large Library is slow, so it is only done after something in it has changed.
+let sorted=null, sortedBy='';
+const inOrder = () => { if (!sorted || sortedBy !== S.sort) { sorted = [...S.items.values()].sort(SORTS[S.sort][1]); sortedBy = S.sort; } return sorted; };
+const termsNow = () => [...new Set(q.value.toLowerCase().split(/\s+/).filter(Boolean))];
+// The search answers from the top of the list as it is shown, so it is told that order whenever it differs from the last time.
+const itemKey = it => (isRec(it) ? 'r:' : 'f:') + it.id;
+let mark=null;
+function shownOrder() {
+  const list=inOrder(), view=[S.show,S.site,S.folder,S.smart].join('|');
+  if (mark?.list!==list || mark.view!==view) { const first=[], rest=[]; for (const it of list) (fits(it) ? first : rest).push(it); mark={list,view,items:first.concat(rest),heads:new Map()}; mark.items.forEach((it,i)=>{it.at=i;}); }
+  return {mark, keys:()=>mark.items.map(itemKey).join('\n')};
+}
+// Which names and addresses have which words: a number for each capture in that order, with a bit for every word. Typing on narrows down what
+// the word matched before. A search for more words than fit in a number goes the slow way.
+const WORDS=30;
+function headHits(terms) {
+  if (terms.length>WORDS) return null; const {items,heads}=shownOrder().mark, out=new Uint32Array(items.length);
+  terms.forEach((t,bit)=>{
+    let hits=heads.get(t);
+    if (!hits) { let from=null; for (const [k,v] of heads) if (t.startsWith(k) && !(from && from.length<v.length)) from=v; hits=[]; if (from) { for (const i of from) if (items[i].head.includes(t)) hits.push(i); } else for (let i=0;i<items.length;i++) if (items[i].head.includes(t)) hits.push(i); heads.set(t,hits); if (heads.size>40) heads.delete(heads.keys().next().value); }
+    for (const i of hits) out[i]|=1<<bit;
+  });
+  return out;
+}
+function filtered() {
+  const list=inOrder(), n=S.terms.length; if (!n) return list.filter(fits); const heads=headHits(S.terms), full=2**n-1;
+  return heads ? list.filter(it=>(heads[it.at]===full || results.has(it.id)) && fits(it)) : list.filter(it=>fits(it) && matchesTerms(S.terms,it.head,results.get(it.id)));
+}
+// `first` runs once, as soon as the matches at the top of the list are known. The others are added below them as they are found.
+async function find(terms, first) {
+  const value=q.value, now=()=>q.value===value; let begun=false;
+  const show=(hits,more)=>{ if (!hits || !now()) return; results=hits; unfinished=more; if (begun) return extend(); begun=true; first(); };
+  show(terms.length ? await searcher.search(terms,hits=>show(hits,true),{order:shownOrder(),heads:headHits(terms)}) : new Map(),false);
+}
 // Sites with how many captures each, most first.
 function sites() {
   const n = new Map();
@@ -264,11 +329,12 @@ function windowPaint() {
   for(const [i,row] of activeRows) if(!wanted.has(i) && !row.node.contains(document.activeElement)) dropRow(i);
   for(const i of wanted) mountRow(i);
 }
+const shape = () => ({width:displayedWidth,list:S.layout==='list',size:S.density,searching:!!S.terms.length,
+  grouped:S.smart!=='duplicates' && (S.sort==='newest'||S.sort==='oldest')});
 function reshape() {
   if(!sheet.isConnected || !S.view.length) return;
-  const width=displayedWidth=Math.max(1,sheet.clientWidth);
-  layout=layoutRows(S.view,{width,list:S.layout==='list',size:S.density,searching:!!S.terms.length,
-    grouped:S.smart!=='duplicates' && (S.sort==='newest'||S.sort==='oldest')});
+  displayedWidth=Math.max(1,sheet.clientWidth);
+  layout=layoutRows(S.view,shape());
   sheet.style.height=layout.height+'px';
   sheet.style.setProperty('--columns',layout.columns);
   windowPaint();
@@ -285,7 +351,22 @@ new ResizeObserver(()=>{
   if (leading && layout.rows[leading.row]) { grid.scrollTop=layout.rows[leading.row].top+offset; windowPaint(); }
   before?.el?.focus({preventScroll:true});
 }).observe(grid);
-function render(upto) {
+const countText = () => S.view.length ? S.view.length + (unfinished ? '+' : '') : '';
+// More matches were found further down. Everything on screen stays where it is, with its picture and its focus.
+function extend() {
+  if (!S.view.length || !sheet.isConnected) return render();
+  const before=S.view, old=layout.rows; S.view=filtered(); $('#count').textContent=countText(); if (!S.view.length) return render();
+  if (S.smart==='duplicates') S.view.sort((a,b) => duplicates.get(a.id) - duplicates.get(b.id));
+  layout=layoutRows(S.view,shape()); sheet.style.height=layout.height+'px';
+  for (const [i,row] of activeRows) {
+    const was=old[i], is=layout.rows[i], same=is && was.top===is.top && was.header===is.header && was.day===is.day && was.length===is.length && row.items.every((it,k)=>S.view[is.start+k]===it);
+    if (!same) { dropRow(i); continue; }
+    const n=$('h2 small',row.node); if (n) n.textContent=is.count; for (const it of row.items) { it.el.setAttribute('aria-posinset',it.pos+1); it.el.setAttribute('aria-setsize',S.view.length); }
+  }
+  if (before.length!==S.view.length) paintSel(); windowPaint();
+}
+let passes=0;
+function render(upto, sidebar=true) {
   const focused=current();
   clearRows();
   grid.dataset.density = S.density; $('#density').hidden = S.layout === 'list';
@@ -293,22 +374,21 @@ function render(upto) {
     groupCounts.clear();
     for (const [id, group] of duplicates) if (S.items.has(id)) groupCounts.set(group, (groupCounts.get(group) || 0) + 1);
   }
-  S.view = [...S.items.values()].filter(matches).sort(SORTS[S.sort][1]);
+  S.view = filtered();
   if (S.smart === 'duplicates') S.view.sort((a,b) => duplicates.get(a.id) - duplicates.get(b.id));
-  const visible = new Set(S.view);
-  for (const id of S.sel) if (!visible.has(S.items.get(id))) S.sel.delete(id);
-  for (const it of visible) it.where='';
+  const pass=++passes, visible=it=>it?.pass===pass; for (const it of S.view) { it.pass=pass; it.where=''; }
+  for (const id of S.sel) if (!visible(S.items.get(id))) S.sel.delete(id);
   grid.removeAttribute('aria-busy');
   grid.classList.toggle('list', S.layout === 'list');
   $('#title').textContent = S.site ? siteLabel(S.site) : folderById(S.folder)?.name || SMART[S.smart]?.name || SHOWS[S.show][0];
-  $('#count').textContent = S.view.length || '';
-  side();
+  $('#count').textContent = countText();
+  if (sidebar) side();
   if (!S.view.length) { grid.replaceChildren(empty()); paintSel(); return; }
-  if (!visible.has(S.cur)) roving(S.view[0]);
+  if (!visible(S.cur)) roving(S.view[0]);
   if (!sheet.isConnected) grid.replaceChildren(sheet);
   reshape();
-  if (upto && visible.has(upto)) mountRow(upto.row);
-  if (focused && visible.has(focused)) {mountRow(focused.row); focused.el.focus({preventScroll:true});}
+  if (upto && visible(upto)) mountRow(upto.row);
+  if (focused && visible(focused)) {mountRow(focused.row); focused.el.focus({preventScroll:true});}
   paintSel();
 }
 const EMPTY = {
@@ -318,7 +398,7 @@ const EMPTY = {
   pinned: ['pin', 'Nothing pinned', 'Pin a screenshot or a recording and it stays here until you delete it.'],
 };
 function empty() {
-  const searching = S.terms.length || S.site, [ic, title, text] = searching ? ['search', S.terms.length ? `No matches for “${q.value.trim()}”` : 'Nothing from this site here',
+  const searching = S.terms.length || S.site, [ic, title, text] = unfinished ? ['search', 'Searching…', 'Reading the text in your captures.'] : searching ? ['search', S.terms.length ? `No matches for “${q.value.trim()}”` : 'Nothing from this site here',
     'Search looks in names, page titles and addresses, the text in screenshots and what was said in recordings.'] : S.folder ? ['folder-open', 'No captures in this folder', 'Drag captures onto this folder, or choose Move to folder from a capture’s menu.']
     : S.smart ? SMART[S.smart].empty : EMPTY[S.show];
   const btn = (label, ic, run, cls = 'btn') => h('button', { class: cls, type: 'button', onclick: run }, icon(ic), label);
@@ -381,6 +461,7 @@ function drawCollections(all) {
 }
 // Use a lock across open Library tabs so simultaneous moves merge, including
 // when a folder was renamed while another tab had its menu open.
+const NOFOLDER = 'Couldn’t save the folder.';
 async function editProjects(change) {
   try {
     return await navigator.locks.request('attention-library-projects', async () => {
@@ -391,7 +472,7 @@ async function editProjects(change) {
       if (!folderById(S.folder)) S.folder = '';
       render(); return true;
     });
-  } catch { toast('Couldn’t save the folder. Try again.', { tone: 'err' }); return false; }
+  } catch { unsaved(NOFOLDER, async () => { if (await editProjects(change)) settled(NOFOLDER); }); return false; }
 }
 function manageFolder(anchor, f) {
   if (!f) return;
@@ -492,7 +573,7 @@ async function findDuplicates() {
     const candidates = new Map(), result = new Map();
     for (const it of S.items.values()) {
       if (!it.r.size) continue;
-      const key = [it.kind, it.r.size, it.r.camSize].join('/');
+      const key = [it.kind, it.r.size, it.r.camSize, it.r.micSize || 0].join('/');
       if (!candidates.has(key)) candidates.set(key, []);
       candidates.get(key).push(it);
     }
@@ -505,7 +586,7 @@ async function findDuplicates() {
         signal.throwIfAborted();
         status.textContent = 'Checking ' + (++done) + ' of ' + total + '…';
         const source = await original(it);
-        const key = await fingerprint(source.src || source.blob, signal) + (source.camBlob ? '/' + await fingerprint(source.camBlob, signal) : '');
+        const key = await fingerprint(source.src || source.blob, signal) + (source.camBlob ? '/' + await fingerprint(source.camBlob, signal) : '') + (source.micBlob ? '/mic ' + await fingerprint(source.micBlob, signal) : '');
         if (!seen.has(key)) seen.set(key, []);
         seen.get(key).push(it.id);
       }
@@ -523,7 +604,7 @@ async function findDuplicates() {
 // the previous object URL, even if its IndexedDB read is still in flight.
 function peek(start) {
   const items = S.view.slice();
-  let idx = items.indexOf(start), token = 0, url = null, navigation;
+  let idx = items.indexOf(start), token = 0, url = null, navigation, unmic = null;
   const heading = h('h2', { id: 'peek-title' }), note = h('span', { class: 'note' }), counter = h('span', { class: 'counter' });
   const stage = h('div', { class: 'stage' });
   const control = (label, ic, fn) => h('button', { class: 'btn ghost icon', 'aria-label': label, dataset: { tip: label }, onclick: fn }, icon(ic));
@@ -538,9 +619,9 @@ function peek(start) {
   const edit = h('button', { class: 'btn primary', onclick: () => { d.close(); open(items[idx]); } });
   const d = h('dialog', { class: 'peek', 'aria-labelledby': 'peek-title' },
     h('header', {}, heading, h('span', { class: 'grow' }), prev, counter, next, zoom, control('Close', 'x', () => d.close())),
-    stage, h('footer', {}, note, control('Download', 'download', () => download([items[idx]])), edit));
+    stage, h('footer', {}, note, control(isRec(items[idx]) ? 'Download original' : 'Download', 'download', () => download([items[idx]])), edit));
   function release() {
-    token++; navigation?.(); navigation=null;
+    token++; navigation?.(); navigation=null; unmic?.(); unmic = null;
     const video = $('video', stage);
     if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
     if (url) URL.revokeObjectURL(url);
@@ -552,7 +633,7 @@ function peek(start) {
     release(); idx = i;
     d.dataset.previewId=it.id;
     const id = token;
-    it.cleanup?.(); hit(it);
+    it.cleanup?.(); hit(it); if (results.get(it.id)===null) { await quoteSoon(it); if (id!==token) return; hit(it); }
     prev.disabled = i === 0; next.disabled = i === items.length - 1;
     heading.textContent = nameOf(it); counter.textContent = (idx + 1) + ' / ' + items.length;
     const rec = isRec(it);
@@ -575,6 +656,8 @@ function peek(start) {
         if (at > 0) e.currentTarget.currentTime = at;
       } }) : h('img', { alt: nameOf(it), decoding: 'async', onclick: () => zoom.click() });
       media.onerror = fail; media.src = url;
+      // The microphone is a file of its own when page sound was recorded too.
+      if (rec && f.micBlob) { const { attachMic } = await import('./rec-audio.js'); if (id !== token) return; unmic = attachMic(media, f); }
       if (lines?.length) navigation=preview.navigateMatches(stage,d,media,lines,zoom,h,icon);
       else {
         stage.replaceChildren(media);
@@ -595,6 +678,12 @@ function peek(start) {
   d.onclose = () => { release(); d.remove(); if (S.view.includes(items[idx])) focusItem(items[idx]); };
   document.body.append(d); d.showModal(); go(idx);
 }
+async function downloadMic(it) {
+  try {
+    const { micBlob } = await original(it); if (!micBlob) throw new Error('Missing microphone track');
+    await saveBlob(micBlob, nameOf(it) + ' - microphone.' + (micBlob.type.includes('mp4') ? 'm4a' : 'webm'));
+  } catch { toast('Couldn’t download the microphone track.', { tone: 'err' }); }
+}
 async function downloadCamera(it) {
   try {
     const { camBlob } = await original(it);
@@ -605,15 +694,15 @@ async function downloadCamera(it) {
 
 /* ---------- sidebar and filters ---------- */
 const matchPattern=terms=>terms.length ? new RegExp(`(${terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi') : null;
-function setFilter(patch, upto) {
+function setFilter(patch, upto, sidebar) {
   if ('show' in patch) { S.folder = ''; S.smart = ''; }
   if ('folder' in patch || 'smart' in patch) { S.show = 'all'; S.site = ''; S.folder = ''; S.smart = ''; }
   Object.assign(S, patch);
-  if (!S.terms.length) results=new Map();
+  if (!S.terms.length) { results=new Map(); unfinished=false; }
   grid.scrollTop = 0;
   S.re=matchPattern(S.terms);
   history.replaceState(null, '', SHOWS[S.show][1] || location.pathname);
-  render(upto);
+  render(upto, sidebar);
 }
 function fromHash() {
   const k = location.hash.slice(1), it = S.items.get(k);
@@ -650,17 +739,9 @@ async function meter(all) {
   const { quota } = await navigator.storage.estimate().catch(() => ({}));
   if (quota) $('#quota').value = Math.max(.01, used / quota);
 }
-let typing = 0;
 q.maxLength=256;
-q.addEventListener('focus',()=>{if(!q.value) searcher.search([]);});
-q.addEventListener('input',()=>{
-  cancelAnimationFrame(typing);
-  typing=requestAnimationFrame(async()=>{
-    const value=q.value, terms=[...new Set(value.toLowerCase().split(/\s+/).filter(Boolean))];
-    const found=terms.length ? await searcher.search(terms) : new Map();
-    if(found && q.value===value) {results=found;setFilter({terms});}
-  });
-});
+q.addEventListener('focus',()=>{if(!q.value) searcher.search([],null,{order:shownOrder()});});
+q.addEventListener('input',()=>{ const terms=termsNow(); find(terms,()=>setFilter({terms},undefined,false)); }); // the sidebar counts everything, whatever is typed
 $('#shows').onclick = e => { const b = e.target.closest('[data-show]'); if (b) setFilter({ show: b.dataset.show, site: '' }); };
 const setLayout = layout => { if (layout === S.layout) return; S.layout = layout; savePrefs(); render(S.cur); };
 const setSort = sort => { S.sort = sort; savePrefs(); render(); };
@@ -728,7 +809,7 @@ function paintSel() {
     h('button', { class: 'btn ghost icon sm', 'aria-label': 'Move to folder', dataset: { tip: 'Move to folder' }, onclick: e => folderMenu(e.currentTarget, list, true) }, icon('folder-open', 'i sm')),
     h('button', { class:'btn ghost icon sm','aria-label':'Add to project',dataset:{tip:'Add to project'},
       onclick:e=>menu(e.currentTarget,projectActions(list.map(it=>it.id)),{up:true}) },icon('layers','i sm')),
-    S.packing ? btn('Cancel', 'x', () => S.packing.abort()) : btn(list.length > 1 ? 'Download ZIP' : 'Download', 'download', () => download(list)),
+    S.packing ? btn('Cancel', 'x', () => S.packing.abort()) : btn(list.length > 1 ? 'Download ZIP' : isRec(list[0]) ? 'Download original' : 'Download', 'download', () => download(list)),
     btn(pinWord(on), on ? 'pin-off' : 'pin', () => pin(list, !on)),
     canShare && btn('Share', 'share-2', () => share(list)),
     h('span', { class: 'vr' }), btn('Delete', 'trash-2', () => remove(list), 'danger')].filter(Boolean));
@@ -752,7 +833,7 @@ async function copyTranscript(it) {
 // The file Download gives: the finished picture in the format chosen in Settings, or the recording as it was saved.
 async function fileOf(it) {
   const f = await original(it);
-  if (isRec(it)) return [f.blob, `${nameOf(it)}.${/mp4/.test(f.mime || f.blob.type) ? 'mp4' : 'webm'}`];
+  if (isRec(it)) { const b = f.micBlob ? await (await import('./rec-audio.js')).wholeRecording(f) : f.blob; return [b, `${nameOf(it)}.${/mp4/.test(b.type || f.mime) ? 'mp4' : 'webm'}`]; }
   const [type, ext] = FMT[S.fmt] || FMT.png;
   return [await (await look()).finished(f, type), `${nameOf(it)}.${ext}`];
 }
@@ -786,12 +867,18 @@ async function download(list) {
   } catch (e) { if (e.name !== 'AbortError') toast(e.message || 'Download failed', { tone: 'err' }); }
   finally { done?.(); if (S.packing === task) { S.packing = false; paintSel(); } }
 }
+// Sharing sends finished work: pictures with their marks and recordings with their edit. The raw recording can hold what was cut or
+// covered, so it only leaves through “Download original”.
 async function share(list) {
+  if (S.packing) return; const task = new AbortController(); let done;
   try {
-    const [{reviewFiles},selection]=await Promise.all([import('./share-review.js'),files(list)]);
-    await reviewFiles(selection.map(([blob,name])=>new File([blob],name,{type:blob.type})));
-  }
-  catch (e) { if (e.name !== 'AbortError') toast('These files can’t be shared from here. Download them instead.', { tone: 'err' }); }
+    const [{ reviewFiles }, { finishedVideo }] = await Promise.all([import('./share-review.js'), import('./finish-video.js')]), out = [], videos = list.filter(isRec); let n = 0;
+    if (videos.length) { S.packing = task; paintSel(); const status = h('span', { class: 'tnum' }, 'Making the finished video…'); done = toast(status, { icon: 'film', ms: 0, action: { label: 'Cancel', run: () => task.abort() } });
+      for (const it of videos) { const k = ++n; out.push(await finishedVideo(await original(it), { signal: task.signal, progress: p => { status.textContent = `Making ${videos.length > 1 ? `video ${k} of ${videos.length}` : 'the finished video'}… ${Math.round(p * 100)}%`; } })); } done(); done = null; }
+    for (const [blob, name] of await files(list.filter(it => !isRec(it)))) out.push(new File([blob], name, { type: blob.type }));
+    await reviewFiles(out);
+  } catch (e) { if (e.name === 'Unsettled') toast(e.message, { tone: 'err', ms: 8000, action: { label: 'Open', run: () => open(list.find(isRec)) } }); else if (e.name !== 'AbortError') { console.warn(e); toast('These files can’t be shared from here. Download them instead.', { tone: 'err' }); } }
+  finally { done?.(); if (S.packing === task) { S.packing = false; paintSel(); } }
 }
 async function pin(list, on = !list.every(kept)) {
   await Promise.all(list.map(it => update(it, r => { if (isRec(it)) r.keep = on; else r.pinned = on; })));
@@ -811,15 +898,16 @@ async function remove(list) {
   if (Object.keys(edits).length) await chrome.storage.local.remove(Object.keys(edits));
   list.forEach(forget); render();
   if (grid.contains(document.activeElement) || document.activeElement === document.body) focusItem(next);
-  toast(list.length === 1 ? `Deleted “${nameOf(list[0])}”` : `Deleted ${list.length} items`, { icon: 'trash-2', ms: 6000, action: { label: 'Undo', run: async () => {
+  toast(list.length === 1 ? `Deleted “${nameOf(list[0])}”` : `Deleted ${list.length} items`, { icon: 'trash-2', ms: 6000, action: { label: 'Undo', run: () => keep('Couldn’t bring back what was deleted.', async () => {
     await Promise.all(list.map((it, i) => store(it).put(originals[i]))); await chrome.storage.local.set(edits);
     await load(); render(); focusItem(S.items.get(list[0].id));
-  } } });
+  }) } });
 }
 function rename(it) {
   const b = $('.name', it.el), field = h('input', { class: 'field rename', value: nameOf(it), 'aria-label': 'Name', onclick: e => e.stopPropagation() });
+  let ended = false; // taking the field away blurs it, which would end it a second time
   const end = async save => {
-    if (!field.isConnected) return;
+    if (ended || !field.isConnected) return; ended = true;
     const v = field.value.trim(); field.replaceWith(b); focusItem(it);
     if (save && v && v !== it.r.name) await update(it, r => { r.name = v; r.named = true; });
   };
@@ -831,8 +919,9 @@ function more(it) {
   menu($('[data-act=more]', it.el), [
     { label: isRec(it) ? 'Open in the video editor' : 'Open in Studio', icon: 'pencil', keys: 'Enter', run: () => open(it) },
     isRec(it) ? { label: 'Copy transcript', icon: 'captions', disabled: !it.r.hasTranscript, run: () => copyTranscript(it) } : { label: 'Copy', icon: 'copy', keys: `${MOD} C`, run: () => copy(it) },
-    { label: it.r.camSize ? 'Download screen track' : 'Download', icon: 'download', run: () => download([it]) },
+    { label: isRec(it) ? (it.r.camSize ? 'Download original screen track' : 'Download original') : 'Download', icon: 'download', run: () => download([it]) },
     ...it.r.camSize ? [{ label: 'Download camera track', icon: 'camera', run: () => downloadCamera(it) }] : [],
+    ...it.r.micSize ? [{ label: 'Download microphone track', icon: 'mic', run: () => downloadMic(it) }] : [],
     { label: 'Quick Look', icon: 'expand', keys: 'Q', run: () => peek(it) },
     ...projectActions([it.id]),
     { label: 'Move to folder…', icon: 'folder-open', run: () => folderMenu($('[data-act=more]', it.el), [it]) },
@@ -1008,9 +1097,12 @@ addEventListener('visibilitychange',()=>{if(!document.hidden) recheckSoon();else
 setInterval(() => { if (!document.hidden) { if (S.smart === 'expiring') render(); else for (const {items} of activeRows.values()) items.forEach(paint); } }, 60000);
 chrome.storage.onChanged.addListener((c, area) => {
   if (area !== 'local') return;
-  if (c.projects4) protection().then(()=>render());
   if (c.projectFolders) { S.projects = c.projectFolders.newValue || { folders: [], labels: {} }; if (!folderById(S.folder)) S.folder = ''; render(); }
   if (c.store) { S.keep = c.store.newValue || {}; render(); }
   if (c.shotFmt) S.fmt = c.shotFmt.newValue || 'png';
 });
+onProjectChange(()=>{ if(!document.hidden) protection().then(()=>render()).catch(()=>{}); });
 addEventListener('pagehide',e=>{searcher.release();if(!e.persisted){clearRows();changes.close();}});
+
+// With only icons in the sidebar, their names are a hover away.
+{ const small = matchMedia('(max-width:980px)'), name = () => { for (const b of $$('.side .it:not([data-show=pinned])')) small.matches ? b.dataset.tip = $('.lbl', b)?.textContent || '' : delete b.dataset.tip; }; small.addEventListener('change', name); name(); new MutationObserver(name).observe($('.side'), { childList: true, subtree: true }); }

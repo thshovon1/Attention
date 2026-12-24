@@ -19,6 +19,11 @@ export async function verifyVideo(blob, stats, M) {
     // Allow for encoder priming and timebase rounding, including very short cuts.
     if (!(duration > 0) || Math.abs(duration - stats.duration) > .15)
       bad('The video duration does not match your edits.');
+    // Open the file the way a player would: the first, middle and last pictures must decode.
+    if (await video.canDecode()) {
+      const sink = new M.VideoSampleSink(video);
+      for (const t of [first, first + duration / 2, last - 1e-3]) { const s = await sink.getSample(t).catch(() => null); if (!s) bad('A picture could not be read back.'); s.close(); }
+    }
     if (stats.audio) {
       const audio = await input.getPrimaryAudioTrack();
       if (!audio) bad('The audio track is missing.');
@@ -34,7 +39,7 @@ export async function verifyExport(result, kind, loadMB) {
   if (['mp4','webm','vertical'].includes(kind)) return verifyVideo(blob, stats, await loadMB());
   const head = new Uint8Array(await blob.slice(0,128).arrayBuffer());
   const tail = new Uint8Array(await blob.slice(-64).arrayBuffer());
-  if (kind === 'png') {
+  if (kind === 'png' || kind === 'cover' || kind === 'shots' && blob.type === 'image/png') {
     if (head.length < 45 || !at(head,0,[137,80,78,71,13,10,26,10]) ||
         ascii(head,12,16)!=='IHDR' || ascii(tail,-8,-4)!=='IEND') bad('The picture is incomplete.');
     const header = new DataView(head.buffer);
@@ -43,12 +48,12 @@ export async function verifyExport(result, kind, loadMB) {
     if (!/^GIF8[79]a$/.test(ascii(head,0,6)) || tail.at(-1)!==59 || blob.size < 14) bad('The animation is incomplete.');
   } else if (kind === 'captions') {
     if (!stats.cues || !ascii(head).includes(' --> ')) bad('No readable captions.');
-  } else if (kind === 'guide' && blob.type === 'application/zip') {
+  } else if ((kind === 'guide' || kind === 'shots') && blob.type === 'application/zip') {
     if (!at(head,0,[80,75,3,4]) || !at(tail,tail.length-22,[80,75,5,6])) bad('The guide archive is incomplete.');
     const end = new DataView(tail.buffer,tail.length-22);
-    if (end.getUint16(10,true)!==stats.steps+1 || end.getUint32(12,true)+end.getUint32(16,true)+22!==blob.size)
-      bad('Missing guide files.');
-  } else if (kind === 'guide' || kind === 'html') {
+    if (end.getUint16(10,true)!==(stats.files ?? stats.steps+1) || end.getUint32(12,true)+end.getUint32(16,true)+22!==blob.size)
+      bad('Files are missing from the archive.');
+  } else if (kind === 'guide' || kind === 'html' || kind === 'web') {
     if (!/^<!doctype html>/i.test(ascii(head)) || !/<\/html>\s*$/i.test(ascii(tail))) bad('The HTML page is incomplete.');
   } else bad('Unknown file type.');
 }

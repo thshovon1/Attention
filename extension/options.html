@@ -1,22 +1,22 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Settings · Attention</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="doc.css"><link rel="stylesheet" href="options.css"></head><body>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="doc.css"><link rel="stylesheet" href="options.css"></head><body><script src="/icons.js"></script>
 <header class="topbar">
   <span class="mark"><img src="/icons/48.png" alt=""></span><h1>Settings</h1>
-  <span class="saved" id="saved" role="status" aria-live="polite"><svg class="i sm"><use href="/icons.svg#check"/></svg>Saved</span>
+  <span class="saved" id="saved" role="status" aria-live="polite"><svg class="i sm"><use href="#i-check"/></svg>Saved</span>
   <span class="grow"></span><span class="ver tnum" id="ver"></span><span id="end"></span>
 </header>
 <div class="page">
 <nav class="toc" aria-label="Sections">
-  <a href="#appearance"><svg class="i"><use href="/icons.svg#palette"/></svg>Appearance</a>
-  <a href="#capture"><svg class="i"><use href="/icons.svg#camera"/></svg>Capture</a>
-  <a href="#capture-style"><svg class="i"><use href="/icons.svg#squircle"/></svg>Capture style</a>
-  <a href="#saving"><svg class="i"><use href="/icons.svg#folder-open"/></svg>Saving</a>
-  <a href="#shortcuts"><svg class="i"><use href="/icons.svg#keyboard"/></svg>Shortcuts</a>
-  <a href="#ai"><svg class="i"><use href="/icons.svg#sparkles"/></svg>On-device AI</a>
-  <a href="#captions"><svg class="i"><use href="/icons.svg#captions"/></svg>Captions</a>
-  <a href="#storage"><svg class="i"><use href="/icons.svg#hard-drive"/></svg>Storage</a>
-  <a href="#privacy"><svg class="i"><use href="/icons.svg#shield-check"/></svg>Privacy</a>
+  <a href="#appearance"><svg class="i"><use href="#i-palette"/></svg>Appearance</a>
+  <a href="#capture"><svg class="i"><use href="#i-camera"/></svg>Capture</a>
+  <a href="#capture-style"><svg class="i"><use href="#i-squircle"/></svg>Capture style</a>
+  <a href="#saving"><svg class="i"><use href="#i-folder-open"/></svg>Saving</a>
+  <a href="#shortcuts"><svg class="i"><use href="#i-keyboard"/></svg>Shortcuts</a>
+  <a href="#ai"><svg class="i"><use href="#i-sparkles"/></svg>On-device AI</a>
+  <a href="#captions"><svg class="i"><use href="#i-captions"/></svg>Captions</a>
+  <a href="#storage"><svg class="i"><use href="#i-hard-drive"/></svg>Storage</a>
+  <a href="#privacy"><svg class="i"><use href="#i-shield-check"/></svg>Privacy</a>
 </nav>
 <main>
 <section id="appearance">
@@ -82,13 +82,13 @@
 <section id="shortcuts">
   <header><h2>Shortcuts</h2><p>Chrome assigns the keys. One can be missing when another extension already uses it.</p></header>
   <div class="card"><div id="keys"></div>
-    <div class="row"><span class="grow muted" id="keysNote"></span><button id="keyset" class="btn"><svg class="i"><use href="/icons.svg#external-link"/></svg>Change in Chrome</button></div></div>
+    <div class="row"><span class="grow muted" id="keysNote"></span><button id="keyset" class="btn"><svg class="i"><use href="#i-external-link"/></svg>Change in Chrome</button></div></div>
 </section>
 
 <section id="ai">
   <header><h2>On-device AI</h2><p>Names captures, tidies recorded steps and reads text in images with Chrome’s built-in model. It runs on this computer; nothing is uploaded.</p></header>
   <div class="card">
-    <div class="row"><span class="grow lbl">Model<small id="aiNote"></small></span><span class="badge" id="aiState"></span><button class="btn sm" id="aiGet" hidden><svg class="i sm"><use href="/icons.svg#download"/></svg>Download</button></div>
+    <div class="row"><span class="grow lbl">Model<small id="aiNote"></small></span><span class="badge" id="aiState"></span><button class="btn sm" id="aiGet" hidden><svg class="i sm"><use href="#i-download"/></svg>Download</button></div>
     <div class="block" id="aiProg" hidden><progress class="bar" id="aiBar" max="1" value="0"></progress></div>
     <label class="row"><span class="grow lbl">Use on-device AI<small>Smart names and steps. The plain name is kept when the model can’t help.</small></span><span class="toggle"><input type="checkbox" id="aiOn"><i></i></span></label>
   </div>
@@ -97,7 +97,7 @@
 <section id="captions">
   <header><h2>Captions</h2><p>Live captions while you record, from Chrome’s on-device speech recognition. Nothing is sent to a server.</p></header>
   <div class="card">
-    <div class="row"><span class="grow lbl">Speech recognition<small id="srNote"></small></span><span class="badge" id="srState"></span><button class="btn sm" id="srGet" hidden><svg class="i sm"><use href="/icons.svg#download"/></svg>Install</button></div>
+    <div class="row"><span class="grow lbl">Speech recognition<small id="srNote"></small></span><span class="badge" id="srState"></span><button class="btn sm" id="srGet" hidden><svg class="i sm"><use href="#i-download"/></svg>Install</button></div>
     <label class="row"><span class="grow lbl">Caption recordings<small>Makes a transcript you can edit and export.</small></span><span class="toggle"><input type="checkbox" id="capsOn"><i></i></span></label>
   </div>
 </section>
@@ -110,7 +110,7 @@
     <div class="row"><span class="grow lbl">Recordings</span>
       <select id="rk" class="field w-sel" aria-label="Clear recordings"><option value="day">Clear after 24 hours</option><option value="week">Clear after 7 days</option><option value="never">Keep until I delete them</option></select></div>
     <div class="row"><span class="grow lbl">In use<small id="use"></small><progress class="bar" id="storageGauge" aria-label="Local storage used" max="1" hidden></progress><small id="storageWarning" role="status" hidden></small></span>
-      <button id="clr" class="btn danger"><svg class="i"><use href="/icons.svg#trash-2"/></svg>Clear everything</button></div>
+      <button id="clr" class="btn danger"><svg class="i"><use href="#i-trash-2"/></svg>Clear everything</button></div>
   </div>
 </section>
 

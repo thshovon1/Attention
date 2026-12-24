@@ -1,14 +1,14 @@
-# Attention 4.0.0
+# Attention 5.0.0
 
 A Chrome extension to capture, record and polish your screen.
 
-## Try the 4.0 test build
+## Try the 5.0 test build
 
 Use Chrome 135 or newer. Extract the extension ZIP, go to `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select the directory containing `manifest.json`.
 
-Test in a separate Chrome profile first. Export important captures before upgrading. Do not uninstall the existing copy. Attention 4 keeps the 3.0 IndexedDB schema at version 4. It refreshes the visibility information in older thumbnails and text indexes. A direct 2.0 upgrade still changes the database from schema 3 to 4. Preserve the original profile as the rollback path. Opening newer work in older code can discard new fields and bypass project retention rules.
+Test in a separate Chrome profile first. Export important captures before upgrading and do not uninstall the existing copy: uninstalling deletes its data. Attention 5 moves the local database `snapreel` from version 4 to 5 when it first opens. Attention 4 cannot open it afterwards, so the way back is a copy of the Chrome profile made before the upgrade together with the 4.0 build.
 
-Open **Projects** to create a workspace, add existing captures and set a shared kit. Backups contain the editable originals and are unencrypted. Restore trusted .attention files only. Restore creates new copies and disables live page refresh links. Recovery can restart unfinished video exports from the beginning for 24 hours with the same original recording and music.
+Open **Projects** to create a workspace, add existing captures and set a shared kit. Backups contain the editable originals and are unencrypted. Restore trusted .attention files only. Restore creates new copies and disables live page refresh links. An unfinished video export can be picked up for 24 hours. It carries on after the last finished part when the recording, edit and sound are unchanged, and otherwise starts from the beginning.
 
 To regenerate the supplied build from this source archive, use Node 22.13 or newer in the project directory. No dependency installation is needed for this path.
 
@@ -29,7 +29,13 @@ Use Node 22.13 or newer, Bash, Python 3, FFmpeg and the optional Node package `@
 bash tests/offline4.sh
 ```
 
-These checks exercise rendering and application logic with simulated browser APIs. For a real Chromium check, install Playwright and its matching Chromium binary and run `node tests/profile4.mjs dist` against the offline build. This opens a temporary profile to check Projects, a screenshot text search, Studio and compact mode. Before distributing this build, check the popup and keyboard shortcuts, upgrade a test Library, capture a dynamic page, record with a real camera and microphone, check synchronized MP4 and WebM playback, and run the Chromium performance suite. Browser speed and memory targets have not been measured for this build.
+These checks exercise rendering and application logic with simulated browser APIs. The browser suites load the built extension into temporary Chromium profiles. Install Playwright with its matching Chromium first:
+
+```sh
+node tests/all5.mjs dist
+```
+
+`node tests/all4.mjs dist` runs the browser checks that came with 4.0. Five of them are known to end differently, three of those on an untouched 4.0 as well. The top of `tests/all4.mjs` says why. Before distributing this build, check the popup and keyboard shortcuts, upgrade a test Library, capture a dynamic page, record with a real camera and microphone, check synchronized MP4 and WebM playback, and run the Chromium performance suite.
 
 ## Develop with Vite
 
@@ -59,8 +65,8 @@ Tests need Python 3 with Pillow and Playwright's Chromium. Set `PLAYWRIGHT_PATH`
 
 ```
 extension/            source (Vite root)
-  public/             copied as-is: manifest.json, icons, tools.js (injected into pages), boot.js
-  *.html              one page each: popup, studio, editor, recorder, library, projects, options, help, offscreen
+  public/             copied as-is: manifest.json, icons.js (made by scripts/icons.mjs), tools.js (injected into pages), boot.js
+  *.html              one page each: popup, studio, editor, story, recorder, library, projects, options, help, welcome, offscreen
   background.js       service worker (ES module)
   theme.css           design tokens and shared base styles
   theme.js            appearance runtime: theme + accent, synced across pages
@@ -68,6 +74,11 @@ extension/            source (Vite root)
   ui.js               shared controls, dialogs, toasts, view transitions and slider fills
   kits.js kit-model.js kits.css   shared style and watermark controls
   db.js look.js wallpapers.js engine.js zip.js save.js   shared modules
+  project-store.js    versions, branches and each project's own edits
+  story-*.js          the story model, its stage, timeline and outputs
+  tile-*.js proxy*.js cache-store.js   tall pictures in tiles, preview copies of long recordings
+  search-store.js     the Library's text index on disk
+  privacy*.js         covers for good and the check before sharing
 tests/                Playwright end-to-end tests, benchmarks, test pages
 ```
 

@@ -1,5 +1,5 @@
 // Small entry shared by Library and the dedicated project page.
-import { h, dialog, toast } from './ui.js';
+import { h, dialog, toast, unsaved } from './ui.js';
 import { newProject, addProject, updateProject, listProjects, cleanName } from './project-data.js';
 
 export function projectActions(ids) {
@@ -20,10 +20,15 @@ export async function chooseProject(ids=[], forceNew=false) {
     sync();
     input.onkeydown=e=>{if(e.key==='Enter' && !e.isComposing) input.closest('dialog').querySelector('.btn.primary').click();};
     if(!await answer) return;
-    const p=select.value ?
-      await updateProject(select.value, row=>{row.ids=[...new Set([...row.ids,...ids])];}) :
-      await addProject(newProject(cleanName(input.value),ids));
-    if(ids.length) toast('Added to '+p.name,{tone:'ok',action:{label:'Open',run:()=>location.assign('projects.html#'+p.id)}});
-    return p;
+    const into=select.value, named=cleanName(input.value), put=async()=>{
+      const p=into ?
+        await updateProject(into, row=>{row.ids=[...new Set([...row.ids,...ids])];}) :
+        await addProject(newProject(named,ids));
+      if(ids.length) toast('Added to '+p.name,{tone:'ok',action:{label:'Open',run:()=>location.assign('projects.html#'+p.id)}});
+      return p;
+    };
+    // What was chosen is kept, so trying again needs no second trip through the dialog.
+    const attempt=()=>put().catch(err=>{unsaved(err.message || 'Couldn’t save project.',attempt);});
+    return await attempt();
   } catch(err) {toast(err.message || 'Couldn’t save project.',{tone:'err'});}
 }

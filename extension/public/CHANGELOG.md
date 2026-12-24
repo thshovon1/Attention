@@ -1,3 +1,36 @@
+# Attention 5.0.0
+
+## Stories, versions and branches
+
+- Arrange captures as one story in Story Studio. The same scenes become a tutorial video, a vertical demo, an illustrated guide, an interactive walkthrough, promotional screenshots and a thumbnail. Change a step once and every output that uses it follows.
+- Each project edits its own copy. Cutting a recording or marking up a screenshot in one project leaves the original and every other project alone.
+- Save named versions, branch a project, compare two versions side by side and restore an older one. If two tabs change the same thing, both results are kept and you choose.
+- Suggest first cut finds clicks, spoken steps and still moments in a recording, and proposes zooms, notes and cuts you can play before you apply them.
+
+## Screenshots and recordings
+
+- Update from the page captures a linked screenshot again and shows before and after. Marks and covers are placed on the new picture, and anything uncertain has to be settled before the update is used.
+- Six collections, Gallery, Eclipse, Glacier, Prism, Atelier and Blueprint, add light, depth, tilt and texture. Five arrangements place one capture and its words for a page, a post, a phone, a document or a cover.
+- Three motion styles, Professional, Presentation and Cinematic, with dimming, a magnifier and a choice of less movement in finished files.
+- Microphone, tab sound and music are separate tracks with their own level, clean-up and quieter-while-speaking control.
+- Quick Edit opens everything it did as editable marks in Studio.
+
+## Sharing
+
+- Cover for good replaces what is under a cover in the finished file. Sound can be silenced the same way.
+- Before sharing lists what Attention could read in a story, video or screenshot, what looks personal and what it could not read. It is a help, not a guarantee.
+
+## Speed and safety
+
+- Very tall screenshots are drawn from tiles. Long, large recordings are edited through a small preview copy, and finished files always use the original.
+- Exporting several sizes reads the recording once and draws the sizes side by side. A video export that stopped carries on after its last finished part when nothing it uses has changed.
+- Project pages, their Studio and their stories read only their own captures. Studio lists a large Library a page at a time.
+- Backups now hold branches, versions, stories and the exact pictures a version used. Restores are checked first and can be interrupted safely. Backups from Attention 4 can still be restored.
+
+## Before you upgrade
+
+- The local database moves from version 4 to 5 the first time it opens. Older versions of Attention cannot open it afterwards. Keep a copy of the Chrome profile from before the upgrade if you may want to go back.
+
 # Attention 4.0.0
 
 ## Projects and recovery

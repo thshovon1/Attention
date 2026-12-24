@@ -29,7 +29,11 @@ main{overflow:auto;min-width:0}
 .filter [aria-pressed=true]{background:var(--hi);color:var(--text)}
 .controls .field{width:min(100%,245px)}
 .asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,244px),1fr));gap:22px 16px}
-.asset{position:relative;min-width:0;content-visibility:auto;contain-intrinsic-size:auto 230px}
+.asset-grid.windowed{display:block;position:relative}
+.asset{position:relative;min-width:0}
+.row-sheet,.nav-sheet{position:relative;width:100%}
+.note.warn{display:flex;gap:8px;align-items:flex-start;color:var(--warn-text)}
+.note.warn svg{margin-top:3px;flex:none}
 .thumb{background:var(--raise);border-radius:14px;display:grid;place-items:center;aspect-ratio:16/10;position:relative;overflow:hidden;border:1px solid var(--line);color:var(--mute)}
 .thumb img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
 .thumb>svg{width:30px;height:30px;stroke-width:1.35}
@@ -51,7 +55,8 @@ main{overflow:auto;min-width:0}
 .project-form,.project-form label,.picker{display:grid;gap:12px;min-width:0}
 .project-form label{gap:5px;color:var(--soft);font-weight:550}
 .project-form textarea{resize:vertical;min-height:76px}
-.picker .rows{max-height:42vh;overflow:auto}
+.picker .rows{height:min(42vh,420px);overflow:auto}
+.picker .choice small{margin-left:auto;flex:none}
 .choice{display:flex;gap:10px;align-items:center;min-height:36px;padding:5px;border-radius:6px}
 .choice:hover{background:var(--raise)}
 .choice span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

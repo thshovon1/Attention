@@ -14,12 +14,13 @@ const mediapipe = {
     for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) this.emitFile({ type: 'asset', fileName: `mediapipe/${f}`, source: readFileSync(resolve(dir, f)) });
   },
 };
-const pages = ['popup', 'projects', 'studio', 'editor', 'recorder', 'library', 'welcome', 'options', 'help', 'offscreen'];
+const pages = ['popup', 'projects', 'story', 'studio', 'editor', 'recorder', 'library', 'welcome', 'options', 'help', 'offscreen'];
 
 export default defineConfig(({ mode }) => ({
   root: src,
   base: './',
   plugins: [mediapipe],
+  worker: { format: 'es' }, // the media and preview workers load the codec library only when they need it
   build: {
     outDir: resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,
@@ -33,10 +34,11 @@ export default defineConfig(({ mode }) => ({
       input: {
         ...Object.fromEntries(pages.map(p => [p, resolve(src, `${p}.html`)])),
         background: resolve(src, 'background.js'),
+        'mix.worklet': resolve(src, 'mix.worklet.js'),
       },
       output: {
-        // The service worker must keep the name the manifest gives it.
-        entryFileNames: c => c.name === 'background' ? 'background.js' : 'assets/[name]-[hash].js',
+        // The service worker must keep the name the manifest gives it, and the sound worklet the one the pages load it by.
+        entryFileNames: c => ['background', 'mix.worklet'].includes(c.name) ? '[name].js' : 'assets/[name]-[hash].js',
         chunkFileNames: 'assets/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
       },

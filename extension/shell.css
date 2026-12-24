@@ -1,0 +1,95 @@
+/* The workspace shared by Studio, the video editor and Story Studio: header, navigator, stage, inspector and timeline in the same
+   places and at the same sizes. A page only styles what is its own. */
+:root{--shell-head:52px;--shell-nav:224px;--shell-side:292px;--shell-time:192px;--shell-rail:52px}
+html:has(>body.shell){height:100%}
+body.shell{display:grid;grid-template-rows:var(--shell-head) minmax(0,1fr);height:100dvh;overflow:hidden}
+.shell .topbar{height:var(--shell-head);gap:4px;padding:0 12px}
+.shell .topbar .vr{width:1px;height:18px;margin:0 6px;flex:none;background:var(--line-hi)}
+.shell .topbar .back{gap:2px;padding-left:6px;color:var(--soft);text-decoration:none}
+.shell .saved{color:var(--mute);font-size:12px;line-height:16px;white-space:nowrap;margin-inline:4px}
+.shell .doc-name{field-sizing:content;max-width:min(320px,26vw)}
+.shell .topbar [data-pane][aria-expanded=true]{color:var(--acc-text)}
+
+.shell-main{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr);min-width:0;min-height:0}
+.shell-main.railed{grid-template-columns:auto minmax(0,1fr) auto auto}
+.shell-main>.navigator{grid-column:1;grid-row:1}
+.shell-main>:is(.stage,.shell-work){grid-column:2;grid-row:1}
+.shell-main>.inspector{grid-column:3;grid-row:1}
+.shell-main>.rail{grid-column:4;grid-row:1;width:var(--shell-rail);min-height:0;overflow-y:auto;scrollbar-width:none}
+.shell-main>.rail>button{flex:none}
+
+.navigator{display:flex;flex-direction:column;width:var(--shell-nav);min-height:0;background:var(--panel);border-right:1px solid var(--line)}
+.navigator>.tabs{margin:12px 12px 8px;width:auto;flex:none}
+.navigator>[role=tabpanel]{flex:1;min-height:0;overflow-y:auto;padding:4px 8px 12px;scrollbar-gutter:stable}
+.navigator>footer{display:grid;gap:8px;padding:12px;border-top:1px solid var(--line);flex:none}
+.navigator>footer:empty,.navigator>footer:not(:has(>:not([hidden]))){display:none}
+.shell .inspector{width:var(--shell-side);min-width:0}
+.shell .inspector>header h2{font-size:15px;line-height:20px;font-weight:620;letter-spacing:-.016em}
+.shell .inspector>header p{font-size:12px;line-height:16px}
+.noside .navigator,.noins .inspector{display:none}
+.shell-work{display:grid;grid-template-rows:minmax(0,1fr) 52px min(var(--timeline,var(--shell-time)),60%);min-width:0;min-height:0}
+
+/* rows of the navigator: a number, a picture, what it is and how long */
+.nav-list{display:grid;align-content:start;gap:2px}
+.nav-row{display:grid;grid-template-columns:16px 56px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:48px;padding:6px;border:0;border-radius:var(--r);background:none;color:var(--text);font:inherit;text-align:left;text-decoration:none;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 48px}
+.nav-row.plain{grid-template-columns:56px minmax(0,1fr) auto}
+.nav-row.slim{grid-template-columns:28px minmax(0,1fr) auto;min-height:36px;padding-block:4px}
+.nav-row:hover{background:var(--raise);text-decoration:none}
+.nav-row[aria-current=true]{background:var(--acc-lo);box-shadow:inset 0 0 0 1px var(--acc-line)}
+.nav-row .n{color:var(--mute);font-size:11px;text-align:right}
+.nav-row :is(img,canvas,.ph){display:grid;place-items:center;width:56px;height:36px;border-radius:var(--r-xs);background:var(--raise);box-shadow:0 0 0 1px var(--canvas-ring);object-fit:cover;object-position:top;color:var(--mute)}
+.nav-row.slim .ph{width:28px;height:28px}
+.nav-row .what{min-width:0}
+.nav-row b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:13px;line-height:16px;font-weight:550;overflow:hidden;overflow-wrap:anywhere}
+.nav-row small{display:block;color:var(--mute);font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-row .tag{display:grid;color:var(--acc-text)}
+.nav-hint{margin:0;padding:8px 4px;color:var(--mute);font-size:12px;line-height:16px}
+.navigator .eyebrow{margin:4px 4px 8px}
+
+/* focus mode: the picture and its tools */
+.focus-view :is(.navigator,.inspector,.rail){display:none!important}
+.focus-view #focusview[aria-pressed=true]{color:var(--acc-text);background:var(--acc-lo)}
+.focus-view .stage{background-image:none}
+
+/* Narrower windows give up the navigator first, then the inspector. Both stay one button away and lie over the stage. */
+@media(max-width:1180px){
+  .shell .navigator{position:fixed;z-index:9;top:var(--shell-head);bottom:0;left:0;width:min(264px,calc(100vw - 48px));box-shadow:var(--sh-3);transition:translate var(--d-2) var(--ease)}
+  @starting-style{.shell .navigator{translate:-24px 0}}
+}
+@media(max-width:960px){
+  .shell .inspector{position:fixed;z-index:9;top:var(--shell-head);bottom:0;right:0;width:min(320px,calc(100vw - 48px));box-shadow:var(--sh-3);transition:translate var(--d-2) var(--ease)}
+  .shell .railed>.inspector{right:var(--shell-rail)}
+  .shell .project-bar{max-width:24vw}
+  @starting-style{.shell .inspector{translate:24px 0}}
+}
+@media(max-width:640px){
+  .shell .topbar{gap:2px;padding:0 8px}
+  .shell .topbar :is(#undo,#redo,#present,#focusview,.vr,.cmdk-trigger){display:none}
+  .shell .doc-name{max-width:none;min-width:40px;width:60px;flex:1 1 60px;field-sizing:fixed}
+  .shell .project-bar{max-width:32px}.shell .project-bar :is(.pb-name,.i:last-child){display:none}
+  .shell .inspector,.shell .navigator,.shell .railed>.inspector{top:auto;left:0;right:0;width:auto;height:min(58dvh,520px);border:0;border-top:1px solid var(--line-hi);border-radius:var(--r-xl) var(--r-xl) 0 0}
+  .shell-main.railed{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 48px}
+  .shell-main.railed>:is(.stage,.shell-work){grid-column:1}
+  .shell .railed>:is(.inspector,.navigator){bottom:48px}
+  .shell-main>.rail{grid-column:1;grid-row:2;flex-direction:row;width:auto;padding:0 8px;overflow:auto hidden;border:0;border-top:1px solid var(--line)}
+  .shell-main>.rail>button[aria-selected=true]::after{display:none}
+  @starting-style{.shell .inspector,.shell .navigator{translate:0 24px}}
+}
+@media(max-height:560px){.shell-work{grid-template-rows:minmax(0,1fr) 46px min(var(--timeline,120px),42%)}}
+
+/* the toolbar beside a selection */
+#ctxbar{left:0;top:0;padding:4px 6px;max-width:calc(100% - 16px);will-change:transform;transition:opacity var(--d-1)}
+@starting-style{#ctxbar{opacity:0}}
+/* it lies on the picture itself, so it is all but solid */
+:is(#ctxbar,#selbar).hud{background:color-mix(in oklch,var(--panel) 94%,transparent)}
+#ctxbar .btn.icon{width:28px;height:28px}
+#ctxbar .danger:hover{background:var(--danger-lo);color:var(--danger-text)}
+.focus-view .inspector{scrollbar-gutter:auto}
+
+/* playing in the whole window */
+.present-exit{top:14px;right:14px;width:32px;height:32px;padding:0}
+body.presenting{grid-template-rows:0 minmax(0,1fr)}
+body.presenting :is(#ctxbar,.topbar,.navigator,.inspector,.rail,#lanes,#tools,#views,#resize,#info){display:none!important}
+body.presenting .shell-work{grid-template-rows:minmax(0,1fr) 52px;grid-column:1/-1}
+@media(forced-colors:active){.nav-row[aria-current=true]{outline:2px solid Highlight;outline-offset:-2px}.navigator,.shell .inspector{border-color:ButtonText}}
+@media(prefers-reduced-motion:reduce){.shell :is(.navigator,.inspector){transition:none!important}}

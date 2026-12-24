@@ -4,14 +4,15 @@ import { cssColor } from './theme.js';
 import { saveBlob } from './save.js';
 import { S, hydrate } from './studio.js';
 import { findChanges } from './diff.js';
+import { openImage, paint, complete, redacted } from './tile-image.js';
 
 export async function openReview(after, before) {
   if (document.querySelector('dialog[open]')) return;
-  const sources = [...(after.versions || []).map((v, i) => ({ ...v, id: after.id + '~v' + i, name: 'Version ' + (i + 1) + ' · ' + ago(v.at) })),
+  const sources = [...(after.versions || []).map((v, i) => ({ ...v, id: after.id + '~v' + i, srcRev: v.at, privacy: after.privacy, name: 'Version ' + (i + 1) + ' · ' + ago(v.at) })),
     ...S.frames.filter(f => f !== after).reverse()];
   if (!sources.length) return;
-  const current = S.bmp[after.id];
-  let old, index = -1, regions = [], sequence = 0, queue = 0, z = 1, x = 0, y = 0, split = .5, moving, show = true, H = current.height;
+  const current = redacted(S.bmp[after.id], after.privacy?.regions); current.listeners?.add(schedule);
+  let old, raw, index = -1, regions = [], sequence = 0, queue = 0, z = 1, x = 0, y = 0, split = .5, moving, show = true, H = current.height;
   const W = current.width;
   const button = (ic, name, run) => h('button', { class: 'btn ghost icon', 'aria-label': name, dataset: { tip: name }, onclick: run }, icon(ic));
   const select = h('select', { class: 'field', 'aria-label': 'Earlier screenshot', onchange: load },
@@ -30,19 +31,19 @@ export async function openReview(after, before) {
     box, h('footer', {}, h('small', {}, 'Original images · Studio edits and blurs are excluded'), h('div', { class: 'grow' }),
       highlight, prev, detail, next, h('span', { class: 'vr' }), button('minus', 'Zoom out', () => zoom(.8)), fitBtn, button('plus', 'Zoom in', () => zoom(1.25))));
   const ro = new ResizeObserver(() => fit());
-  d.onclose = () => { sequence++; old?.close(); old = null; ro.disconnect(); cancelAnimationFrame(queue); d.remove(); };
+  d.onclose = () => { current.listeners?.delete(schedule); sequence++; raw?.close(); old = raw = null; ro.disconnect(); cancelAnimationFrame(queue); d.remove(); };
   document.body.append(d); d.showModal(); ro.observe(box); load();
   async function load() {
     const n = ++sequence;
     report.disabled = next.disabled = prev.disabled = true;
-    detail.textContent = 'Comparing…'; old?.close(); old = null; regions = []; index = -1;
+    detail.textContent = 'Comparing…'; raw?.close(); old = raw = null; regions = []; index = -1;
     handle.hidden = true; map.hidden = true; g.clearRect(0, 0, cv.width, cv.height);
     try {
       const source = await hydrate(sources[select.selectedIndex]);
       if (n !== sequence) return;
-      const b = await createImageBitmap(source.src);
+      const b = await openImage(source);
       if (n !== sequence) { b.close(); return; }
-      old = b; H = Math.max(current.height, Math.round(old.height * W / old.width));
+      b.listeners?.add(schedule); raw = b; old = redacted(b, source.privacy?.regions); H = Math.max(current.height, Math.round(old.height * W / old.width));
       handle.hidden = false; fit();
       const diff = await findChanges(old, current, { cancelled: () => n !== sequence });
       if (n !== sequence) return;
@@ -78,7 +79,7 @@ export async function openReview(after, before) {
     g.setTransform(scale, 0, 0, scale, 0, 0); g.clearRect(0, 0, w, h);
     for (const [img, left, right] of [[old, 0, line], [current, line, w]]) {
       g.save(); g.beginPath(); g.rect(left, 0, right - left, h); g.clip();
-      g.drawImage(img, x, y, W * z, img.height * W / img.width * z); g.restore();
+      paint(g, img, x, y, W * z, img.height * W / img.width * z); g.restore();
     }
     const accent = cssColor('--acc');
     if (show) regions.forEach((r, i) => {
@@ -93,7 +94,7 @@ export async function openReview(after, before) {
       map.width = Math.max(1, Math.round(W * k * scale)); map.height = Math.max(1, Math.round(H * k * scale));
       map.style.width = W * k + 'px'; map.style.height = H * k + 'px';
       const m = map.getContext('2d'); m.scale(scale, scale);
-      m.drawImage(current, 0, 0, W * k, current.height * k);
+      paint(m, current, 0, 0, W * k, current.height * k);
       m.fillStyle = accent;
       for (const r of regions) m.fillRect(r.x * k, r.y * k, Math.max(3, r.w * k), Math.max(3, r.h * k));
       m.strokeStyle = cssColor('--text'); m.lineWidth = 1.5;
@@ -135,8 +136,7 @@ export async function openReview(after, before) {
       const c = new OffscreenCanvas(w * 2 + 72, h + 104), ctx = c.getContext('2d');
       ctx.fillStyle = '#15171b'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.font = '600 17px sans-serif'; ctx.fillStyle = '#f7f7fb'; ctx.fillText('Before', 24, 34); ctx.fillText('After', w + 48, 34);
-      ctx.drawImage(old, 24, 54, w, old.height * w / old.width);
-      ctx.drawImage(current, w + 48, 54, w, current.height * k);
+      await complete([old, current], () => { paint(ctx, old, 24, 54, w, old.height * w / old.width); paint(ctx, current, w + 48, 54, w, current.height * k); });
       ctx.strokeStyle = '#00a5ed'; ctx.lineWidth = 2;
       regions.forEach(r => ctx.strokeRect(w + 46 + r.x * k, 52 + r.y * k, r.w * k + 4, r.h * k + 4));
       ctx.font = '500 14px sans-serif'; ctx.fillText('Attention   /   ' + regions.length + (regions.length === 1 ? ' change' : ' changes'), 24, h + 82);

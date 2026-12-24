@@ -1,7 +1,7 @@
 import { needsMask } from './library-privacy.js';
 import { h, icon, ago } from './ui.js';
 import { LOOK } from './look.js';
-import { S, head, sec, restore, review, markLabel } from './studio.js';
+import { S, head, sec, restore, review, restoreCapture, markLabel } from './studio.js';
 
 const labels = { pad: 'Padding', radius: 'Corners', crop: 'Crop', shadow: 'Shadow', brand: 'Watermark', bg: 'Background', ratio: 'Aspect ratio',
   size: 'Picture size', border: 'Border', mockup: 'Frame', mockTitle: 'Frame title', shadowKind: 'Shadow style', bdRadius: 'Backdrop corners' };
@@ -43,8 +43,9 @@ export function panel() {
           if (c.isConnected) { c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); }
           b.close();
         }).catch(() => {});
-        return h('button', { class: 'revision', onclick: () => review(f.id + '~v' + i) },
+        const open = h('button', { class: 'revision', onclick: () => review(f.id + '~v' + i) },
           h('span', {}, c), h('div', {}, h('b', {}, i === 0 ? 'Previous capture' : ago(v.at)), h('small', {}, new Date(v.at).toLocaleString())), icon('chevron-right', 'i sm'));
+        return v.edit && !f.project5 ? h('div', { class: 'capture-row' }, open, h('button', { class: 'btn ghost sm', 'aria-label': `Go back to the capture from ${ago(v.at)}`, onclick: () => restoreCapture(i) }, icon('undo-2', 'i sm'), 'Go back to this capture')) : open;
       })),
     sec('Recent edits', h('p', { class: 'hint' }, 'The most recent steps reopen with this screenshot. Restoring a step and editing replaces later changes.'), edits)];
 }

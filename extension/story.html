@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Story · Attention</title>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="story.css"><link rel="stylesheet" href="editor-header.css"></head><body class="shell"><script src="/icons.js"></script>
+<header class="topbar">
+  <a class="mark" id="home" href="projects.html" aria-label="Projects"><img src="/icons/48.png" alt=""></a>
+  <button id="toggle-nav" class="btn ghost icon" data-pane="nav" aria-label="Scenes, assets and layers" data-tip="Scenes, assets and layers"><svg class="i"><use href="#i-panel-left-open"/></svg></button>
+  <span id="project-slot" hidden></span>
+  <input id="name" class="doc-name" spellcheck="false" maxlength="200" placeholder="Untitled story" aria-label="Story name">
+  <span class="grow"></span>
+  <button id="undo" class="btn ghost icon" aria-label="Undo" data-tip="Undo" disabled><svg class="i"><use href="#i-undo-2"/></svg></button>
+  <button id="redo" class="btn ghost icon" aria-label="Redo" data-tip="Redo" disabled><svg class="i"><use href="#i-redo-2"/></svg></button>
+  <span id="saved" class="saved" role="status" aria-live="polite"></span>
+  <span class="vr"></span>
+  <button id="focusview" class="btn ghost icon" aria-label="Focus mode" data-tip="Focus mode" data-keys="F" aria-pressed="false"><svg class="i"><use href="#i-focus"/></svg></button>
+  <button id="present" class="btn ghost icon" aria-label="Play full window" data-tip="Play full window"><svg class="i"><use href="#i-presentation"/></svg></button>
+  <button id="fold" class="btn ghost icon" data-pane="side" aria-label="Toggle inspector" data-tip="Toggle inspector"><svg class="i"><use href="#i-panel-right"/></svg></button>
+  <button id="editor-more" type="button" class="btn ghost icon" aria-label="More actions" data-tip="More actions" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="#i-ellipsis"/></svg></button>
+  <button id="exp" class="btn primary" disabled>Export</button>
+</header>
+<main id="app" class="shell-main" inert>
+  <nav id="navigator" class="navigator" aria-label="Story">
+    <div class="seg block tabs" role="tablist" aria-label="Navigator">
+      <button role="tab" id="t-scenes" aria-controls="list" data-tab="scenes">Scenes</button><button role="tab" id="t-assets" aria-controls="list" data-tab="assets">Assets</button><button role="tab" id="t-layers" aria-controls="list" data-tab="layers">Layers</button>
+    </div>
+    <div id="list" role="tabpanel"></div>
+    <footer id="nav-foot"></footer>
+  </nav>
+  <section id="work" class="shell-work">
+    <div id="stage" class="stage">
+      <div id="picture"><canvas id="cv" aria-label="Preview"></canvas><canvas id="over" tabindex="0" aria-label="Drawing" role="application"></canvas></div>
+      <div id="tools" class="hud" role="toolbar" aria-label="Drawing tools" hidden></div>
+      <div id="views" class="hud" role="group" aria-label="Format"></div>
+      <div id="hud" class="hud" role="status" hidden></div>
+      <p id="notice" class="stage-notice" role="status" hidden></p>
+      <div id="blank" class="empty" hidden></div>
+    </div>
+    <div id="tbar">
+      <div id="resize" role="separator" aria-label="Timeline height" aria-controls="lanes" aria-orientation="horizontal" tabindex="0"></div>
+      <span id="time" class="tnum"><b>0:00.00</b><span>0:00.00</span></span>
+      <div id="transport"></div>
+      <div id="right"></div>
+    </div>
+    <div id="lanes" aria-label="Timeline"><div id="inner"></div></div>
+  </section>
+  <aside id="panel" class="inspector" aria-label="Properties"></aside>
+</main>
+<script type="module" src="story.js"></script>
+<script type="module" src="editor-header.js"></script>
+</body></html>

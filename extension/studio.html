@@ -1,48 +1,57 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Studio · Attention</title>
-<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="editor-header.css"></head><body>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="editor-header.css"></head><body class="shell"><script src="/icons.js"></script>
 <header class="topbar">
   <a class="mark" href="library.html" aria-label="Library"><img src="/icons/48.png" alt=""></a>
-  <a class="btn ghost sm back" href="library.html"><svg class="i sm"><use href="/icons.svg#chevron-left"/></svg>Library</a>
+  <button id="toggle-nav" class="btn ghost icon" data-pane="nav" aria-label="Scenes, assets and layers" data-tip="Scenes, assets and layers"><svg class="i"><use href="#i-panel-left-open"/></svg></button>
+  <a class="btn ghost sm back" href="library.html"><svg class="i sm"><use href="#i-chevron-left"/></svg>Library</a>
   <span class="vr"></span>
-  <input class="doc-name" id="name" spellcheck="false" placeholder="Untitled" aria-label="Screenshot name">
-  <span id="saved" class="saved" aria-live="polite"></span>
-  <button id="upd" aria-label="Update from page" class="btn ghost sm" hidden><svg class="i sm"><use href="/icons.svg#refresh-cw"/></svg>Update</button>
+  <span id="project-slot" hidden></span>
+  <input class="doc-name" id="name" disabled spellcheck="false" placeholder="Untitled" aria-label="Screenshot name">
+  <button id="upd" aria-label="Update from page" class="btn ghost sm" hidden><svg class="i sm"><use href="#i-refresh-cw"/></svg>Update</button>
   <span class="grow"></span>
-  <button id="board" class="btn ghost" aria-label="Artboards" data-tip="Arrange screenshots on one canvas"><svg class="i sm"><use href="/icons.svg#layout-template"/></svg><span>Artboards</span></button>
-  <button id="review" class="btn ghost icon" aria-label="Compare screenshots" data-tip="Compare screenshots"><svg class="i"><use href="/icons.svg#git-compare"/></svg></button>
+  <button id="board" class="btn ghost" aria-label="Artboards" data-tip="Arrange screenshots on one canvas"><svg class="i sm"><use href="#i-layout-template"/></svg><span>Artboards</span></button>
+  <button id="review" class="btn ghost icon" aria-label="Compare screenshots" data-tip="Compare screenshots"><svg class="i"><use href="#i-git-compare"/></svg></button>
   <span class="vr"></span>
-  <button id="undo" class="btn ghost icon" aria-label="Undo"><svg class="i"><use href="/icons.svg#undo-2"/></svg></button>
-  <button id="redo" class="btn ghost icon" aria-label="Redo"><svg class="i"><use href="/icons.svg#redo-2"/></svg></button>
+  <button id="undo" class="btn ghost icon" aria-label="Undo"><svg class="i"><use href="#i-undo-2"/></svg></button>
+  <button id="redo" class="btn ghost icon" aria-label="Redo"><svg class="i"><use href="#i-redo-2"/></svg></button>
+  <span id="saved" class="saved" role="status" aria-live="polite"></span>
   <span class="vr"></span>
-  <button id="focusview" class="btn ghost icon" aria-label="Focus mode" data-tip="Focus mode" data-keys="F" aria-pressed="false"><svg class="i"><use href="/icons.svg#focus"/></svg></button>
-  <button id="pin" class="btn ghost icon" aria-label="Pin" aria-pressed="false"><svg class="i"><use href="/icons.svg#pin"/></svg></button>
-  <button id="share" class="btn ghost"><svg class="i sm"><use href="/icons.svg#share-2"/></svg>Share</button>
-  <button id="editor-more" type="button" class="btn ghost icon" aria-label="More actions" data-tip="More actions" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="/icons.svg#ellipsis"/></svg></button>
-  <button id="copy" class="btn"><svg class="i sm"><use href="/icons.svg#copy"/></svg>Copy</button>
-  <div class="split"><button id="dl" class="btn primary">Export</button><button id="dlmenu" class="btn primary" aria-label="Export options" aria-haspopup="menu"><svg class="i sm"><use href="/icons.svg#chevron-down"/></svg></button></div>
+  <button id="focusview" class="btn ghost icon" aria-label="Focus mode" data-tip="Focus mode" data-keys="F" aria-pressed="false"><svg class="i"><use href="#i-focus"/></svg></button>
+  <button id="pin" class="btn ghost icon" aria-label="Pin" aria-pressed="false"><svg class="i"><use href="#i-pin"/></svg></button>
+  <button id="share" class="btn ghost"><svg class="i sm"><use href="#i-share-2"/></svg>Share</button>
+  <button id="editor-more" type="button" class="btn ghost icon" aria-label="More actions" data-tip="More actions" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="#i-ellipsis"/></svg></button>
+  <button id="copy" class="btn"><svg class="i sm"><use href="#i-copy"/></svg>Copy</button>
+  <div class="split"><button id="dl" class="btn primary">Export</button><button id="dlmenu" class="btn primary" aria-label="Export options" aria-haspopup="menu"><svg class="i sm"><use href="#i-chevron-down"/></svg></button></div>
 </header>
-<main>
-  <aside id="side" aria-label="Screenshots">
-    <header><span class="eyebrow">Screenshots</span><span id="count" class="badge"></span><span class="grow"></span>
-      <button id="hideside" class="btn ghost icon sm" aria-label="Hide screenshots"><svg class="i sm"><use href="/icons.svg#panel-left-close"/></svg></button></header>
-    <div id="shots" role="listbox" aria-label="Screenshots" aria-multiselectable="true"></div>
-    <footer><div id="combine" hidden></div><button id="imp" class="btn block"><svg class="i sm"><use href="/icons.svg#image-plus"/></svg>Import</button></footer>
+<main class="shell-main railed">
+  <aside id="side" class="navigator" aria-label="Navigator">
+    <div class="seg block tabs" role="tablist" aria-label="Navigator">
+      <button role="tab" id="t-scenes" aria-controls="nav-scenes" data-tab="scenes">Scenes</button><button role="tab" id="t-assets" aria-controls="nav-assets" data-tab="assets">Assets</button><button role="tab" id="t-layers" aria-controls="nav-layers" data-tab="layers">Layers</button>
+    </div>
+    <div id="nav-scenes" role="tabpanel" aria-labelledby="t-scenes" class="nav-list" hidden></div>
+    <div id="nav-assets" role="tabpanel" aria-labelledby="t-assets">
+      <h2 class="eyebrow">Screenshots <span id="count" class="badge"></span></h2>
+      <div id="shots" role="listbox" aria-label="Screenshots" aria-multiselectable="true"></div>
+    </div>
+    <div id="nav-layers" role="tabpanel" aria-labelledby="t-layers" class="nav-list" hidden></div>
+    <footer><div id="nav-foot" hidden></div><div id="combine" hidden></div><button id="imp" class="btn block"><svg class="i sm"><use href="#i-image-plus"/></svg>Import</button></footer>
   </aside>
   <section id="stage" class="stage">
     <canvas id="cv"></canvas>
     <div id="empty" class="empty" hidden></div>
     <div id="dock" class="hud" role="toolbar" aria-label="Tools" hidden></div>
-    <button id="showside" class="hud btn ghost icon" aria-label="Show screenshots" hidden><svg class="i"><use href="/icons.svg#panel-left-open"/></svg></button>
     <div id="mini" hidden><canvas></canvas><i></i></div>
     <div id="loupe" hidden><canvas width="110" height="110"></canvas><b></b></div>
     <div id="info" class="tnum" hidden></div>
     <div id="zoom" class="hud" role="toolbar" aria-label="Zoom" hidden>
-      <button id="toggleins" class="btn ghost icon" aria-label="Toggle inspector" data-tip="Toggle inspector" aria-pressed="true"><svg class="i"><use href="/icons.svg#panel-right"/></svg></button>
+      <button id="toggleins" class="btn ghost icon" data-pane="side" aria-label="Toggle inspector" data-tip="Toggle inspector" aria-pressed="true"><svg class="i"><use href="#i-panel-right"/></svg></button>
       <span class="vr"></span>
-      <button class="btn ghost icon" data-z="out" aria-label="Zoom out"><svg class="i"><use href="/icons.svg#zoom-out"/></svg></button>
+      <button id="fmtbtn" class="btn ghost icon" aria-label="Formats and framing" data-tip="Formats and framing"><svg class="i"><use href="#i-layout-template"/></svg></button>
+      <span class="vr"></span>
+      <button class="btn ghost icon" data-z="out" aria-label="Zoom out"><svg class="i"><use href="#i-zoom-out"/></svg></button>
       <button id="zpct" class="btn ghost tnum" aria-haspopup="menu">100%</button>
-      <button class="btn ghost icon" data-z="in" aria-label="Zoom in"><svg class="i"><use href="/icons.svg#zoom-in"/></svg></button>
-      <span class="vr"></span><button class="btn ghost icon" data-z="fit" aria-label="Fit"><svg class="i"><use href="/icons.svg#maximize"/></svg></button>
+      <button class="btn ghost icon" data-z="in" aria-label="Zoom in"><svg class="i"><use href="#i-zoom-in"/></svg></button>
+      <span class="vr"></span><button class="btn ghost icon" data-z="fit" aria-label="Fit"><svg class="i"><use href="#i-maximize"/></svg></button>
     </div>
     <div id="selbar" class="hud" role="toolbar" aria-label="Selected mark" hidden></div>
   </section>

@@ -25,8 +25,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:0}
 #note.over{background:oklch(from var(--bg) l c h / .7);backdrop-filter:blur(10px) saturate(1.2)}
 #note>.spin{width:22px;height:22px;color:var(--mute)}
 #note>p{color:var(--mute)}
-#spec{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12.5px}
-#spec b{padding:2px 6px;border-radius:var(--r-xs);background:var(--raise);border:1px solid var(--line);color:var(--soft);font-weight:550;font-size:11.5px}
+#spec{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12px}
+#spec b{padding:2px 6px;border-radius:var(--r-xs);background:var(--raise);border:1px solid var(--line);color:var(--soft);font-weight:550;font-size:12px}
 
 /* countdown: a draining ring on glass; Space starts now, Esc cancels */
 #count{position:absolute;inset:0;z-index:3;display:grid;place-content:center;justify-items:center;gap:20px;background:oklch(from var(--bg) l c h / .45);backdrop-filter:blur(6px);animation:fade var(--d-2) both}
@@ -88,8 +88,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:0}
 .thumb .spin{position:absolute;inset:0;margin:auto;color:#fff}
 .lab{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px;margin-top:2px;color:var(--soft);font-size:12px;font-weight:500}
 .keys{display:inline-flex;gap:3px}
-.sz>button{height:20px;padding:0 8px;font-size:11.5px}
-.lay>button{padding:0 6px;font-size:12.5px}
+.sz>button{height:20px;padding:0 8px;font-size:12px}
+.lay>button{padding:0 6px;font-size:13px}
 .walls{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .walls button{aspect-ratio:13/8;padding:0;border:0;border-radius:var(--r-sm);overflow:hidden;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line);
   transition:box-shadow var(--d-1),transform var(--d-3) var(--spring)}
@@ -98,7 +98,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:0}
 .walls button[aria-pressed=true]{box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--acc)}
 .walls .add{display:grid;place-items:center;color:var(--mute);background:none;box-shadow:inset 0 0 0 1px var(--line-hi)}
 .walls .add:hover{color:var(--text);background:var(--raise)}
-.msg{display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:8px 10px;border-radius:var(--r);background:var(--warn-lo);color:var(--warn-text);font-size:12.5px;line-height:1.4}
+.msg{display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:8px 10px;border-radius:var(--r);background:var(--warn-lo);color:var(--warn-text);font-size:13px;line-height:1.4}
 .msg>.i{margin-top:1px}
 .msg>.btn{margin:-4px -4px -4px auto;color:inherit}
 
@@ -128,13 +128,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:0}
 .hw{color:var(--mute);font-size:12px}
 .setup footer{padding:14px 16px 16px;border-top:1px solid var(--line)}
 /* dot and label stay centred; the shortcut sits in the right-hand column, so the two never meet */
-#rec{display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);gap:0;height:44px;padding:0 12px;font-size:14.5px;font-weight:600}
+#rec{display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(max-content,1fr);gap:0;height:44px;padding:0 12px;font-size:14.5px;font-weight:600}
 #rec:not(.rec) .dot{display:none}
 #rec .dot{grid-column:2;width:10px;height:10px;margin-right:10px;border-radius:50%;background:currentColor;transition:border-radius var(--d-2) var(--ease)}
 #rec.on .dot{border-radius:2px}
 #recLab{grid-column:3}
 #rec .rk{grid-column:4;justify-self:end;display:flex;gap:3px;padding-left:8px}
-#rec.rec kbd{background:oklch(100% 0 0 / .18);border-color:transparent;box-shadow:none;color:inherit}
+#rec.rec kbd{background:oklch(0% 0 0 / .2);border-color:transparent;box-shadow:none;color:inherit}
 
 /* dialogs: tab chooser and shortcuts */
 .tabs{display:grid;gap:2px;max-height:min(420px,56vh);margin:0 -10px;overflow-y:auto}
@@ -200,7 +200,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:0}
 #session .row{min-height:36px}
 #session .row b{font-weight:540}
 #elapsed{font-size:44px;font-weight:580;line-height:1.15;letter-spacing:-.055em;margin:14px 0 8px}
-#healthMsg{font-size:12.5px;color:var(--soft)}
+#healthMsg{font-size:13px;color:var(--soft)}
 #session .shortcuts{color:var(--soft)}
 #opts:has(+ #session:not([hidden])){display:none}
 .stage:has(#pill:not([hidden])) .storage{bottom:auto;left:auto;right:22px;top:50px}
@@ -243,3 +243,21 @@ body.compact-remote{display:grid;place-items:center;grid-template-rows:1fr;heigh
 .compact-remote #pill .clock{padding-left:6px;font-size:13px}
 .compact-remote #pill .btn.icon{width:30px}
 #editableRow[hidden]{display:none}
+
+/* How the recording is going: a word in the controls, the details one press away. A warning stays when the controls recede. */
+#pstat{gap:7px;padding:0 9px;font-size:12px;color:var(--soft)}
+#pstat i{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+#pstat.warn{color:var(--warn-text)}#pstat.warn i{background:var(--warn);border-radius:2px;rotate:45deg}
+#pill.quiet:not(:hover,:focus-within) #pstat:not(.warn){display:none}
+#pill.quiet:has(#pstat.warn){opacity:1}
+#healthBox{position:absolute;left:0;bottom:calc(100% + 10px);display:grid;gap:2px;width:max-content;min-width:min(320px,100%);max-width:min(400px,calc(100cqw - 32px));padding:8px;border-radius:var(--r-lg);white-space:normal}
+#healthBox{background:var(--panel);backdrop-filter:none}
+#healthBox[hidden]{display:none}
+/* messages stay clear of Pause and Stop */
+body:has(#pill:not([hidden])) .toasts{bottom:92px}
+#healthBox>div{display:flex;align-items:center;gap:10px;min-height:38px;padding:4px 8px;border-radius:var(--r-md)}
+#healthBox span{flex:1;font-weight:550}#healthBox small{display:block;font-weight:400;font-size:12px;color:var(--mute)}#healthBox small:empty{display:none}
+#healthBox b{font-weight:500;font-size:13px;text-align:right;color:var(--soft)}
+#healthBox .warn{background:var(--warn-lo)}#healthBox .warn :is(b,.i){color:var(--warn-text)}
+#room.warn{color:var(--warn-text)}
+.compact-remote #pstat:disabled{opacity:1}

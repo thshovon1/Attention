@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northline • Pilot report</title>
+<style>
+* { box-sizing:border-box } body { margin:0; font:15px/1.4 system-ui,sans-serif; color:#16253b; background:#f3f5f8 }
+main { max-width:1050px; margin:auto; padding:32px clamp(14px,4vw,48px) }
+header,section,.row { display:flex; align-items:center; flex-wrap:wrap; gap:16px; justify-content:space-between }
+.brand{font-weight:720; letter-spacing:-.6px; font-size:20px}.brand span{color:#2355d4}
+section{background:white;border:1px solid #dfe4ee;border-radius:18px;margin-top:18px;padding:24px}
+h1{font-size:clamp(25px,4vw,37px);letter-spacing:-.04em;margin:48px 0 4px}
+p,small {color:#53637d;margin:0} strong{font-size:29px;letter-spacing:-1px;display:block}
+button{cursor:pointer;background:#2456da;border:none;color:white;border-radius:9px;font:600 14px system-ui;padding:12px 18px}
+button.secondary{color:#1844a6;background:#eaf0ff}
+button:hover{filter:brightness(.9)}
+.chart{width:100%;height:auto;display:block}
+section>div{max-width:100%;overflow-wrap:anywhere}
+#notice,.space{height:76px;margin-top:12px;padding:12px 18px}
+#notice{background:#fff0c7;color:#654000;border-radius:12px}
+.row{padding:18px 0;gap:10px}
+#private{font:14px/1.6 ui-monospace,monospace}
+#status{font-weight:600}
+[hidden]{display:none}
+</style>
+<main>
+<header><div class="brand"><span>◒</span> Northline</div><small>Research team · Sample workspace</small></header>
+<h1>Pilot report</h1><p>June 1–30 · All locations</p>
+<section><div><small>Visits</small><strong>64,280</strong></div><div><small>Conversion</small><strong>8.2%</strong></div><div><small>Active pilots</small><strong>72</strong></div>
+<svg viewBox="0 0 800 140" class="chart" role="img" aria-label="Rising pilot visits in June">
+<path fill="none" stroke="#e0e6ef" d="M0 10h800 M0 50h800 M0 90h800 M0 130h800"/>
+<path fill="#eff4ff" d="M0 112 50 109 100 75 150 86 200 67 250 76 300 36 350 69 400 53 450 70 500 85 550 64 600 71 650 37 700 54 750 28 800 10V140H0Z"/>
+<path fill="none" stroke="#2456da" stroke-width="4" d="M0 112 50 109 100 75 150 86 200 67 250 76 300 36 350 69 400 53 450 70 500 85 550 64 600 71 650 37 700 54 750 28 800 10"/>
+</svg></section>
+<div id="notice" hidden>Revised totals are available. Review the report before sending.</div>
+<section id="target"><div><b>Report owner</b><div id="private">pilot-8067@example.invalid<br>DEMO-ONLY-4829</div></div><button id="export">Export report</button><button id="duplicate" hidden>Export report</button></section>
+<div id="pad" class="space"></div>
+<div class="row"><p id="status" role="status">Report ready</p><button id="done" class="secondary" hidden>Confirm export</button></div>
+<div class="row"><small>Local test page · synthetic data</small><div><button class="secondary" id="shift">Move section</button> <button class="secondary" id="ambiguous">Duplicate action</button> <button class="secondary" id="reset">Reset</button></div></div>
+</main>
+<script>
+const el = id => document.getElementById(id)
+const mode = value => {
+  el('notice').hidden = value === 'base'
+  el('pad').hidden = value !== 'base'
+  el('duplicate').hidden = value !== 'ambiguous'
+  el('done').hidden = true
+  el('status').textContent = 'Report ready'
+}
+el('export').onclick = () => {
+  el('done').hidden = false
+  el('status').textContent = 'PDF selected'
+}
+el('done').onclick = () => {
+  el('done').hidden = true
+  el('status').textContent = 'Report exported in simulation'
+}
+el('shift').onclick = () => mode('shift')
+el('ambiguous').onclick = () => mode('ambiguous')
+el('reset').onclick = () => mode('base')
+</script>
+</html>

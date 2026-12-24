@@ -1,5 +1,6 @@
-import { $, $$, h, icon, keys, dialog, toast, clock, clamp } from './ui.js';
-import { cssColor, getUI } from './theme.js';
+import { $, $$, h, icon, keys, dialog, toast, keep, clock, clamp } from './ui.js';
+import { getUI } from './theme.js';
+import { pickRegion } from './capture-select.js';
 import { initPalette } from './palette.js';
 import { RecStore, pageName } from './db.js';
 import { signal, session, meter, health } from './recorder-health.js';
@@ -19,7 +20,7 @@ const C = { sound: true, devs: { mic: '', cam: '' }, bubble: { x: .12, y: .8, si
 const R = { mode: H.get('mode') || 'tab', tabId: +H.get('tab') || 0, sid: H.get('sid') || '', tab: null, stream: null, via: '', label: '', area: null,
   src: 'none', W: 0, H: 0, mic: null, cam: null, fx: null, img: '', privacy: false, captions: true, speech: 'unavailable', state: 'idle', hue: 272, cd: null };
 const A = {}, frame = $('#frame'), pv = $('#pv');
-const save = () => chrome.storage.local.set({ rs: { ...C, mic: !!R.mic, cam: !!R.cam } });
+const store = o => keep('Couldn’t save this choice. It still applies to this recording.', () => chrome.storage.local.set(o)), save = () => store({ rs: { ...C, mic: !!R.mic, cam: !!R.cam } });
 const press = (box, v) => $$(':scope > button', box).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v)));
 const live = () => R.state === 'recording' || R.state === 'paused';
 
@@ -97,7 +98,7 @@ function paintSrc() {
   $('#stitle').textContent = sc ? (on ? R.label : 'Screen or window') : t ? t.title || t.url : 'No tab chosen';
   $('#ssub').textContent = sc ? (on ? 'Shared through Chrome' : 'Chosen when you record') : R.mode === 'area' ? (R.area && R.W ? `Area · ${R.W} × ${R.H}` : 'No area selected') : t ? host(t.url) : '';
   $('#fav').hidden = sc || !t?.fav; if (!sc && t?.fav) $('#fav').src = t.fav;
-  $('#src .ico use').setAttribute('href', `/icons.svg#${sc ? 'monitor' : 'app-window'}`);
+  $('#src .ico use').setAttribute('href', `#i-${sc ? 'monitor' : 'app-window'}`);
   $('#change').textContent = sc ? (on ? 'Change' : 'Choose') : R.mode === 'area' ? 'Select area' : 'Change';
   $('#retab').hidden = R.mode !== 'area'; hints();
 }
@@ -229,41 +230,12 @@ async function chooseTab() {
 }
 
 /* ---------- area: drawn on the page itself ---------- */
-function pickRegion(acc) {
-  return new Promise(res => {
-    const host = document.createElement('attn-area'), root = host.attachShadow({ mode: 'closed' });
-    host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647';
-    root.innerHTML = `<style>
-      .o{position:fixed;inset:0;cursor:crosshair;user-select:none;background:rgb(10 11 14/.42);font:500 13px/1 Inter,system-ui,sans-serif}
-      .o.on{background:none}
-      .b{position:fixed;display:none;border:1.5px solid ${acc};border-radius:3px;box-shadow:0 0 0 100vmax rgb(10 11 14/.42)}
-      .d{position:absolute;right:-1px;top:calc(100% + 6px);padding:4px 7px;border-radius:6px;background:${acc};color:#fff;font:600 11.5px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
-      .t{position:fixed;left:50%;top:16px;translate:-50% 0;display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;background:rgb(24 25 30/.88);color:#f2f2f4;
-        box-shadow:0 8px 28px rgb(0 0 0/.3),inset 0 1px 0 rgb(255 255 255/.06);backdrop-filter:blur(16px);pointer-events:none}
-      kbd{padding:3px 6px;border-radius:4px;background:rgb(255 255 255/.12);font:500 11px/1 Inter,system-ui,sans-serif}
-    </style><div class="o"><div class="b"><span class="d"></span></div><div class="t">Drag over the area to record <kbd>Esc</kbd></div></div>`;
-    const o = root.querySelector('.o'), b = root.querySelector('.b'), d = root.querySelector('.d');
-    document.documentElement.append(host);
-    let sx = null, sy, r = null;
-    const done = v => { removeEventListener('keydown', key, true); host.remove(); setTimeout(() => res(v), 120); };
-    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); } };
-    addEventListener('keydown', key, true);
-    o.onpointerdown = e => { sx = e.clientX; sy = e.clientY; o.setPointerCapture(e.pointerId); e.preventDefault(); };
-    o.onpointermove = e => {
-      if (sx == null) return;
-      r = { x: Math.min(sx, e.clientX), y: Math.min(sy, e.clientY), w: Math.abs(e.clientX - sx), h: Math.abs(e.clientY - sy) };
-      o.classList.add('on'); Object.assign(b.style, { display: 'block', left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
-      d.textContent = `${Math.round(r.w)} × ${Math.round(r.h)}`;
-    };
-    o.onpointerup = () => done(r && r.w > 24 && r.h > 24 ? { ...r, vw: innerWidth, vh: innerHeight } : null);
-  });
-}
 async function backHere() { const me = await chrome.tabs.getCurrent(); if (me) { await chrome.windows.update(me.windowId, { focused: true }); await chrome.tabs.update(me.id, { active: true }); } }
 async function focusTarget() { const t = await chrome.tabs.get(R.tabId); await chrome.windows.update(t.windowId, { focused: true }); await chrome.tabs.update(R.tabId, { active: true }); }
 async function pickArea() {
   if (!R.tabId) { toast('Choose a tab first'); return false; }
   try {
-    await focusTarget(); const [{ result: r }] = await chrome.scripting.executeScript({ target: { tabId: R.tabId }, func: pickRegion, args: [cssColor('--acc')] });
+    await focusTarget(); const [{ result: r }] = await chrome.scripting.executeScript({ target: { tabId: R.tabId }, func: pickRegion, args: [true, Number.isFinite(R.hue) ? R.hue : 238] });
     await backHere(); if (!r) return false;
     R.area = r; srcState('live'); return true;
   } catch (e) { await backHere(); toast('This page can’t be selected: ' + e.message, { tone: 'err' }); return false; }
@@ -363,7 +335,7 @@ async function speech() {
   R.speech = await speechState(); $('#capRow').hidden = R.speech === 'unavailable'; hints();
 }
 $('#caps').onchange = async e => {
-  R.captions = e.target.checked; chrome.storage.local.set({ captions: R.captions });
+  R.captions = e.target.checked; store({ captions: R.captions });
   if (!R.captions || R.speech !== 'downloadable') return;
   const { installSpeech } = await import('./captions.js');
   R.speech = 'downloading'; hints();
@@ -422,6 +394,8 @@ async function startRecord() {
       captions: R.captions, area: R.mode === 'area' ? R.area : null, bubble: C.bubble, quality: C.quality, fps: C.fps, monitor: false, tabId: R.via === 'screen' ? 0 : R.tabId,
       host: 'page', mode: R.mode, page: R.via !== 'screen' && R.tab?.url ? { url: R.tab.url, title: R.tab.title || '' } : null, name: recName(),
       onHealth: health,
+      onFull: () => toast('Storage is almost full, so the recording was stopped and saved.', { tone: 'err', ms: 0 }),
+      onMicLost: () => toast('The microphone disconnected. The recording carries on without it.', { tone: 'err', ms: 8000 }),
       onError: err => toast('Recording interrupted. ' + err.message, {tone:'err',ms:8000}),
       onState: s => { if (s !== 'idle') setState(s); }, onDone: done });
     if (R.via !== 'screen' && R.tabId) focusTarget().catch(() => { });
@@ -437,9 +411,9 @@ function setState(s) {
   $('#pill').hidden = !on;
   if (on) {
     const p = s === 'paused';
-    $('#pz use').setAttribute('href', `/icons.svg#${p ? 'play' : 'pause'}`); $('#pz').dataset.tip = $('#pz').ariaLabel = p ? 'Resume' : 'Pause';
-    $('#pmic use').setAttribute('href', `/icons.svg#${L.mic ? 'mic' : 'mic-off'}`); $('#pmic').dataset.tip = $('#pmic').ariaLabel = L.mic ? 'Mute microphone' : 'Unmute microphone';
-    $('#pcam use').setAttribute('href', `/icons.svg#${L.cam ? 'video' : 'video-off'}`); $('#pcam').dataset.tip = $('#pcam').ariaLabel = L.cam ? 'Hide camera' : 'Show camera';
+    $('#pz use').setAttribute('href', `#i-${p ? 'play' : 'pause'}`); $('#pz').dataset.tip = $('#pz').ariaLabel = p ? 'Resume' : 'Pause';
+    $('#pmic use').setAttribute('href', `#i-${L.mic ? 'mic' : 'mic-off'}`); $('#pmic').dataset.tip = $('#pmic').ariaLabel = L.mic ? 'Mute microphone' : 'Unmute microphone';
+    $('#pcam use').setAttribute('href', `#i-${L.cam ? 'video' : 'video-off'}`); $('#pcam').dataset.tip = $('#pcam').ariaLabel = L.cam ? 'Hide camera' : 'Show camera';
     $('#pmic').classList.toggle('off', !L.mic); $('#pcam').classList.toggle('off', !L.cam);
     $$('#pill [data-mic]').forEach(e => e.hidden = !L.hasMic); $$('#pill [data-cam]').forEach(e => e.hidden = !L.hasCam);
     press($('#play'), L.layout); $('#play').classList.toggle('dim', !L.cam);
@@ -482,6 +456,7 @@ $('#mode').onclick = async e => {
 };
 $('#change').onclick = () => R.mode === 'screen' ? acquire() : R.mode === 'area' && R.src === 'live' ? pickArea() : chooseTab();
 $('#retab').onclick = () => chooseTab();
+$('#micTracks').textContent = Engine.separate ? 'With page sound on, your voice is kept as a track of its own.' : 'This browser mixes your voice and the page’s sound into one track.';
 $('#micOn').onchange = e => setMic(e.target.checked);
 $('#editable').onchange = e => { C.editable = e.target.checked; save(); };
 $('#camOn').onchange = e => setCam(e.target.checked);
@@ -497,7 +472,7 @@ $('#speed').onclick = e => { const b = e.target.closest('button'); if (b) { C.sp
 $('#colors').onclick = e => { const b = e.target.closest('button'); if (b) { C.color = b.dataset.v; save(); paintSetup(); pushCfg(); } };
 $('#pens').onclick = e => { const b = e.target.closest('button'); if (b) { C.pen = +b.dataset.v; save(); paintSetup(); pushCfg(); } };
 $('#self').onchange = e => { C.self = e.target.checked; save(); };
-$('#priv').onchange = e => { R.privacy = e.target.checked; chrome.storage.local.set({ privacy: R.privacy }); pushCfg(); };
+$('#priv').onchange = e => { R.privacy = e.target.checked; store({ privacy: R.privacy }); pushCfg(); };
 $('#help').onclick = () => showKeys();
 addEventListener('keydown', e => {
   if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;

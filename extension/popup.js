@@ -1,12 +1,15 @@
-import { $, $$, h, icon, keys, transition, clock, press, menu, toast } from './ui.js';
+import { $, $$, h, icon, keys, transition, clock, press, menu, toast, keep } from './ui.js';
 import {setUI} from './theme.js';
 import { initPalette } from './palette.js';
-import { DB, REC } from './db.js';
+import { recStatus } from './rec-status.js';
+
+// The captures come after the buttons: their code and data are only fetched once the popup has been painted.
+const store = () => import('./db.js'), painted = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
 
 // Remembered between openings: the tab (Capture or Record) and the recording choices (`ui`, also read by the recording shortcut).
 const st = { tab: 'shot', source: 'tab', audio: true, mic: false, cam: false };
 let delay = 0, privacy = false, live = null, area = false;
-const persist = () => chrome.storage.local.set({ ui: st });
+const set = o => keep('Couldn’t save this choice.', () => chrome.storage.local.set(o)), persist = () => set({ ui: st });
 const open = url => { chrome.tabs.create({ url: chrome.runtime.getURL(url) }); close(); };
 const studio = id => { chrome.runtime.sendMessage({ type: 'open', id }); close(); };
 const capture = mode => { chrome.runtime.sendMessage({ type: 'capture', mode }); close(); };
@@ -24,8 +27,8 @@ function paint() {
   $('#maskHint').textContent = screen ? 'Unavailable for screen or window capture' : 'Covers detected details on the tab';
   $('#go small').textContent = screen ? 'Choose a screen' : '3-second countdown';
 }
-const setPrivacy = on => { privacy = on; chrome.storage.local.set({ privacy }); paint(); };
-const setDelay = d => { delay = d; chrome.storage.local.set({ delay }); paint(); };
+const setPrivacy = on => { privacy = on; set({ privacy }); paint(); };
+const setDelay = d => { delay = d; set({ delay }); paint(); };
 
 $$('#mode button').forEach(b => b.onclick = () => { if (st.tab === b.dataset.tab) return; st.tab = b.dataset.tab; closePeek(); transition(paint); persist(); if (st.tab === 'shot') recent(); });
 $$('[data-m]').forEach(b => b.onclick = () => capture(b.dataset.m));
@@ -111,8 +114,16 @@ function paintLive(r) {
   const paused = live.s === 'paused';
   $('#lst').textContent = paused ? 'Paused' : 'Recording'; $('#live').classList.toggle('paused', paused);
   $('#lpz').replaceChildren(icon(paused ? 'play' : 'pause', 'i sm'), paused ? 'Resume' : 'Pause');
-  tick();
+  tick(); paintHow(live.health, live.live);
 }
+// Its storage, sound and frames, and the same mute and camera switches as in the recorder.
+let how = null;
+function paintHow(h, l = how?.l) {
+  if (!live) return; how = { h, l }; const now = recStatus(h || {}, l || {}, live.s); $('#live').classList.toggle('warn', now.warn); $('#lhow').textContent = now.warn ? now.message : [now.storage.text, live.s === 'recording' && h?.fps != null && now.frames.text].filter(Boolean).join(' · ');
+  for (const [id, has, on, a, b, off] of [['lmic', l?.hasMic && l.micLost == null, l?.mic, 'Mute microphone', 'Unmute microphone', 'mic'], ['lcam', l?.hasCam, l?.cam, 'Hide camera', 'Show camera', 'video']]) { const e = $('#' + id); e.hidden = !has; if (!has) continue; const name = on ? a : b; if (e.ariaLabel === name) continue; e.ariaLabel = name; e.dataset.tip = name; e.classList.toggle('off', !on); e.replaceChildren(icon(on ? off : off + '-off', 'i sm')); }
+}
+$('#lmic').onclick = () => chrome.runtime.sendMessage({ type: 'recctl', cmd: 'mic' }); $('#lcam').onclick = () => chrome.runtime.sendMessage({ type: 'recctl', cmd: 'cam' });
+chrome.runtime.onMessage?.addListener(m => { if (m.type === 'rec-tick') paintHow(m.health); });
 $('#lpz').onclick = () => chrome.runtime.sendMessage({ type: 'recctl', cmd: 'pause' });
 $('#lstop').onclick = () => { chrome.runtime.sendMessage({ type: 'recctl', cmd: 'stop' }); close(); };
 chrome.storage.onChanged.addListener((c, a) => { if (a === 'session' && c.recState) paintLive(c.recState.newValue); });
@@ -200,13 +211,13 @@ function recentTile(x) {
 async function saveRecent(x, copy) {
   try {
     if (copy) {
-      const png=Promise.all([DB.get(x.id),import('./look.js')]).then(([f,{LOOK}])=>LOOK.finished(f,'image/png'));
+      const png=Promise.all([store().then(({DB})=>DB.get(x.id)),import('./look.js')]).then(([f,{LOOK}])=>LOOK.finished(f,'image/png'));
       await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
       toast('Copied to clipboard',{tone:'ok'});
     } else {
-      const f=await (x.rec ? REC : DB).get(x.id);
+      const {DB,REC}=await store(), f=await (x.rec ? REC : DB).get(x.id);
       if(!f) throw Error('Capture unavailable');
-      const blob=x.rec?f.blob:await (await import('./look.js')).LOOK.finished(f,'image/png');
+      const blob=x.rec?(f.micBlob?await (await import('./rec-audio.js')).wholeRecording(f):f.blob):await (await import('./look.js')).LOOK.finished(f,'image/png');
       const ext=x.rec ? (blob.type.includes('mp4') ? '.mp4' : '.webm') : '.png';
       await (await import('./save.js')).saveBlob(blob,(f.name || 'Attention')+ext);
     }
@@ -217,7 +228,7 @@ async function recent() {
   if(recentReady) return;
   recentReady=true;
   try {
-    const [shots, recs, n, m] = await Promise.all([DB.recent(4), REC.recent(4), DB.count(), REC.count()]);
+    await painted(); const { DB, REC } = await store(), [shots, recs, n, m] = await Promise.all([DB.recent(4), REC.recent(4), DB.count(), REC.count()]);
     const items = [...shots, ...recs.map(r => ({...r, rec:true}))].sort((a,b) => b.created-a.created).slice(0,4);
     $('#count').textContent = n + m ? (n + m) + (n + m === 1 ? ' capture' : ' captures') : '';
     $('#recent').replaceChildren(...(items.length ? items.map(recentTile) :

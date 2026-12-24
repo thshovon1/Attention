@@ -1,0 +1,7 @@
+// A project with a story in it, made from captures that `seed` has put in the Library. Runs in an extension page.
+export const makeStory = page => page.evaluate(async () => {
+  const PS = await import('./project-store.js'), SM = await import('./story-model.js'), { REC, DB } = await import('./db.js'), rec = await REC.get('rec1'), shot = await DB.get('shot1');
+  const project = await PS.addProject(PS.newProject('Pilot launch', ['shot1', 'shot2', 'rec1'])), id = project.id || project, ctx = { project: id, branch: (await PS.openBranch(id)).branch.id }, r = await PS.readStory(ctx);
+  let s = SM.insert(SM.emptyStory('Export a report'), SM.clipsOf(rec, 'rec1@0', { segs: [{ s: 0, e: rec.duration, rate: 1 }] })); const add = SM.shotScene(shot, 'shot1@0', 'Check the totals'); s = SM.insert(s, [add.scene], 9, { cards: [{ ...add.card, layers: [{ id: 'm1', t: 'rect', x1: 420, y1: 220, x2: 700, y2: 380, color: '#ff453a', w: 6 }] }], steps: [add.step] }); s = SM.insert(s, [SM.titleScene('Export a report', 'In two steps')], 0);
+  const q = SM.insertPause(s, s.scenes[1].id, 3 * SM.US, { text: 'Choose Export report', layers: [{ id: 'c', t: 'ellipse', x1: 300, y1: 200, x2: 520, y2: 300, color: '#ff453a', w: 6 }] }); await PS.saveStory(ctx, SM.checkStory(q.story), { head: r.head, base: r.base, sources: SM.sourcesOf(q.story) }); return { ...ctx, scenes: q.story.scenes.map(x => x.id), hold: q.hold, shot: add.scene.id };
+});

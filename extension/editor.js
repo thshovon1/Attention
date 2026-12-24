@@ -1,4 +1,6 @@
-import { editGuard, readEdit } from './edit-guard.js';
+import { stepText } from './director.js';
+import { editGuard, readEdit, readProjectEdit, projectWriter, clearDraft } from './edit-guard.js';
+import { parseContext, contextHash } from './context.js';
 // Attention video editor: one recording, edited non-destructively (clips, zooms, texts, marks, captions, cards, music, look) and
 // exported through vexport.js. Heavy or rare work loads on demand: exports (vexport.js), captions from speech (captions.js),
 // marks that follow content (track.js) and the interactive page template (interactive.js).
@@ -7,11 +9,20 @@ import { cssColor } from './theme.js';
 import { initPalette } from './palette.js';
 import { REC } from './db.js';
 import { WALL } from './wallpapers.js';
-import { kitPicker, paintBrand } from './kits.js';
-import { cameraDefaults, cameraRect, cameraVisible, paintCamera, curve, focusOf, putPoint, FrameCache } from './editor-motion.js';
+import { createComposer, HOLD_MAX, rr } from './video-compose.js';
+import { MOTION, motionOf, applyMotion, dimFor, planZooms } from './motion.js';
+import { kitPicker } from './kits.js';
+import { cameraDefaults, cameraRect, cameraVisible, curve, focusOf, putPoint, FrameCache } from './editor-motion.js';
+import { seeked } from './seek.js';
+import { openProxy, needsProxy, keyGap } from './proxy.js';
 import { aiOn, smartName, rewriteSteps } from './ai.js';
+import { panes as shellPanes, navTabs, navRow, rowKeys, keepFolds, focusView, focused, presentation, contextBar, REACH } from './shell.js';
 
-import { timelineTargets, sharedTargets, formats, validView, formatTitle, aspect, cropLayout, framingKey, FocusPath, cropWindow, cameraAt, setPose, issues, peakVolume, captionWord } from './editor-formats.js';
+import { createSound } from './editor-sound.js';
+import { openQuestions, approvedCaptions, coversAt, coverPicture } from './privacy.js';
+import { mixOf } from './mix-core.js';
+import { formats, validView, formatTitle, aspect, cameraAt, setPose, issues, peakVolume, LAYOUTS, panes } from './editor-formats.js';
+import { subjectMap, ownSettings } from './format-tools.js';
 
 const rendering = location.search.startsWith('?render=');
 if (!rendering) document.head.append(h('link',{rel:'stylesheet',href:new URL('./editor-formats.css', import.meta.url).href}));
@@ -28,32 +39,18 @@ const S = { rec: null, dur: 0, vw: 0, vh: 0, fps: 30, segs: [], zooms: [], texts
   sel: { k: 'seg', i: 0 }, tab: 'clip', zoom: 1, pps: 40, mtool: 'arrow', view: 'o', ver: 0,
   look: { bg: 'gradient', c1: '#dfe7ef', c2: '#9fb3c8', angle: 155, color: '#101114', wall: 'aurora', pad: 6, radius: 12, shadow: 40, ratio: 'auto' },
   formats:{}, camera: null, fx: { smooth: 50, blur: 0, ease: 'smooth', cursor: true, csize: 1.4, clicks: true, keys: true, zscale: 1.8 }, cap: { burn: false, pos: 'bottom', size: 'm', bg: 'dark' },
-  guide: { texts: {}, off: {}, title: '' }, music: null, hist: [], hi: -1, drag: null, dirty: true, busy: false, cancel: false };
-const HOLD_MAX = 1; // HOLD_MAX: a long still stretch still gets a fresh exported frame every second, which keeps players and seeking happy
-const FONT = 'Inter,system-ui,sans-serif';
+  guide: { texts: {}, off: {}, title: '' }, music: null, mix: null, privacy: null, hist: [], hi: -1, drag: null, dirty: true, busy: false, cancel: false };
 
 // m:ss.t for labels and m:ss.cc for the timecode, from whole tenths or hundredths so 59.99 never shows as 0:60.0
 const stamp = (s, d) => { const k = 10 ** d, n = Math.floor(Math.max(0, s) * k + 1e-6), m = Math.floor(n / (60 * k)), r = n - m * 60 * k;
   return m + ':' + String(Math.floor(r / k)).padStart(2, '0') + (d ? '.' + String(r % k).padStart(d, '0') : ''); };
 const fmtT = s => stamp(s, 1), tc = s => stamp(s, 2);
-const rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); };
-const segLen = g => g.card ? g.dur : (g.e - g.s) / g.rate;
-const total = () => S.segs.reduce((a, g) => a + segLen(g), 0);
-const startOf = i => S.segs.slice(0, i).reduce((a, g) => a + segLen(g), 0);
-// Where timeline moment t lands: which clip, and the moment in the original recording (null on a title card).
-function locate(t) { let a = 0; for (let i = 0; i < S.segs.length; i++) { const g = S.segs[i], l = segLen(g); if (t < a + l || i === S.segs.length - 1) return g.card ? { i, src: null, card: g.card } : { i, src: g.s + clamp(t - a, 0, l) * g.rate }; a += l; } }
-function tlOf(src) { let a = 0; for (const g of S.segs) { if (!g.card && src >= g.s && src <= g.e) return a + (src - g.s) / g.rate; a += segLen(g); } return null; } // null: that moment was cut
-// The timeline moment where the recording resumes after `src`, if `src` itself was cut.
-function tlNext(src) { let a = 0, best = null; for (const g of S.segs) { if (!g.card && g.s >= src && (best == null || a < best)) best = a; a += segLen(g); } return best; }
-// Where a stretch [a, b] of the recording plays on the timeline: one piece per clip that uses it.
-function pieces(a, b) { const out = []; let at = 0; for (const g of S.segs) { if (!g.card) { const s = Math.max(a, g.s), e = Math.min(b, g.e); if (e - s > .02) out.push([at + (s - g.s) / g.rate, at + (e - g.s) / g.rate]); } at += segLen(g); } return out; }
+// The timeline maths and the picture itself (video-compose.js), working on this page's edit.
+const C = createComposer(S, { video: vid, live: () => S.fixPps || controlDrag, noMerge: () => E.noMerge, accent: () => cssColor('--acc') });
+const { segLen, total, startOf, locate, tlOf, tlNext, pieces, EV, prepEvents, fade, trackFresh, trackAt, wrap, capIndex, layout, follow, viewAt, drawFrame, frameKey } = C;
 let raf = 0, mounted = false;
 const requestFrame = () => { if (mounted && !raf) raf = requestAnimationFrame(frame); };
 const redraw = () => { S.dirty = true; requestFrame(); };
-const seeked = (v, t) => new Promise(r => {
-  const f = () => { clearTimeout(timer); v.removeEventListener('seeked', f); r(); };
-  const timer = setTimeout(f, 2000); v.addEventListener('seeked', f); v.currentTime = t;
-});
 const host = u => { try { return new URL(u).host; } catch { return u || ''; } };
 const docName = () => nameIn.value.trim() || 'Recording';
 const idle = () => new Promise(r => setTimeout(r));
@@ -61,131 +58,9 @@ let MB = null;
 const loadMB = async () => MB || (MB = await import('./mb.min.js'));
 const openInput = M => new M.Input({ formats: [M.MP4, M.WEBM, M.MATROSKA], source: new M.BlobSource(S.rec.blob) });
 
-/* ---------- recorded clicks, pointer path and shortcuts ---------- */
-const EV = { all: [], clicks: [], keys: [], ptsT: null, px: null, py: null, hz: 60, cssW: 0, hasCursor: false };
-function lowerBound(arr, t, get = x => x.t) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (get(arr[m]) < t) lo = m + 1; else hi = m; } return lo; }
-function prepEvents(rec) {
-  const ev = (rec.events || []).filter(e => e && isFinite(e.t)).sort((a, b) => a.t - b.t);
-  EV.all = ev; EV.layouts = ev.filter(e => e.k === 'layout'); EV.clicks = ev.filter(e => e.k === 'click' && e.x != null); EV.keys = ev.filter(e => e.k === 'key');
-  EV.cssW = rec.cssW || S.vw / 1.25;
-  const pts = ev.filter(e => (e.k === 'move' || e.k === 'click') && e.x != null);
-  EV.hasCursor = pts.length > 3; if (!EV.hasCursor) return;
-  EV.ptsT = Float64Array.from(pts, p => p.t);
-  // A spring follows the raw pointer path, so the drawn cursor glides instead of jumping between samples.
-  const n = Math.ceil(S.dur * EV.hz) + 2, px = EV.px = new Float32Array(n), py = EV.py = new Float32Array(n), dt = 1 / EV.hz, w = 36 - (S.fx.smooth ?? 50) * .28;
-  let j = 0, x = pts[0].x, y = pts[0].y, vx = 0, vy = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i * dt; while (j < pts.length - 1 && pts[j + 1].t <= t) j++;
-    const a = pts[j], b = pts[Math.min(j + 1, pts.length - 1)], u = b.t > a.t ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0;
-    const tx = t < pts[0].t ? pts[0].x : a.x + (b.x - a.x) * u, ty = t < pts[0].t ? pts[0].y : a.y + (b.y - a.y) * u;
-    vx += (w * w * (tx - x) - 2 * w * vx) * dt; vy += (w * w * (ty - y) - 2 * w * vy) * dt; x += vx * dt; y += vy * dt;
-    if (a.k === 'click' && Math.abs(t - a.t) < dt) { x = a.x; y = a.y; vx = vy = 0; } // land exactly on clicks
-    px[i] = x; py[i] = y;
-  }
-}
-function cursorAt(src) {
-  const i = clamp(Math.round(src * EV.hz), 0, EV.px.length - 1), k = lowerBound(EV.ptsT, src + 1e-6, x => x) - 1;
-  const idle = k < 0 ? 99 : src - EV.ptsT[k], a = idle < 2.5 ? 1 : Math.max(0, 1 - (idle - 2.5) / .4); // fades out when the pointer rests
-  return { x: EV.px[i], y: EV.py[i], a };
-}
-const DOT = new Path2D('M-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0');
-const CUR = new Path2D('M0 0L0 17.5 4.4 13.4 7.4 20.2 10.3 19 7.4 12.4 13.2 12.4Z');
-function drawEffects(c, src, map, cssPx) {
-  const fx = S.fx;
-  if (fx.clicks && EV.clicks.length) {
-    for (let i = lowerBound(EV.clicks, src - .6); i < EV.clicks.length && EV.clicks[i].t <= src; i++) {
-      const e = EV.clicks[i], u = (src - e.t) / .6, [x, y] = map(e.x, e.y), r = (6 + 24 * (1 - (1 - u) ** 3)) * cssPx * ((fx.ripple??100)/100);
-      c.save(); c.globalAlpha = 1 - u; c.fillStyle = 'rgba(255,255,255,.28)'; c.strokeStyle = fx.clickColour||'#fff'; c.lineWidth = 2.5 * cssPx;
-      c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 6 * cssPx; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); c.restore();
-    }
-  }
-  if (fx.cursor && EV.hasCursor) {
-    const p = cursorAt(src); if (p.a <= 0) return;
-    const glyph = fx.pointer === 'dot' ? DOT : CUR, fill = fx.pointer==='light' ? '#fff' : fx.pointer==='dot' ? '#39a2ff' : '#111';
-    const ci = lowerBound(EV.clicks, src - .15), press = ci < EV.clicks.length && EV.clicks[ci].t <= src + .02 ? .82 : 1;
-    const [x, y] = map(p.x, p.y), s = cssPx * fx.csize * press;
-    if (fx.blur) {
-      // Short shutter samples affect only the synthetic cursor. Text in the recording stays sharp.
-      c.save(); c.fillStyle = fill;
-      for (let i = 1; i <= 4; i++) {
-        const prev = cursorAt(Math.max(0, src - i / 60));
-        const [u, v] = map(prev.x, prev.y);
-        if (Math.hypot(u - x, v - y) < s * 1.25) continue;
-        c.save(); c.globalAlpha = p.a * prev.a * (5 - i) * fx.blur / 1700;
-        c.translate(u, v); c.scale(s, s); c.fill(glyph); c.restore();
-      }
-      c.restore();
-    }
-    c.save(); c.globalAlpha = p.a; c.translate(x, y); c.scale(s, s); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 3; c.shadowOffsetY = 1;
-    c.fillStyle = fill; c.fill(glyph); c.shadowColor = 'transparent'; c.lineWidth = 1.4; c.strokeStyle = fx.pointer==='light' ? '#12141a' : '#fff'; c.lineJoin = 'round'; c.stroke(glyph); c.restore();
-  }
-}
-const keyAlpha = age => age > 1.05 ? 1 - (age - 1.05) / .25 : 1;
-function drawKeys(c, src, L) {
-  if (!S.fx.keys || !EV.keys.length) return;
-  const k = lowerBound(EV.keys, src + 1e-6) - 1; if (k < 0) return; const e = EV.keys[k], age = src - e.t; if (age > 1.3) return;
-  const fz = Math.max(12, L.u * .034);
-  c.save(); c.globalAlpha = keyAlpha(age); c.font = `600 ${fz}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  const w = c.measureText(e.s).width + fz * 1.4, x = L.W / 2, y = L.cy + L.ch - fz * 1.6;
-  c.fillStyle = 'rgba(12,13,16,.82)'; rr(c, x - w / 2, y - fz * .85, w, fz * 1.7, fz * .45); c.fill(); c.fillStyle = '#fff'; c.fillText(e.s, x, y); c.restore();
-}
-
-/* ---------- marks over the video (arrow, box, highlight, spotlight, blur, step) ---------- */
-let mtmp;
-const fade = (x, t) => Math.max(0, Math.min(1, (t - x.t0) / .2, (x.t1 - t) / .2));
-function drawMarks(c, t, map, cssPx, img, iw, ih, L) {
-  const live = S.marks.filter(m => t >= m.t0 && t <= m.t1); if (!live.length) return;
-  // marks that follow content are drawn moved; their hit boxes are copied back to the mark afterwards
-  const on = live.map(m => { const [dx, dy] = trackAt(m, t); return dx || dy ? { ...m, x1: m.x1 + dx, x2: m.x2 + dx, y1: m.y1 + dy, y2: m.y2 + dy, _of: m } : m; });
-  try {
-    const box = m => { const p = map(Math.min(m.x1, m.x2), Math.min(m.y1, m.y2)), q = map(Math.max(m.x1, m.x2), Math.max(m.y1, m.y2)); return [p[0], p[1], q[0], q[1]]; };
-    for (const m of on) if (m.type === 'blur') drawMark(c, m, t, map, cssPx, img, iw, ih, box);
-    const spots = on.filter(m => m.type === 'spot');
-    if (spots.length) {
-      c.save(); c.globalAlpha = Math.max(...spots.map(m => fade(m, t))); c.beginPath(); c.rect(L.cx, L.cy, L.cw, L.ch);
-      for (const m of spots) { const b = box(m); c.roundRect(b[0], b[1], b[2] - b[0], b[3] - b[1], 10 * cssPx); m._cb = b; }
-      c.fillStyle = 'rgba(0,0,0,.58)'; c.fill('evenodd'); c.restore();
-    }
-    for (const m of on) if (m.type !== 'blur' && m.type !== 'spot') drawMark(c, m, t, map, cssPx, img, iw, ih, box);
-  } finally { for (const m of on) if (m._of) m._of._cb = m._cb; }
-}
-function drawMark(c, m, t, map, cssPx, img, iw, ih, box) {
-  const a = fade(m, t), lw = m.w * cssPx; c.save(); c.globalAlpha = a; c.strokeStyle = c.fillStyle = m.color; c.lineWidth = lw; c.lineCap = c.lineJoin = 'round';
-  if (m.type === 'arrow') {
-    const p1 = map(m.x1, m.y1), p2 = map(m.x2, m.y2), ang = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]), hl = Math.max(12 * cssPx, lw * 3.6);
-    c.beginPath(); c.moveTo(...p1); c.lineTo(p2[0] - Math.cos(ang) * hl * .6, p2[1] - Math.sin(ang) * hl * .6); c.stroke();
-    c.beginPath(); c.moveTo(...p2); c.lineTo(p2[0] - hl * Math.cos(ang - .42), p2[1] - hl * Math.sin(ang - .42)); c.lineTo(p2[0] - hl * Math.cos(ang + .42), p2[1] - hl * Math.sin(ang + .42)); c.closePath(); c.fill();
-    m._cb = [Math.min(p1[0], p2[0]), Math.min(p1[1], p2[1]), Math.max(p1[0], p2[0]), Math.max(p1[1], p2[1])];
-  } else if (m.type === 'box') { const b = box(m); rr(c, b[0], b[1], b[2] - b[0], b[3] - b[1], 6 * cssPx); c.stroke(); m._cb = b; }
-  else if (m.type === 'hl') { const b = box(m); c.globalAlpha = a * .35; c.fillRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); m._cb = b; }
-  else if (m.type === 'blur') {
-    const b = box(m);
-    if (img && iw) {
-      const sx = Math.min(m.x1, m.x2) * iw, sy = Math.min(m.y1, m.y2) * ih, sw = Math.abs(m.x2 - m.x1) * iw, sh = Math.abs(m.y2 - m.y1) * ih, blk = Math.max(4, m.w * 2.5);
-      const tw = Math.max(1, Math.ceil(sw / blk)), th = Math.max(1, Math.ceil(sh / blk));
-      mtmp ||= document.createElement('canvas'); mtmp.width = tw; mtmp.height = th; mtmp.getContext('2d').drawImage(img, sx, sy, Math.max(1, sw), Math.max(1, sh), 0, 0, tw, th);
-      c.imageSmoothingEnabled = false; c.drawImage(mtmp, 0, 0, tw, th, b[0], b[1], b[2] - b[0], b[3] - b[1]);
-    }
-    m._cb = b;
-  } else if (m.type === 'step') {
-    const [x, y] = map(m.x1, m.y1), r = (m.size || 16) * cssPx; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-    c.fillStyle = '#fff'; c.font = `700 ${r * 1.1}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(m.n, x, y + r * .06); m._cb = [x - r, y - r, x + r, y + r];
-  }
-  c.restore();
-}
-
 /* ---------- marks that follow what they cover ---------- */
 // A mark can follow the content under it, so a blur stays on a name or an email while the page scrolls (track.js finds the
 // offsets). Offsets are stored by recording time, so later cuts and speed changes don't disturb them.
-const trackFresh = m => m.track && m.track.at.join() === [m.x1, m.y1, m.x2, m.y2].join();
-// The mark's offset (fractions of the picture) at timeline moment t.
-function trackAt(m, t) {
-  if (!trackFresh(m)) return [0, 0];
-  const p = m.track.pts, l = locate(t), s = l.card ? null : l.src; if (s == null || !p.length) return [0, 0];
-  if (s <= p[0].s) return [p[0].dx, p[0].dy]; if (s >= p[p.length - 1].s) return [p[p.length - 1].dx, p[p.length - 1].dy];
-  let i = 1; while (p[i].s < s) i++; const a = p[i - 1], b = p[i], u = (s - a.s) / ((b.s - a.s) || 1);
-  return [a.dx + (b.dx - a.dx) * u, a.dy + (b.dy - a.dy) * u];
-}
 async function trackMark(m) { const { trackMark: run } = await import('./track.js'); return run(E, m); }
 async function followMark() {
   const m = S.sel?.k === 'mark' ? S.marks[S.sel.i] : null; if (!m || S.busy) return;
@@ -197,248 +72,9 @@ async function followMark() {
   } catch (e) { toast('Couldn’t follow: ' + e.message, { tone: 'err' }); }
 }
 
-/* ---------- title cards and captions ---------- */
-function wrap(c, text, maxW) { const out = []; for (const para of String(text).split('\n')) { let line = ''; for (const w of para.split(/\s+/)) { const t = line ? line + ' ' + w : w; if (line && c.measureText(t).width > maxW) { out.push(line); line = w; } else line = t; } out.push(line); } return out; }
-const cardFade = (elapsed,duration) => curve(Math.min(elapsed, duration-elapsed)/Math.min(duration/3,.48),'swift');
-function drawCard(c, L, k, elapsed, duration) {
-  if (k.bg === 'wall') c.drawImage(WALL.render(k.wall || 'aurora', Math.min(L.cw, 1600), Math.min(L.ch, 1600 * L.ch / L.cw)), L.cx, L.cy, L.cw, L.ch);
-  else if (k.bg === 'solid') { c.fillStyle = k.color || '#15171c'; c.fillRect(L.cx, L.cy, L.cw, L.ch); }
-  else { const g = c.createLinearGradient(L.cx, L.cy, L.cx + L.cw, L.cy + L.ch); g.addColorStop(0, S.look.c1); g.addColorStop(1, S.look.c2); c.fillStyle = g; c.fillRect(L.cx, L.cy, L.cw, L.ch); }
-  const u = Math.min(L.cw, L.ch), fz = u * .085, sz = u * .042; c.save(); c.fillStyle = k.tc || '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(0,0,0,.25)'; c.shadowBlur = fz * .3;
-  const fadeIn = k.motion ? cardFade(elapsed,duration) : 1;
-  c.globalAlpha = fadeIn;
-  if (k.motion === 'rise') c.translate(0,(1-fadeIn)*.05*L.ch);
-  c.font = `750 ${fz}px ${FONT}`; const tl = wrap(c, k.text || '', L.cw * .84);
-  c.font = `500 ${sz}px ${FONT}`; const sl = k.sub ? wrap(c, k.sub, L.cw * .8) : [];
-  const ht = tl.length * fz * 1.15 + (sl.length ? sz * .9 + sl.length * sz * 1.3 : 0); let y = L.cy + (L.ch - ht) / 2 + fz * .58;
-  c.font = `750 ${fz}px ${FONT}`; for (const l of tl) { c.fillText(l, L.cx + L.cw / 2, y); y += fz * 1.15; }
-  c.globalAlpha = .86*fadeIn; c.font = `500 ${sz}px ${FONT}`; y += sz * .45; for (const l of sl) { c.fillText(l, L.cx + L.cw / 2, y); y += sz * 1.3; }
-  c.restore();
-}
-// The phrase spoken at recording moment src (S.tr is sorted by start), or -1.
-function capIndex(src) { const i = lowerBound(S.tr, src + 1e-6, p => p.t0) - 1; return i >= 0 && src < S.tr[i].t1 ? i : -1; }
-const capsShown = ui => S.cap.burn || (ui && S.tab === 'captions');
-function drawCaption(c, src, L) {
-  const i = capIndex(src); if (i < 0 || !S.tr[i].text.trim()) return;
-  const k = S.cap, fz = L.u * { s: .036, m: .046, l: .06 }[k.size], lh = fz * 1.32, pad = fz * .45;
-  c.save(); c.font = `600 ${fz}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  const lines = wrap(c, S.tr[i].text.trim(), L.cw * .82), x = L.cx + L.cw / 2, gap = L.u * .06;
-  let y = k.pos === 'top' ? L.cy + gap + lh / 2 : L.cy + L.ch - gap - lh * (lines.length - .5);
-  const sw = Math.max(...lines.map(l=>c.measureText(l).width)) + 2*pad;
-  L.boxes.push({name:'Caption',x:x-sw/2,y:y-lh/2,w:sw,h:lines.length*lh});
-  const active=k.style==='words' ? captionWord(S.tr[i],src) : -1;
-  let start=0;
-  for (const l of lines) {
-    if (k.bg !== 'none') { const w = c.measureText(l).width + pad * 2; c.fillStyle = k.bg === 'light' ? 'rgba(255,255,255,.92)' : 'rgba(10,11,14,.78)'; rr(c, x - w / 2, y - lh / 2, w, lh, fz * .28); c.fill(); }
-    else { c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = fz * .25; c.shadowOffsetY = fz * .06; }
-    c.fillStyle = k.bg === 'light' ? '#111318' : '#fff'; c.fillText(l, x, y);
-    if (active >= 0) {
-      const pieces=l.split(/\s+/), index=active-start;
-      if(index>=0 && index<pieces.length) {
-        const pre=index ? pieces.slice(0,index).join(' ')+' ' : '';
-        const word=pieces[index], width=c.measureText(word).width;
-        const left=x-c.measureText(l).width/2+c.measureText(pre).width;
-        c.shadowColor='transparent'; c.fillStyle=k.tint || '#ffe58c';
-        rr(c,left-pad*.16,y-lh*.46,width+pad*.32,lh*.92,.15*fz); c.fill();
-        c.fillStyle='#12141a'; c.fillText(word,left+width/2,y);
-      }
-      start+=pieces.length;
-    }
-    y += lh;
-  }
-  c.restore();
-}
-
-/* ---------- composition ---------- */
-// The output picture: the look's backdrop with the recording inside (cx, cy, cw, ch), or for the vertical view a full-bleed 9:16
-// frame. u is the size text scales with.
-function layout(maxSide, al = 2, view = 'o') {
-  const crop = cropLayout(view, S.formats, maxSide);
-  if (crop) return crop;
-  const lk = S.look, pad = lk.pad / 100 * S.vw; let W = S.vw + 2 * pad, H = S.vh + 2 * pad;
-  const R = { auto: 0, '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4/5, '3:2': 3/2, '4:3': 4 / 3, '3:4': 3 / 4 }[lk.ratio];
-  if (R) { if (W / H < R) W = H * R; else H = W / R; }
-  const f = Math.min(1, maxSide / Math.max(W, H)); W = Math.max(al, Math.round(W * f / al) * al); H = Math.max(al, Math.round(H * f / al) * al);
-  const s = Math.min((W - 2 * pad * f) / S.vw, (H - 2 * pad * f) / S.vh), cw = S.vw * s, ch = S.vh * s;
-  return { W, H, cx: (W - cw) / 2, cy: (H - ch) / 2, cw, ch, s, u: Math.min(W, H) };
-}
-// The strongest zoom at t: a (0…1 eased in and out), scale z, and its focus, both raw (f) and blended toward the centre by a.
-function zoomAt(t, zooms=S.zooms) {
-  let b = { a: 0, z: 1, fx: .5, fy: .5, f: [.5, .5] };
-  for (const z of zooms) {
-    const r = Math.min(z.ramp ?? .6, (z.t1 - z.t0) / 3); let a = 0;
-    if (t >= z.t0 && t <= z.t1) a = curve(Math.min(1, (t - z.t0) / r, (z.t1 - t) / r), z.ease || S.fx.ease);
-    if (a > b.a) { const f = focusOf(z, t, S.fx.ease); b = { a, z: 1 + (z.scale - 1) * a, fx: .5 + (f[0] - .5) * a, fy: .5 + (f[1] - .5) * a, f }; }
-  }
-  return b;
-}
-// The frame key includes edits to the source clock, cursor smoothing and zoom path.
-// Styles, titles and audio changes leave computed samples intact. Each aspect has
-// its own spring, driven by the same original screen and cursor coordinates.
-let RF = null;
-function follow(t, A, view) {
-  if (!RF || RF.ver !== S.ver || S.fixPps || controlDrag) {
-    const key = framingKey(S);
-    if (key !== RF?.key) {
-      const targets=timelineTargets(S.segs,S.zooms);
-      const source=sharedTargets(time=>{
-        const {src,zooms}=targets(time);
-        if (src==null) return {x:null,y:null,z:1};
-        const z=zoomAt(time,zooms);
-        const k=EV.hasCursor && clamp(Math.round(src*EV.hz),0,EV.px.length-1);
-        const x=EV.hasCursor?EV.px[k]:.5, y=EV.hasCursor?EV.py[k]:.5;
-        return {x:x+(z.f[0]-x)*z.a,y:y+(z.f[1]-y)*z.a,z:z.z};
-      });
-      RF = {key, paths:new Map(), source};
-    }
-    RF.ver = S.ver;
-  }
-  let path = RF.paths.get(view);
-  if (!path || path.ratio !== A) {
-    path = new FocusPath(total(), A, RF.source);
-    RF.paths.set(view,path);
-  }
-  return path.point(t);
-}
-function viewAt(t, view, flat = false) {
-  const ratio=aspect(view,S.formats);
-  if (ratio) {
-    const A = ratio * S.vh / S.vw, config = S.formats[view] || {};
-    return cropWindow(A,zoomAt(t).z,config,config.fixed ? [.5,.5] : follow(t,A,view));
-  }
-  if (flat) return { x: 0, y: 0, w: 1, h: 1 };
-  const z = zoomAt(t), w = 1 / z.z;
-  return { x: clamp(z.fx - w / 2, 0, 1 - w), y: clamp(z.fy - w / 2, 0, 1 - w), w, h: w };
-}
-let baseCv, baseKey = '';
-function baseLayer(L) {
-  const lk = S.look, key = L.W + 'x' + L.H + '|' + S.vw + 'x' + S.vh + '|' + (L.v ? 'v' : JSON.stringify(lk));
-  if (key === baseKey) return baseCv; baseKey = key; baseCv ||= document.createElement('canvas'); baseCv.width = L.W; baseCv.height = L.H;
-  const c = baseCv.getContext('2d');
-  if (L.v) { c.fillStyle = '#000'; c.fillRect(0, 0, L.W, L.H); return baseCv; }
-  if (lk.bg === 'wall') c.drawImage(WALL.render(lk.wall || 'aurora', Math.min(L.W, 2400), Math.min(L.H, 2400 * L.H / L.W)), 0, 0, L.W, L.H);
-  else {
-    if (lk.bg === 'gradient') {
-      const a = lk.angle * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), r = (Math.abs(L.W * dx) + Math.abs(L.H * dy)) / 2;
-      const g = c.createLinearGradient(L.W / 2 - dx * r, L.H / 2 - dy * r, L.W / 2 + dx * r, L.H / 2 + dy * r); g.addColorStop(0, lk.c1); g.addColorStop(1, lk.c2); c.fillStyle = g;
-    } else c.fillStyle = lk.bg === 'solid' ? lk.color : '#000';
-    c.fillRect(0, 0, L.W, L.H);
-  }
-  c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = lk.shadow * L.s; c.shadowOffsetY = lk.shadow * L.s * .25; c.fillStyle = '#000'; rr(c, L.cx, L.cy, L.cw, L.ch, lk.radius * L.s); c.fill(); c.restore();
-  return baseCv;
-}
-const editingZoom = ui => ui && !S.playing && S.tab === 'zoom' && S.sel?.k === 'zoom' && S.zooms[S.sel.i];
-// img: the video element while previewing, or a decoded frame while exporting. src: the moment in the original recording.
-function drawFrame(cv, t, maxSide, ui, al = 2, img = vid, src = null, view = S.view, camImg = null) {
-  cv._camera = null;
-  const L = layout(maxSide, al, view); if (cv.width !== L.W) cv.width = L.W; if (cv.height !== L.H) cv.height = L.H; cv._L = L;
-  const c = cv.getContext('2d'), loc = locate(t), ez = view === 'o' && editingZoom(ui);
-  L.boxes = [];
-  if (L.v) { c.fillStyle='#000'; c.fillRect(0,0,L.W,L.H); }
-  else c.drawImage(baseLayer(L), 0, 0); // static backdrop + shadow are cached; only the picture and what sits on it are drawn per frame
-  c.save(); rr(c, L.cx, L.cy, L.cw, L.ch, L.v ? 0 : S.look.radius * L.s); c.clip();
-  if (loc.card) { drawCard(c, L, loc.card, t-startOf(loc.i), S.segs[loc.i].dur); c.restore(); cv._V = null; }
-  else {
-    if (src == null) src = loc.src;
-    const V = viewAt(t, view, !!ez), iw = img ? img.displayWidth || img.videoWidth || img.width : 0, ih = img ? img.displayHeight || img.videoHeight || img.height : 0;
-    const ok = iw && (img !== vid || vid.readyState >= 2);
-    if (ok) c.drawImage(img, V.x * iw, V.y * ih, V.w * iw, V.h * ih, L.cx, L.cy, L.cw, L.ch);
-    const map = (nx, ny) => [L.cx + (nx - V.x) / V.w * L.cw, L.cy + (ny - V.y) / V.h * L.ch], cssPx = L.cw / V.w / EV.cssW;
-    cv._V = V;
-    drawMarks(c, t, map, cssPx, ok ? img : null, iw, ih, L);
-    drawEffects(c, src, map, cssPx);
-    if (cameraVisible(S.camera, EV.layouts, src) && camImg) {
-      c.restore(); cv._camera = paintCamera(c, cameraAt(S.camera,src), L.W, L.H, camImg);
-      if (cv._camera) L.boxes.push({...cv._camera,name:'Camera'});
-      c.save(); rr(c, L.cx, L.cy, L.cw, L.ch, L.v ? 0 : S.look.radius * L.s); c.clip();
-    }
-    if (capsShown(ui)) drawCaption(c, src, L);
-    c.restore();
-    drawKeys(c, src, L);
-  }
-  for (const x of S.texts) {
-    if (t < x.t0 || t > x.t1) continue;
-    const fz = x.size / 100 * L.u, px = x.x * L.W, py = x.y * L.H;
-    c.save(); c.globalAlpha = fade(x, t); c.font = `700 ${fz}px ${FONT}`; c.textBaseline = 'middle'; c.textAlign = 'center';
-    const w = c.measureText(x.text).width;
-    L.boxes.push({name:'Title',x:px-w/2-fz*.5,y:py-fz*.75,w:w+fz,h:fz*1.5});
-    if (x.bg) { c.fillStyle = 'rgba(0,0,0,.62)'; rr(c, px - w / 2 - fz * .5, py - fz * .75, w + fz, fz * 1.5, fz * .4); c.fill(); }
-    c.fillStyle = x.color; c.fillText(x.text, px, py); c.restore();
-    if(ui) x._cb = [px - w / 2 - fz * .5, py - fz * .75, px + w / 2 + fz * .5, py + fz * .75];
-  }
-  if (S.look.brand?.text) paintBrand(c, S.look.brand, L.W, L.H);
-  if (ui) {
-    const lw = Math.max(2, L.W / 500), acc = cssColor('--acc'); c.save(); c.strokeStyle = acc; c.lineWidth = lw; c.setLineDash([lw * 3, lw * 2]);
-    const sx = S.sel?.k === 'text' && S.texts[S.sel.i], sm = S.sel?.k === 'mark' && S.marks[S.sel.i];
-    if (sx?._cb && t >= sx.t0 && t <= sx.t1) { const b = sx._cb; c.strokeRect(b[0] - 4, b[1] - 4, b[2] - b[0] + 8, b[3] - b[1] + 8); }
-    if (sm?._cb && t >= sm.t0 && t <= sm.t1 && !loc.card) { const b = sm._cb; c.strokeRect(b[0] - 6, b[1] - 6, b[2] - b[0] + 12, b[3] - b[1] + 12); }
-    if (S.tab === 'camera' && cv._camera && !S.playing) {
-      const {x, y, w, h} = cv._camera;
-      c.strokeRect(x - 4, y - 4, w + 8, h + 8);
-    }
-    if (S.guides && !S.playing) {
-      c.save(); c.setLineDash([]); c.lineWidth = Math.max(1, lw / 2); c.strokeStyle = 'rgba(255,255,255,.7)';
-      c.shadowBlur = 1; c.shadowColor = 'rgba(0,0,0,.9)';
-      const V = L.v ? {x:.06, y:.12, w:.88, h:.72} : viewAt(t, 'v');
-      const x = L.cx + V.x * L.cw, y = L.cy + V.y * L.ch, w = V.w * L.cw, h = V.h * L.ch;
-      c.strokeRect(x, y, w, h); c.beginPath();
-      for (const n of [1/3, 2/3]) { c.moveTo(x + n*w, y); c.lineTo(x + n*w, y+h); c.moveTo(x, y+n*h); c.lineTo(x+w, y+n*h); }
-      c.globalAlpha = .5; c.stroke(); c.restore();
-    }
-    if (ez && !loc.card) {
-      if (ez.pts?.length > 1) {
-        c.save(); c.lineWidth = lw; c.setLineDash([lw, lw*2]); c.beginPath();
-        for (const p of ez.pts) c.lineTo(L.cx+p.x*L.cw, L.cy+p.y*L.ch);
-        c.stroke(); c.fillStyle=acc;
-        for (const p of ez.pts) { c.beginPath(); c.arc(L.cx+p.x*L.cw, L.cy+p.y*L.ch, lw*1.8, 0, 7); c.fill(); }
-        c.restore();
-      }
-      const z = ez, f = focusOf(z, clamp(t, z.t0, z.t1)), x = L.cx + f[0] * L.cw, y = L.cy + f[1] * L.ch, w = L.cw / z.scale, h = L.ch / z.scale;
-      c.strokeRect(clamp(x - w / 2, L.cx, L.cx + L.cw - w), clamp(y - h / 2, L.cy, L.cy + L.ch - h), w, h);
-      c.setLineDash([]); c.fillStyle = acc; c.beginPath(); c.arc(x, y, lw * 3, 0, 7); c.fill();
-    }
-    c.restore();
-  }
-}
-// An export frame's picture as a string. Equal keys mean identical pictures, so a run of them can be encoded as one longer frame:
-// screen recordings are mostly still, and this skips drawing and encoding all the repeats. It covers everything drawFrame reads that
-// changes over time (source frame, the part of the picture on screen, click ripples, cursor, key badge, marks, captions, texts);
-// the look and the edit are fixed during an export.
-function frameKey(t, srcTs, view = S.view) {
-  if (E.noMerge) return Math.random(); // tests compare against an export without merging
-  // Exact values, never rounded: a cursor still settling by a hundredth of a pixel changes antialiasing, so it must change the key.
-  const loc = locate(t), k = [loc.card ? 'card' + loc.i : 'v' + srcTs];
-  if (loc.card?.motion) k.push(cardFade(t-startOf(loc.i),S.segs[loc.i].dur));
-  if (!loc.card) {
-    const V = viewAt(t, view), src = loc.src, fx = S.fx; k.push(V.x, V.y, V.w, V.h);
-    if (S.camera?.points?.length) { const pose = cameraAt(S.camera,src); k.push(pose.x,pose.y,pose.size); }
-    if (S.camera?.show) k.push(cameraVisible(S.camera, EV.layouts, src) ? 'camera' : 'hidden');
-    if (fx.clicks) for (let i = lowerBound(EV.clicks, src - .6); i < EV.clicks.length && EV.clicks[i].t <= src; i++) k.push('c' + i + ':' + (src - EV.clicks[i].t));
-    if (fx.cursor && EV.hasCursor) {
-      const p = cursorAt(src);
-      if (p.a > 0 && fx.blur) for (let i = 1; i <= 4; i++) { const prev = cursorAt(Math.max(0, src - i / 60)); k.push(prev.x, prev.y, prev.a); }
-      if (p.a > 0) { const ci = lowerBound(EV.clicks, src - .15), down = ci < EV.clicks.length && EV.clicks[ci].t <= src + .02; k.push('p' + p.x + ',' + p.y + ',' + p.a + (down ? 'd' : '')); }
-    }
-    if (fx.keys && EV.keys.length) { const i = lowerBound(EV.keys, src + 1e-6) - 1, age = i >= 0 ? src - EV.keys[i].t : 9; if (age <= 1.3) k.push('k' + i + ':' + keyAlpha(age)); }
-    S.marks.forEach((m, i) => { if (t >= m.t0 && t <= m.t1) { const o = trackAt(m, t); k.push('m' + i + ':' + fade(m, t) + (o[0] || o[1] ? '@' + o[0] + ',' + o[1] : '')); } });
-    if (S.cap.burn) {
-      const i=capIndex(src); k.push('s'+i);
-      if(i>=0 && S.cap.style==='words') k.push(captionWord(S.tr[i],src));
-    }
-  }
-  S.texts.forEach((x, i) => { if (t >= x.t0 && t <= x.t1) k.push('t' + i + ':' + fade(x, t)); });
-  return k.join('|');
-}
-
 /* ---------- playback ---------- */
-const A = {};
-function audio() {
-  if (A.ac) return A.ac.resume();
-  A.ac = new AudioContext(); const src = A.ac.createMediaElementSource(vid); A.dest = A.ac.createMediaStreamDestination();
-  A.mon = A.ac.createGain(); src.connect(A.mon); A.mon.connect(A.ac.destination); src.connect(A.dest);
-}
-const clipVol = () => { const g = S.segs[S.ci]; return g && !g.card ? (g.vol ?? 1) : 0; };
-const monitor = () => { if (A.mon) A.mon.gain.value = clipVol(); };
+// Heard through the same mixer an export uses (editor-sound.js).
+const sound = createSound({ S, vid, mus, loadMB, openInput, segLen, total, redraw, strips: () => strips(), toast }), { A, monitor } = sound, audio = () => sound.start();
 // Follow the edited source clock, including cuts, speed changes, pauses and reverse shuttle.
 function previewCamera(src) {
   if (!cameraVisible(S.camera, EV.layouts, src) || camVid.readyState < 1 || camVid.error ||
@@ -460,7 +96,7 @@ const rateOf = g => Math.min(16, g.rate * Math.max(1, S.shuttle));
 function enter(i) { // start playing clip i (a recording clip or a title card)
   S.ci = i; const g = S.segs[i];
   if (g.card) vid.pause();
-  else { vid.currentTime = g.s; vid.playbackRate = rateOf(g); if (S.playing) vid.play().catch(() => { }); }
+  else { vid.currentTime = g.s; sound.cut(); vid.playbackRate = rateOf(g); if (S.playing) vid.play().catch(() => { }); }
   monitor();
 }
 function advance(now) {
@@ -478,25 +114,52 @@ function advance(now) {
   S.t = startOf(S.ci) + Math.max(0, vid.currentTime - g.s) / g.rate; return true;
 }
 // Seeks are coalesced: while the video is still seeking, only the newest request is kept, so scrubbing stays smooth.
-let seekTo = null, seekP = null;
+// Recordings that are slow to seek in show a small preview copy while you move (proxy.js). The original's exact frame replaces
+// it as soon as you stop. S.exact says whether what is on screen is that frame.
+let seekTo = null, seekP = null, proxy = null, quick = null, quickAsk = 0, settleT = 0, holdExact = 0;
+const dropQuick = () => { quick?.frame.close(); quick = null; };
+const timeBox = $('#time');
+function exact(state, why = '') { if (S.exact === state) return; S.exact = state; timeBox.classList.toggle('settling', state === false); timeBox.classList.toggle('failed', state === null); timeBox.dataset.tip = state === null ? why : ''; }
+async function settle() {
+  while (seekTo != null) {
+    const s = seekTo; seekTo = null;
+    try { await seeked(vid, s); if (seekTo == null) { dropQuick(); exact(true); } }
+    catch (e) {
+      if (e.kind === 'moved' || seekTo != null) continue;
+      exact(null, 'This frame hasn’t loaded'); toast('This frame hasn’t loaded. The preview shows an earlier one.', { tone: 'err', action: { label: 'Try again', run: () => seekTl(S.t) } });
+    }
+    redraw();
+  }
+  seekP = null;
+}
+async function quickFrame(s) {
+  const n = ++quickAsk, r = await proxy.frame(s); if (!r) return; if (n !== quickAsk || S.exact === true || S.playing) { r.frame.close(); return; }
+  dropQuick(); quick = { ...r, src: s }; redraw();
+}
+// Which picture stands for the recording right now: the element, or the preview copy while the element is catching up.
+const shown = () => quick && S.exact !== true && !S.playing ? quick.frame : vid;
 function seekTl(t) {
   t = clamp(t, 0, total()); const l = locate(t); S.ci = l.i; S.t = t;
   if (l.card) vid.pause();
   else {
-    vid.playbackRate = rateOf(S.segs[l.i]); seekTo = l.src;
-    seekP ||= (async () => { while (seekTo != null) { const s = seekTo; seekTo = null; await seeked(vid, s); redraw(); } seekP = null; })();
+    vid.playbackRate = rateOf(S.segs[l.i]); seekTo = l.src; exact(false);
+    clearTimeout(settleT); const moving = inner.classList.contains('scrub') || performance.now() - holdExact < 140; holdExact = performance.now();
+    // Decoding the original at every step of a drag would hold up the preview. It starts once the pointer rests or lets go.
+    if (proxy?.have && moving) { quickFrame(l.src); settleT = setTimeout(() => { seekP ||= settle(); }, 130); }
+    else { if (proxy?.have) quickFrame(l.src); seekP ||= settle(); }
   }
-  monitor(); syncMusic(true); redraw();
+  monitor(); sound.cut(); sound.sync(l.card ? null : l.src); syncMusic(true); redraw();
   return seekP || Promise.resolve();
 }
 async function play(shuttle = 1) {
   if (!S.rec || S.busy) return;
   await audio(); if (S.t >= total() - .05) await seekTl(0);
-  const g = S.segs[S.ci]; S.playing = true; requestFrame(); S.shuttle = shuttle; resetClock(); monitor();
+  if (seekTo != null) { clearTimeout(settleT); seekP ||= settle(); await seekP; } proxy?.pause(true);
+  const g = S.segs[S.ci]; S.playing = true; dropQuick(); exact(true); requestFrame(); S.shuttle = shuttle; resetClock(); monitor();
   if (!g.card) { vid.playbackRate = rateOf(g); await vid.play().catch(() => { }); }
   syncMusic(true); playIcon();
 }
-function pause() { camVid.pause(); vid.pause(); mus.pause(); S.playing = false; S.shuttle = 0; playIcon(); redraw(); thumbs.pump(); }
+function pause() { proxy?.pause(false); camVid.pause(); vid.pause(); mus.pause(); S.playing = false; S.shuttle = 0; sound.sync(null); playIcon(); redraw(); thumbs.pump(); }
 const toggle = () => S.playing ? pause() : play();
 // J, K, L: shuttle back, stop, forward; pressing again doubles the speed (up to 8×). Backwards steps through frames, silently.
 function shuttle(dir) {
@@ -504,31 +167,13 @@ function shuttle(dir) {
   if (!dir) return pause();
   const next = Math.sign(S.shuttle) === dir && S.playing ? clamp(S.shuttle * 2, -8, 8) : dir;
   if (next > 0) { S.shuttle = next; if (S.playing && !vid.paused) { vid.playbackRate = rateOf(S.segs[S.ci]); syncMusic(true); } else play(next); return; }
-  camVid.pause(); vid.pause(); mus.pause(); S.playing = true; requestFrame(); S.shuttle = next; resetClock(); playIcon();
+  camVid.pause(); vid.pause(); mus.pause(); sound.sync(null); S.playing = true; requestFrame(); S.shuttle = next; resetClock(); playIcon();
 }
 // Background music follows the timeline, loops, and fades out over the last 1.5 seconds; it stays quiet while shuttling.
 function syncMusic(force) {
   if (!S.music || !mus.src || !isFinite(mus.duration) || !mus.duration) { mus.pause(); return; }
   const T = total(), want = S.t % mus.duration;
-  // Preview uses a short audio meter, the export processes each audio sample.
-  let gain=1;
-  if (S.music.duck && A.ac) {
-    if (!A.meter) {
-      A.meter=A.ac.createAnalyser(); A.meter.fftSize=1024;
-      A.buffer=new Float32Array(A.meter.fftSize); A.mon.connect(A.meter);
-    }
-    A.meter.getFloatTimeDomainData(A.buffer);
-    const now=A.ac.currentTime,dt=Math.min(.1,Math.max(0,now-(A.lastDuck??now)));
-    let sum=0; for(const v of A.buffer) sum+=v*v;
-    if (!S.segs[S.ci]?.card && sum>=.025**2*A.buffer.length) A.until=now+.12;
-    const active=now<A.until;
-    A.lastDuck=now; A.duck??=1;
-    A.duck+=((active ? .22 : 1)-A.duck)*(1-Math.exp(-dt/(active ? .025 : .300)));
-    gain=A.duck;
-  } else if (A.meter) {
-    A.mon.disconnect(A.meter); A.meter=null; A.duck=1; A.until=0;
-  }
-  mus.volume = clamp(S.music.vol * gain * Math.min(1, (T - S.t) / 1.5), 0, 1);
+  sound.setMusic(clamp(S.music.vol * Math.min(1, (T - S.t) / 1.5), 0, 1), !!S.music.duck);
   if (!S.playing || S.shuttle !== 1) { mus.pause(); return; }
   if (force || Math.abs(mus.currentTime - want) > .35) mus.currentTime = want;
   if (mus.paused) mus.play().catch(() => { });
@@ -543,27 +188,41 @@ function previewSource(source) {
   if (before.hidden) return;
   if (before.width !== 720) { before.width = 720; before.height = Math.round(720 * S.vh / S.vw); }
   const c = before.getContext('2d');
-  if (source != null && vid.readyState >= 2) c.drawImage(vid, 0, 0, before.width, before.height);
+  const pic = shown(); if (source != null && (pic !== vid || vid.readyState >= 2)) c.drawImage(pic, 0, 0, before.width, before.height);
   else { c.fillStyle = '#101114'; c.fillRect(0, 0, before.width, before.height); }
 }
 function frame(now) {
   raf = 0;
   if (S.playing && !S.busy) {
     if (S.shuttle < 0) { const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now; const t = S.t + S.shuttle * dt; if (t <= 0) pause(); seekTl(Math.max(0, t)); }
-    else if (!advance(now)) pause(); else syncMusic(false);
+    else if (!advance(now)) pause(); else { syncMusic(false); sound.sync(S.segs[S.ci]?.card || vid.seeking ? null : vid.currentTime); }
   }
   if (!S.busy && (S.dirty || (S.playing && now - lastPaint >= 1000 / Math.min(60, Math.max(30, S.fps)) - 1.5))) {
     const start = performance.now(), g = S.segs[S.ci], src = S.playing && S.shuttle > 0 && !g?.card ? vid.currentTime : locate(S.t).src;
     const moving = inner.classList.contains('scrub') || S.fixPps || controlDrag || S.drag;
     const maxSide = moving ? (lastCost > 17 ? 640 : 960) : S.playing ? (lastCost > 13 ? 960 : 1280) : 1920;
     const camera=previewCamera(src);
-    if (S.tab==='formats' && !panel.hidden) drawFormats(now,src,camera);
-    drawFrame(cv, S.t, maxSide, true, 2, vid, src, S.view, camera);
-    previewSource(src); S.dirty = false; syncTime();
+    if (S.tab==='formats' && inspecting()) drawFormats(now,src,camera);
+    drawFrame(cv, S.t, maxSide, true, 2, shown(), src, S.view, camera);
+    previewSource(src); S.dirty = false; syncTime(); paintBar();
     lastPaint = now; lastCost = lastCost * .92 + (performance.now() - start) * .08;
   }
   if (S.playing && !S.busy) requestFrame();
 }
+// The toolbar beside the mark or text that is selected, while it is on the picture.
+const ctxbar = rendering ? null : contextBar($('#stage'));
+function paintBar() {
+  const k = S.sel?.k, m = k === 'mark' ? S.marks[S.sel.i] : k === 'text' ? S.texts[S.sel.i] : null, on = m?._cb && S.t >= m.t0 && S.t <= m.t1 && !S.playing && !S.busy && !S.drag && !covering && !(k === 'mark' && locate(S.t).card); cv.tabIndex = on ? 0 : -1; if (!ctxbar) return; if (!on) return ctxbar.hide();
+  const a = $('#stage').getBoundingClientRect(), b = cv.getBoundingClientRect(), z = b.width / cv.width, x = b.left - a.left, y = b.top - a.top, caps = cv._L?.boxes?.filter(q => q.name === 'Caption').map(q => [x + q.x * z, y + q.y * z, x + (q.x + q.w) * z, y + (q.y + q.h) * z]) || [];
+  ctxbar.show(`${k}${S.sel.i}/${S.ver}`, [x + m._cb[0] * z - 6, y + m._cb[1] * z - 6, x + m._cb[2] * z + 6, y + m._cb[3] * z + 6], () => [
+    { label: 'Properties', icon: 'sliders-horizontal', run: () => { S.tab = TAB_OF[k]; pane.set('side', true, { focus: true }); buildRail(); buildPanel(); } }, k === 'mark' && m.type !== 'step' && { label: m.track ? 'Stop following' : 'Follow what it covers', icon: 'scan-eye', run: () => { if (!m.track) return followMark(); delete m.track; commit(); renderAll(); } },
+    '|', { label: 'Duplicate', icon: 'copy-plus', run: () => { const list = k === 'mark' ? S.marks : S.texts, { _cb, _of, track, ...copy } = m, d = .03; list.push(structuredClone(k === 'mark' ? { ...copy, x1: m.x1 + d, x2: m.x2 + d, y1: m.y1 + d, y2: m.y2 + d } : { ...copy, y: clamp(m.y + .08, 0, 1) })); S.sel = { k, i: list.length - 1 }; commit(); renderAll(); } }, { label: 'Delete', icon: 'trash-2', keys: 'Del', danger: true, run: delSel }], caps);
+}
+// The same without a pointer: arrows move the selected mark or text, Shift moves further, Alt resizes a mark.
+cv.addEventListener('keydown', e => {
+  const k = S.sel?.k, m = k === 'mark' ? S.marks[S.sel.i] : k === 'text' ? S.texts[S.sel.i] : null, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!m || !d || e.ctrlKey || e.metaKey) return; e.preventDefault(); e.stopPropagation(); const n = (e.shiftKey ? .02 : .002), [dx, dy] = d.map(v => v * n);
+  if (k === 'text') { m.x = clamp(m.x + dx, 0, 1); m.y = clamp(m.y + dy, 0, 1); } else { if (m.track) return toast('Stop following first, then move the mark.'); if (!e.altKey) { m.x1 += dx; m.y1 += dy; } m.x2 += dx; m.y2 += dy; } redraw(); clearTimeout(cv._nudge); cv._nudge = setTimeout(() => { commit(); buildTL(); }, 350);
+});
 let nowRow = -1;
 const [timeNow, timeAll] = $('#time').children;
 function syncTime() {
@@ -598,18 +257,30 @@ function syncTime() {
 const playIcon = () => { const b = $('#play'); if (!b) return; b.replaceChildren(icon(S.playing ? 'pause' : 'play')); b.dataset.tip = S.playing ? 'Pause' : 'Play'; b.setAttribute('aria-label', b.dataset.tip); };
 
 /* ---------- history ---------- */
-const snap = () => JSON.stringify({ segs: S.segs, zooms: S.zooms, texts: S.texts, marks: S.marks, tr: S.tr, formats:S.formats, camera: S.camera, look: S.look, fx: S.fx, cap: S.cap, guide: S.guide, music: S.music }, (k, v) => k[0] === '_' ? undefined : v);
+const snap = () => JSON.stringify({ segs: S.segs, zooms: S.zooms, texts: S.texts, marks: S.marks, tr: S.tr, formats:S.formats, camera: S.camera, look: S.look, fx: S.fx, cap: S.cap, guide: S.guide, music: S.music, mix: S.mix, privacy: S.privacy || undefined }, (k, v) => k[0] === '_' ? undefined : v);
 const saveNote = $('#saved');
+// Inside a project: which branch this edit belongs to and the version it is based on. Null for the Library edit.
+let CTX = null, writer = null;
+const openContext = c => { const hash = contextHash({ asset: S.rec.id, ...c }); if (location.hash === hash) location.reload(); else location.hash = hash; };
+async function flushSave() { saveTyping(); if (guard.pending) await guard.retry(); }
+// A first cut is put together in a story, out of clips, titles and held frames, so this recording and its edit stay as they are.
+async function firstCut() {
+  if (S.busy || !S.rec) return; if (!CTX && !await dialog({ title: 'Suggest first cut', text: 'This makes a story from the recording in a new project and suggests edits there. You can play each one before you apply it. The recording and its edit stay as they are.', actions: [{ label: 'Cancel', value: false }, { label: 'Make a story', value: true, primary: true }] })) return;
+  try {
+    await flushSave(); const PS = await import('./project-store.js'), SM = await import('./story-model.js'), id = S.rec.id; let ctx = CTX && { project: CTX.project, branch: CTX.branch }; if (!ctx) { const p = await PS.addProject(PS.newProject(docName(), [id])); ctx = { project: p.id, branch: (await PS.openBranch(p.id)).branch.id }; }
+    const at = await PS.readAssetEdit(ctx, id), r = await PS.readStory(ctx), story = r.story ? SM.checkStory(r.story) : SM.emptyStory(docName()); if (!story.scenes.some(s => s.asset === id)) { const next = SM.insert(story, SM.clipsOf({ id, duration: S.dur }, at.source, S)); await PS.saveStory(ctx, next, { head: r.head, base: r.base, sources: SM.sourcesOf(next) }); }
+    location.href = 'story.html' + contextHash(ctx) + '&cut=1';
+  } catch (e) { console.warn(e); toast(e.message || 'The story couldn’t be made. Try again.', { tone: 'err' }); }
+}
 const guard = editGuard(message => {
   saveNote.textContent=message;
-  const retry=message==='Retry save' || message==='Save failed';
-  saveNote.classList.toggle('unsaved', retry);
-  if(retry) {saveNote.setAttribute('role','button'); saveNote.tabIndex=0;}
-  else {saveNote.setAttribute('role','status');saveNote.removeAttribute('tabindex');}
 }, (copy,retry) => toast(copy ? 'Couldn’t save. A recovery copy is on this device.' : 'Storage full. Keep this tab open and free up space.',
-  {tone:'err', ms:0, action:{label:'Retry',run:retry}}));
+  {tone:'err', ms:0, action:{label:'Retry',run:retry}}), {
+  write: (id, state) => writer ? writer(id, state) : chrome.storage.local.set({['edit_'+id]: state}),
+  slot: id => CTX?.slot || id, base: () => CTX?.base,
+  conflict: async (draft, settle) => (await import('./project-bar.js')).resolveConflict(CTX, { asset: S.rec.id, kind: 'video', draft, source: CTX.source, settle, go: openContext })
+});
 saveNote.onclick=()=>guard.retry();
-saveNote.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault(); guard.retry();} };
 const persist = o => {
   if (rendering || !S.rec) return;
   return guard.save(S.rec.id,{ ...o, view:S.view });
@@ -639,7 +310,7 @@ function commit() {
 const syncUndo = () => { $('#undo').disabled = S.hi <= 0; $('#redo').disabled = S.hi >= S.hist.length - 1; };
 function restore(i) {
   if (i < 0 || i >= S.hist.length || S.busy) return; S.hi = i; S.ver++; const o = JSON.parse(S.hist[i]);
-  Object.assign(S, { segs: o.segs, zooms: o.zooms, texts: o.texts, marks: o.marks, tr: o.tr, formats:o.formats || {}, camera: o.camera, look: o.look, fx: o.fx, cap: o.cap, guide: o.guide, music: o.music });
+  Object.assign(S, { segs: o.segs, zooms: o.zooms, texts: o.texts, marks: o.marks, tr: o.tr, formats:o.formats || {}, camera: o.camera, look: o.look, fx: o.fx, cap: o.cap, guide: o.guide, music: o.music, mix: mixOf(o.mix), privacy: o.privacy || null }); sound.apply();
   prepEvents(S.rec); S.ci = clamp(S.ci, 0, S.segs.length - 1); S.sel = { k: 'seg', i: 0 }; seekTl(Math.min(S.t, total())); renderAll(); persist(o);
 }
 const undo = () => restore(S.hi - 1), redo = () => restore(S.hi + 1);
@@ -711,6 +382,7 @@ function autoZoom() {
       if (t != null && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) pts.push({ t, x: p.x, y: p.y });
     }
   }
+  if (S.fx.motion) { let at = 0; const edges = []; for (const [i, g] of S.segs.entries()) { const n = S.segs[i + 1]; at += segLen(g); if (n && (g.card || n.card || Math.abs(n.s - g.e) > 1.5)) edges.push(at); } return placeZooms(planZooms(pts, { total: T, scale: S.fx.zscale, ramp: S.fx.ramp, edges })); }
   const groups = [];
   for (const p of pts) { const g = groups.at(-1); if (!g || p.t - g.last > 3) groups.push({ first: p.t, last: p.t, pts: [p] }); else { g.last = p.t; g.pts.push(p); } }
   const out = [];
@@ -722,6 +394,10 @@ function autoZoom() {
     out.push({ t0, t1, scale: S.fx.zscale, fx: kf[0].x, fy: kf[0].y, pts: kf, auto: true });
   }
   out.forEach(z => { if (z.pts.length < 2) delete z.pts; });
+  return placeZooms(out);
+}
+// Suggested zooms fill the gaps between the ones placed by hand, never the other way round.
+function placeZooms(out) {
   const manual = S.zooms.filter(z => !z.auto);
   const keep = out.filter(o => !manual.some(z => z.t0 < o.t1 && z.t1 > o.t0));
   S.zooms = manual.concat(keep).sort((a, b) => a.t0 - b.t0);
@@ -748,16 +424,6 @@ async function resetAll() {
 }
 
 /* ---------- step-by-step guide ---------- */
-function stepText(e, typed) {
-  const l = e.l ? `“${e.l}”` : '';
-  switch (e.kind) {
-    case 'field': return l ? `Click the ${l} field${typed ? ' and type' : ''}` : typed ? 'Click the field and type' : 'Click the field';
-    case 'select': return l ? `Choose ${l}` : 'Choose an option';
-    case 'check': return l ? `Tick ${l}` : 'Tick the box';
-    case 'tab': return l ? `Open the ${l} tab` : 'Open the tab';
-    default: return l ? `Click ${l}` : typed ? 'Click here and type' : 'Click here';
-  }
-}
 function steps() {
   const out = []; let lastUrl = null;
   EV.all.forEach((e, i) => {
@@ -784,10 +450,11 @@ function steps() {
 // The second decoder serves one job at a time: timeline thumbnails and guide pictures queue up here.
 let gReady = null, gQueue = Promise.resolve();
 const onGvid = job => (gQueue = gQueue.then(async () => { gReady ||= new Promise(r => { gvid.onloadeddata = r; gvid.src = vid.src; }); await gReady; return job(); })).catch(() => null);
+let stepPad = null;
 const stepCanvas = (st, maxW = 1280) => onGvid(async () => {
   await seeked(gvid, clamp(st.kind === 'click' ? st.t - .12 : st.t, 0, Math.max(0, S.dur - .05)));
   const sc = Math.min(1, maxW / S.vw), W = Math.round(S.vw * sc), H = Math.round(S.vh * sc), c = h('canvas', { width: W, height: H }), g = c.getContext('2d');
-  g.drawImage(gvid, 0, 0, W, H);
+  g.drawImage(coverPicture(gvid, coversAt(S.privacy, gvid.currentTime), stepPad ||= h('canvas')), 0, 0, W, H);
   if (st.kind === 'click') {
     const e = st.e, x = e.x * W, y = e.y * H, u = W / EV.cssW;
     if (e.r && e.r[2] > 0 && e.r[3] > 0) {
@@ -835,31 +502,12 @@ function splitAtChapters() {
 }
 
 /* ---------- the recording's sound: waveform, pauses ---------- */
-// Read once, in the background, straight from the file: per 10 ms the peak (0…1, for the waveform) and the mean power (for pauses and
-// for timing captions), plus the loudness that counts as speech (thr, in dB; null when nothing stands out from the background).
-// Resolves null when the recording has no sound.
-let statsP = null;
-const audioStats = () => statsP ||= (async () => {
-  const M = await loadMB(), at = await openInput(M).getPrimaryAudioTrack();
-  if (!at || !await at.canDecode()) return null;
-  const hz = 100, n = Math.ceil(S.dur * hz) + 1, peak = new Float32Array(n), pow = new Float32Array(n), cnt = new Uint32Array(n);
-  let slice = performance.now();
-  for await (const { buffer: b, timestamp: ts } of new M.AudioBufferSink(at).buffers()) {
-    const sr = b.sampleRate, chs = Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i));
-    for (let i = 0; i < b.length;) {
-      const k = Math.floor((ts + i / sr) * hz), end = Math.min(b.length, Math.max(i + 1, Math.ceil(((k + 1) / hz - ts) * sr)));
-      if (k >= 0 && k < n) { let p = peak[k], s = 0; for (const d of chs) for (let j = i; j < end; j++) { const v = d[j]; s += v * v; if (v > p) p = v; else if (-v > p) p = -v; } peak[k] = p; pow[k] += s / chs.length; cnt[k] += end - i; }
-      i = end;
-    }
-    if (performance.now() - slice > 8) { await idle(); slice = performance.now(); } // stay out of the way of the UI
-  }
-  const db = Float32Array.from(pow, (p, k) => 10 * Math.log10((cnt[k] ? p / cnt[k] : 0) + 1e-12)), sorted = db.slice().sort();
-  const floor = sorted[Math.floor(n * .1)], loud = sorted[Math.floor(n * .95)];
-  return { hz, peak, db, thr: loud - floor < 12 ? null : Math.min(loud - 12, Math.max(floor + 10, -60)) }; // a hum or a fan doesn't count as speech
-})().catch(e => { console.warn('The sound could not be read', e); return null; });
+// Read once, in the background, straight from the files (editor-sound.js): the peak and the mean power of every 10 ms, plus the
+// loudness that counts as speech (thr, in dB; null when nothing stands out from the background). Null when there is no sound.
+const audioStats = of => sound.stats(of);
 // Quiet stretches, in recording seconds. Each pause keeps `pad` seconds at both ends.
-async function findPauses(minLen = .8, pad = .2) {
-  const st = await audioStats(); if (!st) return null; if (st.thr == null) return [];
+async function findPauses(minLen = .8, pad = .2, of) {
+  const st = await audioStats(of); if (!st) return null; if (st.thr == null) return [];
   const { db, hz, thr } = st, out = [];
   for (let w = 0; w < db.length;) {
     if (db[w] >= thr) { w++; continue; }
@@ -904,17 +552,20 @@ async function removePauses(review=false) {
 /* ---------- captions and transcript ---------- */
 // S.tr holds the phrases ([{ t0, t1, text }] in recording seconds), from the recording (`transcript`) or made here with on-device speech
 // recognition (captions.js). Editing a phrase changes the edit; deleting one cuts its stretch from the video, like Remove pauses.
+// What a subtitle file may contain, which is less than the list being edited when something is silenced.
+const outCaptions = () => approvedCaptions(S.tr, S.privacy).map((p, i) => ({ ...p, i, at: pieces(p.t0, p.t1) })).filter(p => p.at.length);
 const capList = () => S.tr.map((p, i) => ({ ...p, i, at: pieces(p.t0, p.t1) })).filter(p => p.at.length);
 let capInfo = null;
 const capState = () => capInfo ||= (async () => {
-  const C = await import('./captions.js'), at = await openInput(await loadMB()).getPrimaryAudioTrack().catch(() => null);
+  const C = await import('./captions.js'), at = sound.both || await openInput(await loadMB()).getPrimaryAudioTrack().catch(() => null);
   return { sr: at ? await C.speechState() : 'unavailable', audio: !!at };
 })();
 // Plays the recording's sound, silently, into on-device speech recognition and keeps the phrases it hears, timed by the media clock.
 async function transcribe(C) {
-  const el = new Audio(vid.src), ac = new AudioContext(), dest = ac.createMediaStreamDestination(), out = [];
+  // With a microphone track of its own, only the voice is listened to.
+  const own = sound.both ? S.rec.tracks?.mic?.start || 0 : 0, el = new Audio(sound.both ? sound.mic.src : vid.src), ac = new AudioContext(), dest = ac.createMediaStreamDestination(), out = [];
   ac.createMediaElementSource(el).connect(dest);
-  const ear = C.listen(dest.stream.getAudioTracks()[0], () => el.currentTime, out);
+  const ear = C.listen(dest.stream.getAudioTracks()[0], () => el.currentTime + own, out);
   try {
     await el.play();
     while (!el.ended && !S.cancel) { progress(clamp(el.currentTime / S.dur, 0, 1)); await new Promise(r => setTimeout(r, 200)); }
@@ -930,7 +581,8 @@ async function generateCaptions() {
     capInfo = null;
     const out = await task('Generating captions', () => transcribe(C));
     if (!out) return toast('Stopped generating captions');
-    S.tr = out; S.rec.transcript = out; await REC.put(S.rec); commit(); renderAll();
+    S.tr = out; S.rec.transcript = out; await REC.put(S.rec); // speech belongs to the source; each project edits its own copy
+     commit(); renderAll();
     toast(out.length ? `Made ${out.length} caption${out.length > 1 ? 's' : ''}` : 'No speech found in this recording', { tone: out.length ? 'ok' : '' });
     smartRename();
   } catch (e) { toast('Couldn’t make captions: ' + e.message, { tone: 'err' }); }
@@ -946,11 +598,11 @@ function cutPhrase(i) {
 const hud = $('#hud');
 let hudT0 = 0;
 async function task(label, run) {
-  S.busy = true; S.cancel = false; hudT0 = performance.now();
+  S.busy = true; S.cancel = false; proxy?.pause(true); hudT0 = performance.now();
   hud.replaceChildren(h('span', { class: 'spin' }), h('b', {}, label), h('progress', { class: 'bar', max: 1, value: 0, hidden: true }), h('span', { class: 'pct tnum' }),
     h('button', { class: 'btn sm', onclick: () => { S.cancel = true; hud.querySelector('.btn').disabled = true; } }, 'Cancel'));
   hud.hidden = false;
-  try { return await run(); } finally { hud.hidden = true; S.busy = false; redraw(); thumbs.pump(); }
+  try { return await run(); } finally { hud.hidden = true; S.busy = false; proxy?.pause(false); redraw(); thumbs.pump(); }
 }
 // p: 0…1 of the work done; the time left is estimated from the pace so far.
 function progress(p) {
@@ -968,7 +620,7 @@ const acts = (...b) => h('div', { class: 'acts' }, b);
 // A change from a control: saved to history, then the inspector, timeline and preview catch up.
 const changed = () => { commit(); buildPanel(); buildTL(); redraw(); };
 function slider(label, get, set, min, max, step = 1, unit = '') {
-  const out = h('output', { class: 'tnum' }, get() + unit), r = h('input', { type: 'range', min, max, step, value: get() });
+  const out = h('output', { class: 'tnum' }, get() + unit), r = h('input', { type: 'range', min, max, step, value: get(), 'aria-label': label || 'Value' });
   r.oninput = () => { busyPreview(); set(+r.value); out.textContent = r.value + unit; redraw(); buildTL(); }; r.onchange = commit;
   return h('label', { class: 'sl' }, h('span', {}, label, out), r);
 }
@@ -1035,6 +687,24 @@ function motionControls(z) {
     slider('Zoom transition', () => z.ramp ?? .6, v => {z.ramp=v; z.auto=false;}, .1, 1.5, .1, ' s'),
     slider('Pan duration', () => z.glide ?? .7, v => {z.glide=v; z.auto=false;}, .1, 2, .1, ' s'));
 }
+// A style sets the same values as the controls below it. Zooms placed by hand are left alone.
+function setMotion(id) {
+  if (id === 'off') S.fx.still = true;
+  else { S.fx = applyMotion({ ...S.fx, still: false }, id, S.fx.motion === id ? S.fx.power : 100); prepEvents(S.rec); C.refollow(); if (EV.clicks.length) autoZoom(); }
+  changed(); toast(id === 'off' ? 'Suggested motion is off. Your own zooms stay.' : motionOf(id).name + ' motion', { action: { label: 'Undo', run: undo } });
+}
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)'); let fullMotion = false;
+const quietPreview = () => { S.calm = lessMotion.matches && !fullMotion ? true : undefined; C.refollow(); }; quietPreview(); lessMotion.onchange = () => { quietPreview(); if (mounted) { buildPanel(); redraw(); } };
+function motionStyles() {
+  const m = motionOf(S.fx.motion), on = !S.fx.still;
+  return [sec('Motion style', h('div', { class: 'demo-list' }, MOTION.map(x => h('button', { class: 'demo', 'aria-pressed': String(on && S.fx.motion === x.id), onclick: () => setMotion(x.id) }, icon({ subtle: 'minus', professional: 'zoom-in', cinematic: 'clapperboard' }[x.id]), h('b', {}, x.name), h('small', {}, x.text)))),
+      on && m && slider('Strength', () => S.fx.power ?? 100, v => { S.fx = applyMotion(S.fx, S.fx.motion, v); for (const z of S.zooms) if (z.auto) z.scale = S.fx.zscale; }, 0, 100, 5, '%'),
+      toggleRow('Suggested motion', 'Zooms, click effects and trails from your clicks. Zooms you placed stay.', () => on, v => { S.fx.still = !v; C.refollow(); })),
+    on && sec('Around the action', toggleRow('Dim the surroundings', 'Darkens around what a zoom looks at', () => !!S.fx.dim, v => { S.fx.dim = v ? dimFor(S.fx) : 0; }), S.fx.dim > 0 && slider('Dimming', () => S.fx.dim, v => { S.fx.dim = v; }, 5, 60, 1, '%'),
+      toggleRow('Magnifier instead of zooming', 'The page stands still and the detail is enlarged beside itself', () => !!S.fx.lens, v => { S.fx.lens = v ? 2 : 0; C.refollow(); }), S.fx.lens > 0 && slider('Magnification', () => S.fx.lens, v => { S.fx.lens = v; }, 1.5, 4, .1, '×'),
+      EV.hasCursor && slider('Pointer trail', () => S.fx.trail || 0, v => { S.fx.trail = v; }, 0, 100, 5, '%'), toggleRow('Make room', 'Captions and the camera move aside when they would cover what is shown', () => !!S.fx.clear, v => { S.fx.clear = v; })),
+    sec('Less movement', toggleRow('In finished files', 'Jumps instead of gliding, for viewers who prefer it', () => !!S.fx.calm, v => { S.fx.calm = v; C.refollow(); }), lessMotion.matches && toggleRow('Full movement in this preview', 'Your system asks for less movement. Finished files are not affected.', () => fullMotion, v => { fullMotion = v; quietPreview(); }))];
+}
 function demoPresets() {
   const styles = [
     ['Walkthrough','Balanced zooms and clear click cues','mouse-pointer-click',1.7,'smooth',52,0,true,true],
@@ -1043,7 +713,7 @@ function demoPresets() {
   ];
   return sec('Demo presets', h('div',{class:'demo-list'},styles.map(([label,desc,ic,zscale,ease,smooth,blur,clicks,keys]) =>
     h('button',{class:'demo',onclick:() => {
-      Object.assign(S.fx, {zscale,ease,smooth,blur,clicks,keys,cursor:EV.hasCursor});
+      Object.assign(S.fx, {zscale,ease,smooth,blur,clicks,keys,cursor:EV.hasCursor,motion:undefined,ramp:undefined,ring:false,still:false});
       prepEvents(S.rec); if (EV.clicks.length) autoZoom(); changed(); toast(label + ' applied', {action:{label:'Undo', run:undo}});
     }},icon(ic),h('b',{},label),h('small',{},desc)))));
 }
@@ -1051,6 +721,7 @@ function demoPresets() {
 /* ---------- inspector panels ---------- */
 // Small canvases reuse the current decoded frames. Drawing them first ensures that
 // all hit-testing coordinates are then populated by the full-size main preview.
+let areaMap = null, areaPad = null;
 let formatPreviews = [], lastFormats = -Infinity, warning;
 function drawFormats(now, src, camera) {
   if (!formatPreviews.length || (S.playing && now-lastFormats < (lastCost>14?250:135))) return;
@@ -1058,16 +729,36 @@ function drawFormats(now, src, camera) {
   const notes=[];
   for (const {id,canvas,tile} of formatPreviews) {
     drawFrame(canvas,S.t,240,false,2,vid,src,id,camera);
-    const L=canvas._L, alerts=issues(L.boxes,L.W,L.H);
-    tile.dataset.issue=String(alerts.length>0);
-    const label=formatTitle(id) + (alerts.length ? ' · '+alerts.join(', ') : '');
+    const L=canvas._L, alerts=[...L.issues, ...issues(L.boxes,L.W,L.H)], own=ownFormat(id).length;
+    tile.dataset.issue=String(alerts.length>0); tile.dataset.own=String(!!own);
+    const label=formatTitle(id) + (own ? ' · Changed' : ' · Linked') + (alerts.length ? ' · '+alerts.join(', ') : '');
     tile.setAttribute('aria-label',label);
     tile.dataset.tip=label;
-    if (alerts.length) notes.push(label);
+    if (alerts.length) notes.push({id, text:formatTitle(id)+' · '+alerts.join(', ')});
   }
-  const msg=notes.join('\n');
-  if (warning.textContent!==msg) warning.textContent=msg;
-  warning.hidden=!msg;
+  if (areaMap?.isConnected && !S.playing) areaMap.repaint();
+  const msg=JSON.stringify(notes); if (warning.dataset.msg===msg) return; warning.dataset.msg=msg;
+  warning.replaceChildren(...notes.map(n=>h('div',{class:'format-note'},h('span',{},n.text),S.view!==n.id && h('button',{class:'btn sm',onclick:()=>setView(n.id)},'Adjust framing')))); warning.hidden=!notes.length;
+}
+// What a format has of its own. Everything else follows the shared settings, and each can be put back alone.
+const FORMAT_KEYS = [['layout','Layout'],['divide','Divider'],['title','Title'],['subject','Focus area'],['zoom','Zoom'],['x','Horizontal'],['y','Vertical'],['fixed','Follow focus']];
+const ownFormat = id => FORMAT_KEYS.filter(([k]) => { const v = S.formats[id]?.[k]; return v !== undefined && v !== '' && v !== false && !(k==='zoom' && v===100) && !((k==='x'||k==='y') && !v); });
+// The area that matters is shared by every format, unless a format has its own.
+function focusArea(id) {
+  const row=S.formats[id]||{}, area=()=>S.formats[id]?.subject||S.formats.subject, mine=()=>!!S.formats[id]?.subject, src=()=>locate(S.t).src;
+  const put=r=>{ const old=area(), next=r && {...r, ...old?.t0!=null && {t0:old.t0}, ...old?.t1!=null && {t1:old.t1}}; if(mine()) S.formats[id].subject=next||undefined; else if(next) S.formats.subject=next; else delete S.formats.subject; };
+  const map=areaMap=subjectMap({ratio:S.vw/S.vh, get:area, set:(r,done)=>{ const here=document.activeElement===map; put(r); if(!done) return redraw(); changed(); if(here) areaMap.focus({preventScroll:true}); }, paint:c=>{ c.width=480; c.height=Math.round(480*S.vh/S.vw); flatFrame(c); }});
+  const a=area(), edge=(k,v)=>{ const x={...area(),[k]:v}; if(x.t0!=null && x.t1!=null && x.t1<=x.t0+.2) return toast('The end has to come after the start.'); put(null); if(mine()) S.formats[id].subject=x; else S.formats.subject=x; changed(); }, limited=a && (a.t0!=null || a.t1!=null);
+  return sec('Focus area', map, hint(a ? 'Drag to move it, or draw a new one. Every linked format keeps it in view.' : 'Drag over the part that matters. Every linked format keeps it in view.'),
+    a && toggleRow('Only part of the video','Follow the cursor and zooms for the rest',()=>!!limited,v=>{ const {t0,t1,...r}=area(); void t0; void t1; const s=src()||0, x=v?{...r,t0:s,t1:Math.min(S.dur,s+4)}:r; if(mine()) S.formats[id].subject=x; else S.formats.subject=x; }),
+    limited && h('div',{class:'acts'},btn(`From ${fmtT(a.t0??0)}`,()=>edge('t0',src()??0)),btn(`To ${fmtT(a.t1??S.dur)}`,()=>edge('t1',src()??S.dur))), limited && hint('Press From or To to use the moment shown.'),
+    a && toggleRow('Same in every format','Turn off to frame this format by itself',()=>!row.subject,v=>{ if(v) delete S.formats[id].subject; else (S.formats[id] ||= {}).subject={...S.formats.subject}; }),
+    a && btn('Clear the area',()=>{put(null);changed();},{ic:'x',cls:'ghost block'}));
+}
+// The recording by itself, with its covers and marks: no zoom, backdrop or pointer.
+function flatFrame(c) {
+  const l=locate(S.t), g=c.getContext('2d'); if(l.card || !vid.videoWidth) { g.fillStyle='#22262e'; g.fillRect(0,0,c.width,c.height); return; }
+  const clean=S.privacy?.regions?.length ? coverPicture(vid,coversAt(S.privacy,l.src),areaPad ||= h('canvas')) : vid; g.drawImage(clean,0,0,c.width,c.height); C.drawMarks(g,S.t,(x,y)=>[x*c.width,y*c.height],c.width/EV.cssW,clean,S.vw,S.vh,{W:c.width,H:c.height,cx:0,cy:0,cw:c.width,ch:c.height,u:c.height,boxes:[],keep:[]});
 }
 function formatPanel() {
   lastFormats = -Infinity;
@@ -1081,18 +772,25 @@ function formatPanel() {
   const set=(key,value)=>{ (S.formats[id] ||= {})[key]=value; };
   const number=(key,v)=>h('input',{class:'field',type:'number',min:1,max:10000,step:1,value:row[key]||v,'aria-label':'Custom ratio '+key,
     onchange:e=>{set(key,clamp(Math.round(+e.target.value)||v,1,10000));changed();}});
+  const ratio=aspect(id,S.formats), parts=panes(id,S.formats,S.vw/S.vh);
   const frame=id!=='o' && sec(formatTitle(id)+' framing',
+    ownSettings(ownFormat(id),k=>{ delete S.formats[id][k]; changed(); }),
+    h('div',{class:'seg block',role:'group','aria-label':'Layout'},LAYOUTS.filter(([v])=>v!=='context'||ratio<1.3).map(([v,label])=>h('button',{'aria-pressed':String((row.layout||'')===v),onclick:()=>{set('layout',v||undefined);changed();}},label))),
+    parts?.strip>0 && slider('Page height',()=>Math.round((row.divide??.32)*100),v=>set('divide',v/100),12,Math.min(60,Math.max(13,Math.round(parts.natural*100))),1,'%'),
+    parts?.strip>0 && hint('Drag the line in the picture to move the divider.'),
+    parts?.head>0 && h('textarea',{class:'field',rows:2,maxLength:140,'aria-label':'Title above',placeholder:'A short title',value:row.title??S.formats.title??'',oninput:e=>{ if(row.title!=null) set('title',e.target.value); else S.formats.title=e.target.value; redraw(); },onchange:commit}),
+    parts?.head>0 && toggleRow('Same title in every format','',()=>row.title==null,v=>{ if(v) delete S.formats[id].title; else set('title',S.formats.title||''); }),
     id==='custom' && h('div',{class:'ratio-inputs'},number('width',1200),'×',number('height',900)),
     id==='custom' && hint('These proportions control the crop. Ratios range from 1:5 to 5:1. Choose the output size at export.'),
     toggleRow('Follow focus','Track the cursor and zooms',()=>!row.fixed,v=>set('fixed',!v)),
     slider('Zoom',()=>row.zoom||100,v=>set('zoom',v),100,200,1,'%'),
     slider('Horizontal',()=>row.x||0,v=>set('x',v),-50,50,1,'%'),
     slider('Vertical',()=>row.y||0,v=>set('y',v),-50,50,1,'%'),
-    btn('Reset this crop',()=>{delete S.formats[id]; changed();},{ic:'rotate-ccw',cls:'ghost block'}));
+    btn('Reset this format',()=>{ const c=S.formats[id]; S.formats[id]=id==='custom' && c ? {width:c.width,height:c.height} : undefined; if(!S.formats[id]) delete S.formats[id]; changed();},{ic:'rotate-ccw',cls:'ghost block'}));
   return [head('Formats','Choose a crop to adjust it. All formats share one timeline.'),
     sec('Live previews',h('div',{class:'format-grid'},formatPreviews.map(t=>t.tile)),warning,
       hint('Warnings flag overlapping titles, camera or burned captions and elements near the edge at this frame.')),
-    frame,
+    frame, id!=='o' && focusArea(id),
     sec(null,btn('Export '+formatTitle(id),()=>exportSheet('mp4'),{ic:'download',cls:'primary block'}),
       btn('Show original',()=>setView('o'),{ic:'monitor',cls:'block ghost'}))];
 }
@@ -1100,7 +798,7 @@ function projectStyleButton() {
   const b = btn('Use project style', async ()=>{
     try {
       const [{getProjectStyle},{resolveKit}]=await Promise.all([import('./project-data.js'),import('./kit-model.js')]);
-      const p=await getProjectStyle(S.rec.id);
+      const p=await getProjectStyle(S.rec.id,CTX);
       if (!p) return toast('Set a style or format for this recording in Projects first.');
       if (p.kit) S.look=resolveKit(p.kit,S.look,true);
       if (p.format && p.format!=='auto') S.look.ratio=p.format;
@@ -1187,7 +885,22 @@ async function normalize(only) {
   toast('Peak level adjusted for '+count+(count>1?' clips':' clip'),{action:{label:'Undo',run:undo}});
 }
 
+// What is removed for good, and what might still need removing (protect-panel.js, sharing.js).
+let covering = null; const setPrivacy = (p, what) => { void what; S.privacy = p; commit(); buildPanel(); redraw(); if (S.privacy?.mutes) sound.sync(S.segs[S.ci]?.card ? null : vid.currentTime); }, ownParts = () => VP.videoParts(S, { steps: S.guide.on === false ? [] : steps().filter(s => !s.off), title: docName() });
+let PP = null, VP = null; const needProtect = async () => { [PP, VP] = await Promise.all([import('./protect-panel.js'), import('./sharing.js')]); };
+async function checkSharing() {
+  if (!VP) await needProtect(); const jump = src => { const t = tlOf(src); if (t != null) seekTl(t); };
+  return VP.sharingCheck({ parts: ownParts, salt: S.rec.id, fmt: fmtT, review: () => S.privacy?.review, setReview: r => { S.privacy = { regions: [], mutes: [], ...S.privacy, review: r }; commit(); }, questions: () => openQuestions(S.privacy).map(q => ({ label: `Cover not certain at ${fmtT(q.t0)}`, src: q.t0, tab: 'protect' })),
+    go: x => { if (x.src != null) jump(x.src); else if (x.tl != null) seekTl(x.tl + .01); const tab = x.tab || (x.phrase != null ? 'captions' : x.tl != null ? 'text' : /^step/.test(x.id) ? 'guide' : 'protect'); if (S.tab !== tab || !inspecting()) openTab(tab); },
+    fix: f => { setPrivacy({ regions: [], ...S.privacy, mutes: [...S.privacy?.mutes || [], { id: crypto.randomUUID(), t0: f.t0, t1: f.t1 }] }); }, closed: () => { if (S.tab === 'protect') buildPanel(); } });
+}
 const PANELS = {
+  protect() {
+    if (!PP) { needProtect().then(() => { if (S.tab === 'protect') buildPanel(); }); return [head('Protect', 'Remove private details for good.')]; } const n = VP.findings(ownParts(), S.rec.id, S.privacy?.review?.ok).length;
+    return [head('Protect', 'Remove private details for good, in every file you make.'), sec(null, btn(n ? `Check before sharing · ${n}` : 'Check before sharing', checkSharing, { ic: 'scan-eye', cls: 'block' })),
+      ...PP.protection({ get: () => S.privacy, set: setPrivacy, dur: S.dur, fmt: fmtT, now: () => { const l = locate(S.t); return l.card ? null : l.src; }, jump: src => { const t = tlOf(src); if (t != null) seekTl(t); else toast('This moment is cut from the video.'); }, picking: () => covering?.how === 'new' ? 'new' : covering?.id || null, pick: (id, how) => { if (S.playing) pause(); covering = how ? { id, how } : null; buildPanel(); },
+        follow: async (r, at) => { const { trackRegion } = await import('./track.js'), M = await loadMB(), input = E.openInput(M); S.busy = true; S.cancel = false; try { return await trackRegion({ M, input, dur: S.dur, w: S.vw, h: S.vh }, r, at, { progress, stopped: () => S.cancel }); } finally { S.busy = false; progress(null); input.dispose(); } } })];
+  },
   formats: formatPanel,
   clip() {
     const g = S.sel?.k === 'seg' && S.segs[S.sel.i] || S.segs[S.ci], i = S.segs.indexOf(g);
@@ -1210,7 +923,7 @@ const PANELS = {
       sec('Sound', slider('Volume', () => Math.round((g.vol ?? 1) * 100), v => { g.vol = v / 100; monitor(); }, 0, 200, 5, '%'),
         toggleRow('Mute this clip', null, () => mono, v => { g.vol = v ? 0 : 1; monitor(); }),
         btn('Normalize peak',()=>normalize(g),{ic:'audio-lines',cls:'block',disabled:mono})),
-      sec('Tidy up', h('div', { class: 'stack' }, btn('Review pauses', ()=>removePauses(true), { ic: 'audio-lines', cls: 'block' }), n > 0 && btn(`Split at page changes (${n})`, splitAtChapters, { ic: 'globe', cls: 'block' }))),
+      sec('Tidy up', h('div', { class: 'stack' }, btn('Suggest first cut…', firstCut, { ic: 'wand-sparkles', cls: 'block' }), btn('Review pauses', ()=>removePauses(true), { ic: 'audio-lines', cls: 'block' }), n > 0 && btn(`Split at page changes (${n})`, splitAtChapters, { ic: 'globe', cls: 'block' }))),
       sec('Title cards', h('div', { class: 'group fill' }, btn('At start', () => addCard('start')), btn('At playhead', () => addCard('here')), btn('At end', () => addCard('end')))),
       sec(null, btn('Reset all edits', resetAll, { ic: 'rotate-ccw', cls: 'ghost block' }))];
   },
@@ -1219,7 +932,7 @@ const PANELS = {
     return [head('Zoom', 'Glide into part of the screen for a moment.'),
       auto && sec('Automatic', hint('Zooms that follow your clicks and typing, made when the recording first opened.'), h('div', { class: 'stack' },
         btn('Auto zoom from clicks', runAutoZoom, { ic: 'sparkles', cls: 'primary block' }),
-        slider('Strength', () => S.fx.zscale, v => { S.fx.zscale = v; S.zooms.forEach(z => { if (z.auto) z.scale = v; }); }, 1.2, 3, .1, '×'),
+        slider('Strength', () => S.fx.zscale, v => { S.fx.zscale = v; S.zooms.forEach(z => { if (z.auto) z.scale = v; }); }, 1.05, 3, .05, '×'),
         S.zooms.some(z => z.auto) && btn('Remove auto zooms', () => { S.zooms = S.zooms.filter(z => !z.auto); S.sel = { k: 'seg', i: 0 }; commit(); renderAll(); }, { cls: 'ghost block' }))),
       sec(auto ? 'Manual' : null, btn('Add zoom at playhead', addZoom, { ic: 'zoom-in', cls: auto ? 'block' : 'primary block' })),
       z ? [sec('Selected zoom', slider('Zoom level', () => z.scale, v => { z.scale = v; z.auto = false; }, 1.2, 4, .1, '×'),
@@ -1299,11 +1012,11 @@ const PANELS = {
   fx() {
     if (!EV.all.some(e => e.k !== 'nav')) return [head('Effects', 'Drawn from what you did while recording.'), sec(null, noEvents())];
     return [head('Effects', 'Drawn from what you did while recording, so they stay sharp at any zoom.'),
-      demoPresets(),
+      ...motionStyles().filter(Boolean), demoPresets(),
       sec('Cursor', toggleRow('Smooth cursor', EV.hasCursor ? 'Glides between positions and fades when idle' : 'No pointer movement was recorded', () => S.fx.cursor, v => S.fx.cursor = v),
         S.fx.cursor && EV.hasCursor && seg([['dark','Dark'],['light','Light'],['dot','Dot']],S.fx.pointer||'dark',v=>S.fx.pointer=v,'Cursor style'),
         S.fx.cursor && EV.hasCursor && slider('Smoothing', () => S.fx.smooth, v => { S.fx.smooth = v;
-          clearTimeout(smoothTimer); smoothTimer = setTimeout(() => {prepEvents(S.rec); RF = null; redraw();}, 90);
+          clearTimeout(smoothTimer); smoothTimer = setTimeout(() => {prepEvents(S.rec); C.refollow(); redraw();}, 90);
         }, 0,100,1,'%'),
         S.fx.cursor && EV.hasCursor && slider('Motion blur', () => S.fx.blur, v => S.fx.blur=v,0,100,1,'%'),
         S.fx.cursor && slider('Cursor size', () => S.fx.csize, v => S.fx.csize = v, .6, 3, .1, '×')),
@@ -1313,13 +1026,14 @@ const PANELS = {
         toggleRow('Show shortcuts', EV.keys.length ? `${EV.keys.length} shortcut${EV.keys.length === 1 ? '' : 's'} like Ctrl + C. Typed text is never recorded.` : 'No shortcuts were pressed', () => S.fx.keys, v => S.fx.keys = v))];
   },
   audio() {
-    return [head('Audio', 'Background music under the whole video. It loops if it is shorter and fades out at the end.'),
+    return [head('Audio', 'Levels for what you recorded, and music under the whole video. Music loops if it is shorter and fades out at the end.'),
       sec('Music', S.music ? h('div', { class: 'stack' }, h('div', { class: 'file' }, icon('music'), h('span', {}, S.music.name)),
         slider('Music volume', () => Math.round(S.music.vol * 100), v => { S.music.vol = v / 100; syncMusic(false); }, 0, 100, 1, '%'),
         toggleRow('Auto ducking','Lower music during audible foreground sound',()=>!!S.music.duck,v=>{S.music.duck=v;syncMusic(false);}),
         acts(btn('Replace…', pickMusic, { ic: 'refresh-cw' }), btn('Remove', removeMusic, { ic: 'trash-2', cls: 'ghost danger' })))
         : btn('Add music…', pickMusic, { ic: 'music', cls: 'primary block' })),
-      sec('Recording sound', hint('Adjust each audible clip to a peak near −1 dB, up to 2× gain. Muted clips are unchanged.'),
+      ...sound.panel({ sec, hint, slider, toggleRow, changed }),
+      sec('Clean up', hint('Adjust each audible clip to a peak near −1 dB, up to 2× gain. Muted clips are unchanged.'),
         btn('Normalize all clips',()=>normalize(),{ic:'audio-lines',cls:'block'}), btn('Review pauses', ()=>removePauses(true), { ic: 'audio-lines', cls: 'block' }))];
   },
   guide() {
@@ -1355,30 +1069,64 @@ const PANELS = {
 };
 const TABS = [['clip', 'Clip', 'scissors'], ['zoom', 'Zoom', 'zoom-in'], ['text', 'Text', 'type'], ['marks', 'Marks', 'pen-line'], ['captions', 'Captions', 'captions'],
   ['camera','Camera','camera'], ['fx', 'Effects', 'sparkles'], ['audio', 'Audio', 'music'], ['guide', 'Guide', 'list-ordered'], ['look', 'Look', 'palette'],['formats','Formats','layout-template']];
+TABS.splice(4, 0, ['protect', 'Protect', 'shield-check']);
 const TAB_OF = { seg: 'clip', zoom: 'zoom', text: 'text', mark: 'marks', cap: 'captions', music:'audio' };
 function buildPanel() { if(S.tab!=='formats') formatPreviews=[]; cv.classList.toggle('camera', S.tab==='camera'); cv.classList.toggle('path-edit', S.tab==='zoom'); const top = panel.scrollTop, same = panel.dataset.tab === S.tab; panel.dataset.tab = S.tab; nowRow = -1; panel.replaceChildren(...PANELS[S.tab]().flat().filter(Boolean)); if (same) panel.scrollTop = top; }
 function openTab(k) { transition(() => {
-  if (!panel.hidden && S.tab === k && matchMedia('(max-width:800px)').matches) { panel.hidden = true; buildRail(); return; }
-  panel.hidden = false; S.tab = k; if (k === 'clip' && S.sel?.k !== 'seg') S.sel = { k: 'seg', i: S.ci }; buildRail(); buildPanel(); buildTL(); redraw(); }); }
-function buildRail() { $('#rail').replaceChildren(...TABS.filter(([k]) => k !== 'camera' || S.camera).map(([k, t, ic]) => h('button', { role: 'tab', 'aria-selected': String(!panel.hidden && S.tab === k), 'aria-label': t, dataset: { tip: t }, onclick: () => openTab(k) }, icon(ic)))); }
-function renderAll() { buildRail(); buildPanel(); buildTL(); syncUndo(); redraw(); }
+  if (inspecting() && S.tab === k && pane.over('side')) return pane.set('side', false);
+  S.tab = k; pane.set('side', true); if (k === 'clip' && S.sel?.k !== 'seg') S.sel = { k: 'seg', i: S.ci }; buildRail(); buildPanel(); buildTL(); redraw(); }); }
+// Is the inspector on the screen?
+const inspecting = () => pane.shown('side') && !focused();
+function buildRail() { $('#rail').replaceChildren(...TABS.filter(([k]) => k !== 'camera' || S.camera).map(([k, t, ic]) => h('button', { role: 'tab', 'aria-selected': String(inspecting() && S.tab === k), 'aria-label': t, dataset: { tip: t }, onclick: () => openTab(k) }, icon(ic)))); }
+/* ---------- the navigator: clips, captures and what lies over them ---------- */
+const pane = shellPanes({ page: 'editor', nav: $('#navigator'), side: panel, home: { side: () => $('#rail [aria-selected=true]'), nav: () => $('#toggle-nav') }, changed: () => { if (mounted) { buildRail(); if (pane.shown('side')) buildPanel(); redraw(); } } });
+const nav = navTabs($('#navigator'), { page: 'editor', first: 'scenes', paint: tab => { if (S.rec && !rendering) paintNav(tab); } });
+let navReq = 0, story = null, more = null, assets = null; const navSoon = () => { if (rendering || nav.tab === 'assets') return; navReq ||= requestAnimationFrame(() => { navReq = 0; if (S.rec) paintNav(nav.tab); }); };
+const fill = (rows, foot = []) => { const box = $('#list'), top = box.scrollTop, held = box.contains(document.activeElement) ? [...box.children].indexOf(document.activeElement.closest('.nav-row')) : -1; box.replaceChildren(...rows); $('#nav-foot').replaceChildren(...foot); box.scrollTop = top; if (held >= 0) box.children[Math.min(held, box.children.length - 1)]?.focus({ preventScroll: true }); };
+// Numbered clips and title cards. A clip that a story uses says so, and leads there.
+function clipRows() {
+  return S.segs.map((g, i) => {
+    const s = g.card ? null : (g.s + g.e) / 2, c = h('canvas', { width: 112, height: 72, 'aria-hidden': 'true' }), title = g.card ? (g.card.text || 'Title card').split('\n')[0] : chapters().find(x => Math.abs(x.t - startOf(i)) < .2)?.title || `Clip ${i + 1}`, used = g.card ? [] : (story?.uses || []).filter(u => u.s.kind !== 'clip' ? u.s.at >= g.s * 1e6 && u.s.at < g.e * 1e6 : u.s.out > g.s * 1e6 && u.s.in < g.e * 1e6);
+    if (!g.card) { const near = thumbs.near(s, .75); if (near) { const k = Math.max(112 / near.width, 72 / near.height); c.getContext('2d').drawImage(S.privacy?.regions?.length ? coverPicture(near, coversAt(S.privacy, s), h('canvas')) : near, (112 - near.width * k) / 2, 0, near.width * k, near.height * k); } else { thumbs.want.set(s, 1); thumbs.pump(); } }
+    return navRow({ n: i + 1, title, sub: `${fmtT(segLen(g))}${g.rate && g.rate !== 1 ? ' · ' + g.rate + '×' : ''}${used.length ? ` · In scene ${used[0].i + 1}` : ''}`, on: S.sel?.k === 'seg' && S.sel.i === i, pic: g.card ? h('span', { class: 'ph' }, icon('type')) : c, tag: used.length ? icon('link-2', 'i sm') : null,
+      label: `${i + 1}. ${title}, ${fmtT(segLen(g))}${used.length ? `, used in scene ${used.map(u => u.i + 1).join(', ')} of the story` : ''}`, run: () => { S.sel = { k: 'seg', i }; seekTl(startOf(i) + .01); if (S.tab !== 'clip') S.tab = 'clip'; renderAll(); pane.close('nav'); } });
+  });
+}
+// Everything that lies over the recording, in the order it appears.
+function layerRows() {
+  const pick = (k, i, t) => () => { select({ k, i }); seekTl(t + .01); renderAll(); pane.close('nav'); }, span = x => `${fmtT(x.t0)}–${fmtT(x.t1)}`;
+  const items = [...S.marks.map((m, i) => ({ t: m.t0, ic: MTOOLS.find(x => x[0] === m.type)?.[2] || 'pen-line', title: MTOOLS.find(x => x[0] === m.type)[1] + (m.type === 'step' ? ' ' + m.n : ''), sub: span(m), k: 'mark', i })), ...S.texts.map((x, i) => ({ t: x.t0, ic: 'type', title: x.text || 'Text', sub: span(x), k: 'text', i })), ...S.zooms.map((z, i) => ({ t: z.t0, ic: 'zoom-in', title: `${z.auto ? 'Auto zoom' : 'Zoom'} ${z.scale.toFixed(1)}×`, sub: span(z), k: 'zoom', i }))].sort((a, b) => a.t - b.t)
+    .map(x => navRow({ title: x.title, sub: x.sub, ic: x.ic, on: S.sel?.k === x.k && S.sel.i === x.i, run: pick(x.k, x.i, x.t) }));
+  const whole = (on, title, sub, ic, tab) => on && navRow({ title, sub, ic, on: S.tab === tab && !S.sel, run: () => { openTab(tab); pane.close('nav'); } }), covers = S.privacy?.regions?.length || 0, caps = capList().length;
+  return [...items, whole(caps, 'Captions', `${caps} ${caps === 1 ? 'line' : 'lines'}`, 'captions', 'captions'), whole(covers, 'Covers', `${covers} on every frame they protect`, 'shield-check', 'protect'), whole(S.camera, 'Camera', 'Picture of you', 'camera', 'camera'), whole(S.music, S.music?.name || 'Music', 'Under the whole video', 'music', 'audio')].filter(Boolean);
+}
+async function paintNav(tab) {
+  if (tab === 'scenes') { fill(clipRows(), [h('button', { class: 'btn block', onclick: e => menu(e.currentTarget, [['At the start', 'start'], ['At the playhead', 'here'], ['At the end', 'end']].map(([label, at]) => ({ label, icon: 'type', run: () => addCard(at) })), { up: true }) }, icon('plus', 'i sm'), 'Title card')]); if (CTX && !story) { story = { uses: [] }; try { story = await (await import('./shell-lists.js')).storyScenes(CTX, S.rec.id); } catch { /* the clips are listed without it */ } if (story.uses.length) navSoon(); } return; }
+  if (tab === 'layers') { const rows = layerRows(); return fill(rows.length ? rows : [h('p', { class: 'hint nav-hint' }, 'Zooms, text and marks appear here.')]); }
+  const L = await import('./shell-lists.js'), next = async () => { const r = await L.captures(CTX, S.rec.id, { more }); (assets ||= []).push(...r.rows); more = r.more; }; if (!assets) await next(); if (nav.tab !== 'assets') return;
+  const show = () => fill([...assets, ...more ? [h('button', { class: 'btn ghost block', onclick: async () => { await next(); show(); } }, 'Show more')] : []], [L.storyLink(CTX)]); show();
+}
+rowKeys($('#list')); keepFolds(panel, 'editor', () => S.tab);
+function renderAll() { buildRail(); buildPanel(); buildTL(); syncUndo(); redraw(); navSoon(); }
 async function pickMusic() {
   const fi = h('input', { type: 'file', accept: 'audio/*' });
   fi.onchange = async () => {
-    const f = fi.files[0]; if (!f) return; S.rec.music = f; await REC.put(S.rec); mus.src = URL.createObjectURL(f);
-    S.music = { name: f.name, duck:!!S.music?.duck, vol: S.music ? S.music.vol : .35 }; commit(); renderAll(); syncMusic(true);
+    const f = fi.files[0]; if (!f) return; let source;
+    if (CTX) source = (await (await import('./project-store.js')).addSound(f)).id; else await REC.put(Object.assign(S.rec, { music: f }));
+    S.musicFile = f; mus.src = URL.createObjectURL(f);
+    S.music = { name: f.name, duck:!!S.music?.duck, vol: S.music ? S.music.vol : .35, ...source && { source } }; commit(); renderAll(); syncMusic(true);
   };
   fi.click();
 }
-async function removeMusic() { S.music = null; delete S.rec.music; await REC.put(S.rec); mus.pause(); mus.removeAttribute('src'); commit(); renderAll(); }
+async function removeMusic() { S.music = null; if (!CTX) { delete S.rec.music; await REC.put(S.rec); } mus.pause(); mus.removeAttribute('src'); commit(); renderAll(); }
 
 /* ---------- timeline ---------- */
 const ROWH = 30, RULER = 28, GUTTER = 12; // GUTTER: space before 0:00, so the playhead's handle never covers the start
 inner.style.marginLeft = GUTTER + 'px';
-const LANES = [['tv', 'Video', 'film', 80], ['tc', 'Captions', 'captions', 32, () => openTab('captions')], ['tz', 'Zoom', 'zoom-in', 32, addZoom],
+const LANES = [['tv', 'Video', 'film', 80], ['ta', 'Sound', 'audio-lines', sound.ROW * 2, () => openTab('audio')], ['tc', 'Captions', 'captions', 32, () => openTab('captions')], ['tz', 'Zoom', 'zoom-in', 32, addZoom],
   ['tt', 'Text', 'type', 32, addText], ['tm', 'Marks', 'pen-line', 32, () => openTab('marks')], ['tu', 'Music', 'music', 32, pickMusic]];
 $('#labs').replaceChildren(h('div', { class: 'lab', style: `height:${RULER}px` }), ...LANES.map(([id, name, ic, ht, add]) => h('div', { class: 'lab', id: 'l' + id, style: `height:${ht}px` }, icon(ic, 'i sm'), h('span', {}, name),
-  add && h('button', { class: 'btn ghost icon sm', 'aria-label': `Add ${name.toLowerCase()}`, dataset: { tip: { Captions: 'Captions', Marks: 'Draw a mark', Music: 'Add music' }[name] || `Add ${name.toLowerCase()} at playhead` }, onclick: add }, icon('plus', 'i sm')))));
+  add && h('button', { class: 'btn ghost icon sm', 'aria-label': `Add ${name.toLowerCase()}`, dataset: { tip: { Sound: 'Levels', Captions: 'Captions', Marks: 'Draw a mark', Music: 'Add music' }[name] || `Add ${name.toLowerCase()} at playhead` }, onclick: add }, icon('plus', 'i sm')))));
 // Track visibility is a workspace preference. Muting and removing media are separate actions.
 const trackButton = h('button', {id:'tracks', class:'btn ghost sm', 'aria-label':'Visible tracks', 'aria-haspopup':'menu'},
   icon('layers','i sm'), h('span',{},'Tracks'), icon('chevron-down','i sm'));
@@ -1387,7 +1135,7 @@ let hiddenTracks = new Set();
 try { hiddenTracks = new Set(JSON.parse(localStorage.getItem('editor-hidden') || '[]')); } catch {}
 function syncTracks() {
   for (const [id] of LANES.slice(1)) {
-    $('#l'+id).hidden = $('#'+id).hidden = hiddenTracks.has(id);
+    $('#l'+id).hidden = $('#'+id).hidden = hiddenTracks.has(id) || (id === 'ta' && !sound.both); // one mixed track shows its waveform on the clip
   }
 }
 function showTrack(id) {
@@ -1395,7 +1143,7 @@ function showTrack(id) {
 }
 trackButton.onclick = () => menu(trackButton, [
   {heading:'Visible tracks'},
-  ...LANES.slice(1).map(([id,label,ic]) => ({label, icon:ic, checked:!hiddenTracks.has(id),run:()=>{
+  ...LANES.slice(1).filter(([id]) => id !== 'ta' || sound.both).map(([id,label,ic]) => ({label, icon:ic, checked:!hiddenTracks.has(id),run:()=>{
     if (hiddenTracks.has(id)) hiddenTracks.delete(id); else hiddenTracks.add(id);
     syncTracks(); localStorage.setItem('editor-hidden', JSON.stringify([...hiddenTracks]));
   }})),
@@ -1453,7 +1201,7 @@ function dragX(e, move, end) {
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); S.fixPps = false; showSnap(null); end?.(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
-function select(sel) { panel.hidden = false; S.sel = sel; if (S.tab !== TAB_OF[sel.k]) { S.tab = TAB_OF[sel.k]; buildRail(); } buildPanel(); }
+function select(sel) { if (!pane.over('side')) pane.set('side', true); S.sel = sel; if (S.tab !== TAB_OF[sel.k]) { S.tab = TAB_OF[sel.k]; buildRail(); } buildPanel(); }
 // One block on a lane. drag: { snap() → state to restore from, move(edge, dx, state, alt), end(state) }, or none for blocks that only select.
 function block(lane, cls, sel, t0, len, label, drag, row = -1) {
   const on = S.sel?.k === sel.k && S.sel.i === sel.i, w = Math.max(6, len * S.pps);
@@ -1550,13 +1298,13 @@ const thumbs = Object.assign(new FrameCache(), {
     while (this.want.size && !S.playing && !S.busy) {
       const ref = locate(S.t).src ?? 0, [s] = [...this.want.keys()].sort((a, b) => Math.abs(a - ref) - Math.abs(b - ref)); this.want.delete(s);
       const bmp = await onGvid(async () => { await seeked(gvid, s); return createImageBitmap(gvid, { resizeHeight: this.h * 2, resizeQuality: 'medium' }); });
-      if (bmp) { this.put(s, bmp); strips(); }
+      if (bmp) { this.put(s, bmp); strips(); if (nav.tab === 'scenes') navSoon(); }
     }
     this.busy = false;
   }
 });
 let stripReq = 0;
-const strips = () => { stripReq ||= requestAnimationFrame(() => { stripReq = 0; if (S.rec) { drawRuler(); drawVideoLane(); } }); };
+const strips = () => { stripReq ||= requestAnimationFrame(() => { stripReq = 0; if (S.rec) { drawRuler(); drawVideoLane(); if (sound.both) { const [g, w] = fitStrip($('#ta .strip'), sound.ROW * 2); sound.draw(g, w, stripX0(), S.pps); } } }); };
 // The strips stick to the left of the visible timeline once it scrolls past the gutter; x0 is the timeline pixel at their left edge.
 const stripX0 = () => Math.max(0, scroller.scrollLeft - GUTTER);
 function fitStrip(c, ht) {
@@ -1567,7 +1315,7 @@ function fitStrip(c, ht) {
 function drawRuler() {
   const [g, w] = fitStrip($('#ruler .strip'), RULER), x0 = stripX0(), T = total(), pps = S.pps;
   const step = [.1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].find(s => s * pps >= 76) || 3600, minor = step / (step >= 1 && step % 5 === 0 ? 5 : 2);
-  g.font = `500 10.5px ${FONT}`; g.textBaseline = 'middle'; g.fillStyle = cssColor('--line-hi');
+  g.font = `500 10.5px Inter,system-ui,sans-serif`; g.textBaseline = 'middle'; g.fillStyle = cssColor('--line-hi');
   for (let t = Math.floor(x0 / pps / minor) * minor; t <= Math.min(T, (x0 + w) / pps); t += minor) g.fillRect(Math.round(t * pps - x0), RULER - 6, 1, 6);
   g.fillStyle = cssColor('--mute');
   for (let t = Math.floor(x0 / pps / step) * step; t <= Math.min(T, (x0 + w) / pps) + 1e-6; t += step) {
@@ -1576,7 +1324,7 @@ function drawRuler() {
 }
 function drawVideoLane() {
   const ht = 80, [g, w] = fitStrip($('#tv .strip'), ht), x0 = stripX0(), pps = S.pps, th = thumbs.h, tw = th * S.vw / S.vh, top = 4, bh = ht - 8;
-  const peaks = statsDone;
+  const peaks = !sound.both && (sound.peaks('tab') || sound.peaks('mic'));
   thumbs.want.clear(); let at = 0;
   for (const seg of S.segs) {
     const len = segLen(seg), a = at * pps - x0, b = (at + len) * pps - x0; at += len;
@@ -1594,8 +1342,7 @@ function drawVideoLane() {
       const sh = g.createLinearGradient(0, top + bh * .4, 0, top + bh); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = sh; g.fillRect(a, top, b - a, bh);
       g.fillStyle = 'rgba(255,255,255,.82)'; g.beginPath();
       for (let x = Math.max(a, 0); x < Math.min(b, w); x += 2) {
-        const s0 = seg.s + (x - a) / pps * seg.rate, k0 = Math.floor(s0 * peaks.hz), k1 = Math.max(k0 + 1, Math.floor((s0 + 2 / pps * seg.rate) * peaks.hz));
-        let m = 0; for (let k = k0; k < k1 && k < peaks.peak.length; k++) if (peaks.peak[k] > m) m = peaks.peak[k];
+        const s0 = seg.s + (x - a) / pps * seg.rate, m = peaks.max(s0, s0 + 2 / pps * seg.rate);
         const y = Math.max(1, Math.sqrt(m) * amp * vol); g.rect(x, base - y, 1.5, y);
       }
       g.fill();
@@ -1604,7 +1351,6 @@ function drawVideoLane() {
   }
   if (thumbs.want.size) thumbs.pump();
 }
-let statsDone = null;
 
 /* ---------- preview interaction ---------- */
 const pt = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv._L.W / r.width, y: (e.clientY - r.top) * cv._L.H / r.height }; };
@@ -1613,11 +1359,12 @@ const setFocus = p => {
   const z = S.zooms[S.sel.i], q = norm(p); if (!z) return;
   if (!z.pts && Math.abs(S.t-z.t0) < .5/S.fps) { z.fx=clamp(q.x,0,1); z.fy=clamp(q.y,0,1); z.auto=false; }
   else putPoint(z, S.t, q.x, q.y, S.fps);
-  RF = null; redraw();
+  C.refollow(); redraw();
 };
 cv.addEventListener('pointerdown', e => {
   if (!cv._L || !S.rec || e.button) return; const p = pt(e);
   if (S.playing) pause();
+  if (S.tab === 'protect') { const l = locate(S.t); if (!covering || l.card) return; const q = norm(p); cv.setPointerCapture(e.pointerId); S.drag = { cover: { x1: q.x, y1: q.y, x2: q.x, y2: q.y, src: l.src } }; return; }
   if (S.tab === 'camera' && cv._camera && S.camera) {
     const {x,y,w,h} = cv._camera;
     if (p.x>=x && p.y>=y && p.x<=x+w && p.y<=y+h) {
@@ -1626,6 +1373,7 @@ cv.addEventListener('pointerdown', e => {
     }
     return;
   }
+  const strip=cv._L.strip; if (S.tab==='formats' && strip && Math.abs(p.y-strip.full)<14*cv._L.W/cv.getBoundingClientRect().width) { cv.setPointerCapture(e.pointerId); S.drag={divide:true}; return; }
   if (S.tab === 'zoom' && S.sel?.k === 'zoom') {
     const z=selected('zoom'); if (!z) return;
     const L=cv._L, tol=12*L.W/cv.getBoundingClientRect().width;
@@ -1640,7 +1388,8 @@ cv.addEventListener('pointerdown', e => {
     if (i) { S.sel = { k: 'text', i: i[1] }; S.drag = { text: i[0], last:{x:p.x/cv.width,y:p.y/cv.height} }; buildPanel(); buildTL(); redraw(); }
   }
   if (S.tab === 'marks' && !locate(S.t).card) {
-    const q = norm(p);
+    const q = norm(p), reach = REACH * cv.width / cv.getBoundingClientRect().width, held = S.mtool === 'select' && cv._grips?.find(([, , x, y]) => Math.abs(x - p.x) <= reach && Math.abs(y - p.y) <= reach);
+    if (held) { cv.setPointerCapture(e.pointerId); S.drag = { mark: selected('mark'), grip: held, last: q }; redraw(); return; }
     if (S.mtool === 'select') {
       const hit = S.marks.map((m, j) => [m, j]).reverse().find(([m]) => m._cb && S.t >= m.t0 && S.t <= m.t1 && p.x >= m._cb[0] - 8 && p.x <= m._cb[2] + 8 && p.y >= m._cb[1] - 8 && p.y <= m._cb[3] + 8);
       if (hit) { S.sel = { k: 'mark', i: hit[1] }; S.drag = { mark: hit[0], last: q }; } buildPanel(); buildTL(); redraw(); return;
@@ -1653,7 +1402,8 @@ cv.addEventListener('pointerdown', e => {
   }
 });
 addEventListener('pointermove', e => {
-  const d = S.drag; if (!d || !cv._L) return; const p = pt(e);
+  const d = S.drag; if (!d || !cv._L) { if (S.tab==='formats' && cv._L?.strip && e.target===cv) cv.style.cursor = Math.abs(pt(e).y-cv._L.strip.full)<14*cv._L.W/cv.getBoundingClientRect().width ? 'row-resize' : ''; else if (cv.style.cursor==='row-resize') cv.style.cursor=''; return; } const p = pt(e);
+  if (d.divide) { (S.formats[S.view] ||= {}).divide=clamp(Math.round(p.y/cv.height*100)/100,.12,.6); redraw(); return; }
   if (d.camera) {
     const k={...currentPose(S.camera),x:clamp(p.x/cv.width-d.dx,0,1),y:clamp(p.y/cv.height-d.dy,0,1)};
     const b=cameraRect(k,cv.width,cv.height); editCamera(S.camera,{x:(b.x+b.w/2)/cv.width,y:(b.y+b.h/2)/cv.height}); redraw();
@@ -1661,25 +1411,34 @@ addEventListener('pointermove', e => {
   else if(d.point) {
     const q=norm(p);
     d.point.x=clamp(q.x,0,1); d.point.y=clamp(q.y,0,1);
-    selected('zoom').auto=false; RF=null; redraw();
+    selected('zoom').auto=false; C.refollow(); redraw();
   } else if (d.focus) setFocus(p);
   else if (d.text) {
     const q={x:p.x/cv.width,y:p.y/cv.height};
     d.text.x=clamp(d.text.x+q.x-d.last.x,0,1); d.text.y=clamp(d.text.y+q.y-d.last.y,0,1);
     d.last=q; redraw();
   }
+  else if (d.cover) { const q = norm(p); d.cover.x2 = q.x; d.cover.y2 = q.y; ghostBox(d.cover); }
   else if (d.newMark) { const q = norm(p); d.newMark.x2 = q.x; d.newMark.y2 = q.y; redraw(); }
-  else if (d.mark) { const q = norm(p), dx = q.x - d.last.x, dy = q.y - d.last.y; d.last = q; d.mark.x1 += dx; d.mark.x2 += dx; d.mark.y1 += dy; d.mark.y2 += dy; d.moved = true; redraw(); }
+  else if (d.mark) { const q = norm(p), dx = q.x - d.last.x, dy = q.y - d.last.y; d.last = q; if (d.grip) { d.mark['x' + d.grip[0]] += dx; d.mark['y' + d.grip[1]] += dy; d.moved = true; return redraw(); } d.mark.x1 += dx; d.mark.x2 += dx; d.mark.y1 += dy; d.mark.y2 += dy; d.moved = true; redraw(); }
 });
+const ghost = h('div', { class: 'cover-ghost', hidden: true }); document.body.append(ghost);
+function ghostBox(c) { ghost.hidden = !c; if (!c) return; const b = cv.getBoundingClientRect(), L = cv._L, V = cv._V || { x: 0, y: 0, w: 1, h: 1 }, k = b.width / cv.width, X = v => b.left + (L.cx + (v - V.x) / V.w * L.cw) * k, Y = v => b.top + (L.cy + (v - V.y) / V.h * L.ch) * k; Object.assign(ghost.style, { left: X(Math.min(c.x1, c.x2)) + 'px', top: Y(Math.min(c.y1, c.y2)) + 'px', width: Math.abs(X(c.x2) - X(c.x1)) + 'px', height: Math.abs(Y(c.y2) - Y(c.y1)) + 'px' }); }
+function drawnCover(c) {
+  const x = clamp(Math.min(c.x1, c.x2), 0, 1), y = clamp(Math.min(c.y1, c.y2), 0, 1), r = { x, y, w: clamp(Math.max(c.x1, c.x2), 0, 1) - x, h: clamp(Math.max(c.y1, c.y2), 0, 1) - y }; if (r.w < .005 || r.h < .005) return; const p = { regions: [], mutes: [], ...S.privacy }, how = covering; covering = null;
+  if (how?.how === 'place') return setPrivacy({ ...p, regions: p.regions.map(o => o.id === how.id ? { ...o, pts: [...(o.pts || []).filter(q => Math.abs(q.s - c.src) > .02), { s: c.src, dx: r.x - o.x, dy: r.y - o.y }].sort((a, b) => a.s - b.s), w: Math.max(o.w, r.w), h: Math.max(o.h, r.h) } : o) });
+  setPrivacy({ ...p, regions: [...p.regions, PP.newCover(r, 0, +S.dur.toFixed(3) + 1)] }); toast('Covered through the whole recording. Set when it applies in the panel.', { ms: 5000 });
+}
 addEventListener('pointerup', () => {
   const d = S.drag; if (!d) return; S.drag = null; redraw();
+  if (d.cover) { ghostBox(null); return drawnCover(d.cover); }
   if (d.newMark) { const m = d.newMark; if (Math.abs(m.x2 - m.x1) + Math.abs(m.y2 - m.y1) < .01) { m.x2 = m.x1 + .12; m.y2 = m.y1 + (m.type === 'arrow' ? -.08 : .08); } buildPanel(); buildTL(); }
   if (d.mark && !d.moved) return;
-  commit(); if (d.focus || d.camera) { buildPanel(); buildTL(); redraw(); }
+  commit(); if (d.focus || d.camera || d.divide) { buildPanel(); buildTL(); redraw(); }
 });
 
 /* ---------- transport and keyboard ---------- */
-const KEYS = [[['Space'], 'Play or pause'], [['J', 'K', 'L'], 'Shuttle back, stop, forward; press again to go faster'], [[',', '.'], 'Previous or next frame'],
+const KEYS = [[['Space'], 'Play or pause'], [['F'], 'Focus mode'], [[MOD, '\\'], 'Show or hide the navigator'], [['J', 'K', 'L'], 'Shuttle back, stop, forward; press again to go faster'], [[',', '.'], 'Previous or next frame'],
   [['Left', 'Right'], 'Back or forward 1 s'], [['Shift', 'Left'], 'Back 5 s (Shift Right: forward)'], [['Home', 'End'], 'Go to the start or the end'], [['S'], 'Split the clip at the playhead'],
   [['Del'], 'Delete the selection'], [[MOD, 'Z'], 'Undo'], [[MOD, 'Shift', 'Z'], 'Redo'], [['-', '='], 'Zoom the timeline out or in (or Ctrl and scroll)'], [['Alt'], 'Hold while dragging to place without snapping'],
   [[MOD, 'K'], 'Search commands'], [['?'], 'Show this list']];
@@ -1699,11 +1458,12 @@ document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, k = e.key;
   if (mod && k.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  if (mod && k === '\\') { e.preventDefault(); pane.toggle('nav'); return; }
   if (mod || e.altKey) return;
-  const act = { ' ': toggle, j: () => shuttle(-1), k: () => shuttle(0), l: () => shuttle(1), ',': () => frameStep(-1), '.': () => frameStep(1),
+  const act = { ' ': toggle, f: () => { if (!e.repeat) focusView(); }, j: () => shuttle(-1), k: () => shuttle(0), l: () => shuttle(1), ',': () => frameStep(-1), '.': () => frameStep(1),
     ArrowLeft: () => seekTl(S.t - (e.shiftKey ? 5 : 1)), ArrowRight: () => seekTl(S.t + (e.shiftKey ? 5 : 1)), Home: () => seekTl(0), End: () => seekTl(total()),
     s: splitHere, Delete: delSel, Backspace: delSel, '?': keysHelp, '-': () => setZoom(S.zoom / 1.5), '=': () => setZoom(S.zoom * 1.5), '+': () => setZoom(S.zoom * 1.5),
-    Escape: () => { if (S.sel?.k !== 'seg') { S.sel = { k: 'seg', i: S.ci }; buildPanel(); buildTL(); redraw(); } } }[k.length === 1 ? k.toLowerCase() : k];
+    Escape: () => { if (focused()) return focusView(false); if (S.sel?.k !== 'seg') { S.sel = { k: 'seg', i: S.ci }; buildPanel(); buildTL(); redraw(); } } }[k.length === 1 ? k.toLowerCase() : k];
   if (act) { e.preventDefault(); act(); }
 });
 
@@ -1715,7 +1475,7 @@ function setView(v,save=true) {
   S.view = v; views.querySelectorAll('button[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
   formatTrigger.classList.toggle('active', v!=='o' && v!=='v');
   formatTrigger.lastChild.textContent=v!=='o' && v!=='v' ? formatTitle(v) : 'Formats';
-  if(S.tab==='formats' && changedView && !panel.hidden) buildPanel();
+  if(S.tab==='formats' && changedView && inspecting()) buildPanel();
   updateViewHint(); cv.classList.toggle('tall', aspect(v,S.formats)<1 && v!=='o');
   if (S.rec && save && changedView) persist(JSON.parse(snap()));
   redraw();
@@ -1743,10 +1503,11 @@ views.append(h('span',{class:'vr'}),
     before.hidden = !on; $('#picture').classList.toggle('split',on);
   }),
   viewToggle('guides','Framing guides','grid-3x3', on=>{S.guides=on;}));
-const foldPanel = tbtn('fold','panel-right','Toggle inspector','',() => {
-  panel.hidden = !panel.hidden; buildRail(); if (!panel.hidden) buildPanel(); redraw();
-});
+const foldPanel = tbtn('fold','panel-right','Toggle inspector','',() => pane.toggle('side')); foldPanel.dataset.pane = 'side';
 $('#edit .vr').after(foldPanel);
+foldPanel.onclick = null; foldPanel.addEventListener('click', () => pane.toggle('side')); for (const k of ['aria-expanded', 'aria-pressed']) foldPanel.setAttribute(k, String(pane.shown('side'))); foldPanel.setAttribute('aria-controls', 'panel');
+$('#toggle-nav').dataset.keys = `${MOD} \\`; $('#focusview').onclick = () => focusView();
+const full = presentation({ time: () => S.t, seek: t => seekTl(t), play: () => play(1), pause: () => { if (S.playing) pause(); }, playButton: () => $('#play'), changed: () => requestAnimationFrame(redraw) });
 if (!rendering) new ResizeObserver(() => {
   if (mounted) { buildTL(); redraw(); }
 }).observe(scroller);
@@ -1765,7 +1526,8 @@ const usable = id => id === 'guide' ? steps().some(s => !s.off) : id === 'captio
 async function exportSheet(pick) {
   if (!S.rec || S.busy) return; if (S.playing) pause();
   const { editorExport: pref = {} } = await chrome.storage.local.get('editorExport'), o = { size: 1920, gif: 640, guide: 'html', sub: 'srt', ...pref.opts }, was = S.view;
-  o.view=was;
+  // Several framings can be made in one go; the recording is then read only once.
+  o.view=was; let views = [was];
   let cur = pick || (PRESETS.some(p=>p.id===pref.preset) && usable(pref.preset) && pref.preset) || 'mp4';
   const summary = h('div', {class:'xsummary'}), example=h('canvas',{'aria-label':'Export preview'});
   function showEstimate() {
@@ -1781,7 +1543,8 @@ async function exportSheet(pick) {
     if (!gif && !still) {
       const fps=clamp(Math.round(S.fps),24,60);
       // Estimate from the dimensions and target rate. Frame merging and codec choice change actual output.
-      const mb = total() * (.16+L.W*L.H*fps*.085/1e6) / 8 * (cur==='html'?4/3:1);
+      const many = ['mp4','webm'].includes(cur) ? views : [v], px = many.reduce((n,x)=>{ const l=layout(maxSide,16,x); return n+l.W*l.H; },0), mb = total() * (.16*many.length+px*fps*.085/1e6) / 8 * (cur==='html'?4/3:1);
+      if (many.length > 1) data[0] = many.length + ' videos';
       data.push(fps+' fps', 'Approx. '+Math.max(.1,mb).toFixed(1)+' MB');
     }
     summary.replaceChildren(example,h('div', {class:'grow',style:'min-width:0'},h('b',{},docName()),h('small',{},data.join(' · '))));
@@ -1795,8 +1558,11 @@ async function exportSheet(pick) {
     const vidKind = ['mp4', 'webm', 'gif', 'vertical'].includes(cur);
     const selectable=['mp4','webm'].includes(cur);
     opts.replaceChildren(...[
-      selectable && optRow('Framing',h('select',{class:'field','aria-label':'Output framing',style:'width:auto', onchange:e=>{o.view=e.target.value;paint();}},
-        [['o','Original'],...formats].map(([id,label])=>h('option',{value:id,selected:id===o.view},label)))),
+      selectable && h('div',{class:'xf',role:'group','aria-label':'Framings to export'},h('span',{},'Framing',h('small',{},'Pick one or more')),
+        h('div',{class:'chips'},[['o','Original'],...formats].map(([id,label])=>h('button',{class:'chip','aria-pressed':String(views.includes(id)),onclick:()=>{
+          if (views.includes(id)) { if (views.length > 1) views = views.filter(v=>v!==id); } else views = [...views,id];
+          o.view = views.includes(id) ? id : views.at(-1); paint();
+        }},label)))),
       selectable && optRow('Long edge', pickSeg([[1280, '1280'], [1920, '1920'], [2560, '2560']], 'size')),
       cur === 'gif' && optRow('Width', pickSeg([[480, '480'], [640, '640'], [800, '800']], 'gif')),
       cur === 'guide' && optRow('Format', pickSeg([['html', 'HTML page'], ['md', 'Markdown']], 'guide')),
@@ -1809,23 +1575,36 @@ async function exportSheet(pick) {
     const active=cur==='vertical' ? 'v' : selectable ? o.view : ['gif','html'].includes(cur)?'o':was;
     if (S.view!==active) setView(active,false);
     showEstimate();
-    const b = cards.closest('dialog')?.querySelector('footer .btn.primary'); if (b) b.textContent = `Export ${PRESETS.find(p => p.id === cur).name}`;
+    const b = cards.closest('dialog')?.querySelector('footer .btn.primary'); if (b) b.textContent = selectable && views.length > 1 ? `Export ${views.length} videos` : `Export ${PRESETS.find(p => p.id === cur).name}`;
   };
-  const go = { close: v => cards.closest('dialog').close(v) }, choice = dialog({ title: 'Export', text: 'Keep the export tab open while you edit. The file saves to Downloads.', body: h('div', {}, summary, cards, opts), wide: true,
+  await needProtect(); const found = VP.findings(ownParts(), S.rec.id, S.privacy?.review?.ok).length, shareLine = h('div', { class: 'linked' + (found ? ' warn' : ''), style: 'margin-top:12px' }, icon(found ? 'triangle-alert' : 'shield-check', 'i sm'), h('span', {}, found ? `${found} possible personal detail${found === 1 ? '' : 's'} in this video` : 'No personal details found in the text Attention could read'), h('button', { class: 'btn ghost sm', onclick: () => { cards.closest('dialog').close(''); checkSharing(); } }, 'Check…'));
+  const go = { close: v => cards.closest('dialog').close(v) }, choice = dialog({ title: 'Export', text: 'Keep the export tab open while you edit. The file saves to Downloads.', body: h('div', {}, summary, cards, opts, shareLine), wide: true,
     actions: [{ label: 'Cancel', value: false }, { label: 'Export', value: true, primary: true }] });
   paint();
   const accepted=await choice;
   if (S.view!==was) setView(was,false);
   if (!accepted) return;
   chrome.storage.local.set({ editorExport: { preset: cur, opts: o } });
+  if (['mp4','webm'].includes(cur) && views.length > 1) return runExports(views.map(view => ({ kind:cur, options:{ ...o, view } })));
   runExport(cur, o);
 }
+// A cover nobody has confirmed must not reach a file.
+const settled = () => { const n = openQuestions(S.privacy).length; if (!n) return true; openTab('protect'); toast(`Check ${n === 1 ? 'the uncertain cover' : n + ' uncertain covers'} before exporting.`, { tone: 'err', ms: 7000 }); return false; };
 async function runExport(id, o = {}) {
-  if (!S.rec) return;
+  if (!S.rec || !settled()) return;
   try {
     const { enqueue } = await import('./export-queue.js');
     return await enqueue(E, id, { view:S.view, size: 1920, gif: 640, guide: 'html', sub: 'srt', ...o }, JSON.parse(snap()));
-  } catch (e) { toast('Export failed. ' + e.message, { tone: 'err', ms: 6000 }); }
+  } catch (e) { exportFailed(e); }
+}
+// Several outputs of the same edit. Each succeeds, fails or is cancelled for itself.
+async function runExports(list) {
+  if (!S.rec || !settled()) return;
+  const { enqueueSet } = await import('./export-queue.js');
+  await Promise.all(enqueueSet(E, list, JSON.parse(snap())).map(p => p.catch(exportFailed)));
+}
+function exportFailed(e) {
+  toast('Export failed. ' + e.message, { tone: 'err', ms: 9000, ...e.uid && { action: { label: 'Try again', run: () => chrome.tabs.create({ url: chrome.runtime.getURL('editor.html?render=' + crypto.randomUUID() + '&retry=' + encodeURIComponent(e.uid)), active: false }) } } });
 }
 $('#exp').onclick = () => exportSheet();
 
@@ -1844,7 +1623,7 @@ function missing() { $('#app').hidden = $('#edit').hidden = nameIn.hidden = true
 addEventListener('hashchange', () => location.reload()); // another recording opened in this tab
 (async () => {
   if (rendering) { const { runQueue } = await import('./export-queue.js'); return runQueue(E); }
-  const [id, qs] = location.hash.slice(1).split('?'), at = Number(new URLSearchParams(qs).get('time'));
+  const { asset: id, time: at, project, branch } = parseContext(location.hash);
   const rec = id && await REC.get(id).catch(() => null);
   if (!rec) return missing();
   S.rec = rec; nameIn.value = rec.name; vid.src = URL.createObjectURL(rec.blob);
@@ -1854,19 +1633,31 @@ addEventListener('hashchange', () => location.reload()); // another recording op
   S.dur = isFinite(vid.duration) ? vid.duration : rec.duration; S.vw = vid.videoWidth; S.vh = vid.videoHeight; S.fps = clamp(Math.round(rec.fps || 30), 1, 120);
   S.segs = [{ s: 0, e: S.dur, rate: 1 }]; S.tr = (rec.transcript || []).slice().sort((a, b) => a.t0 - b.t0);
   S.camera = cameraDefaults(rec);
-  const {state:saved, recovered} = await readEdit(id);
+  let own = null;
+  if (project) {
+    try { own = await readProjectEdit({ project, branch }, id); }
+    catch (e) { $('#load').hidden = true; await dialog({ title: 'This project can’t be opened', text: e.message, actions: [{ label: 'Open Library edit', value: true, primary: true }] }); location.hash = contextHash({ asset: id }); return; }
+    CTX = own; writer = projectWriter(own, id, 'video');
+    history.replaceState(null, '', contextHash({ asset: id, project: own.project, branch: own.branch, time: at }));
+    const { projectBar } = await import('./project-bar.js'), { rememberBranch, getSound } = await import('./project-store.js');
+    projectBar($('#project-slot'), own, { asset: id, go: openContext, flush: flushSave, at: () => CTX });
+    rememberBranch(own.project, own.branch).catch(() => {});
+    const back = $('.topbar .back'); back.href = 'projects.html#' + own.project; back.lastChild.textContent = 'Project'; document.body.classList.add('in-project');
+    S.musicFile = (await getSound(own.state.music?.source))?.blob || null;
+  } else S.musicFile = rec.music || null;
+  const {state:saved, recovered} = own || await readEdit(id);
   if (saved?.segs?.length && saved.segs.every(g => g.card || (g.s >= 0 && g.e <= S.dur + .5))) {
     S.segs = saved.segs; S.zooms = saved.zooms || []; S.texts = saved.texts || []; S.marks = saved.marks || []; S.tr = saved.tr || S.tr;
     Object.assign(S.look, saved.look); Object.assign(S.fx, saved.fx); Object.assign(S.cap, saved.cap);
-    S.guide = { ...S.guide, ...saved.guide }; S.music = saved.music || null; S.formats = saved.formats || {}; S.view = validView(saved.view);
+    S.guide = { ...S.guide, ...saved.guide }; S.music = saved.music || null; S.mix = saved.mix; S.privacy = saved.privacy || null; S.formats = saved.formats || {}; S.view = validView(saved.view);
     if (S.camera && saved.camera) Object.assign(S.camera, saved.camera);
   }
-  prepEvents(rec);
+  S.mix = mixOf(S.mix); sound.open(); syncTracks(); prepEvents(rec);
   if (saved?.fx?.cursor == null) S.fx.cursor = EV.hasCursor;
   if (!saved?.segs?.length && EV.clicks.length) autoZoom(); // first open: zooms follow your clicks straight away
-  if (S.music && rec.music) mus.src = URL.createObjectURL(rec.music); else S.music = null;
+  if (S.music && S.musicFile) mus.src = URL.createObjectURL(S.musicFile); else S.music = null;
   if (S.camera) { camVid.src = URL.createObjectURL(rec.camBlob); camVid.style.cssText = vid.style.cssText; document.body.append(camVid); }
-  await Promise.all([S.segs[0].card ? null : seeked(vid, S.segs[0].s), document.fonts.load(`700 16px Inter`)]);
+  await Promise.all([S.segs[0].card ? null : seeked(vid, S.segs[0].s).catch(() => exact(null, 'The first frame hasn’t loaded')), document.fonts.load(`700 16px Inter`)]);
   if (at > 0 && isFinite(at)) {
     const target = tlOf(at) ?? tlNext(at) ?? total();
     await seekTl(target);
@@ -1876,25 +1667,36 @@ addEventListener('hashchange', () => location.reload()); // another recording op
   S.hist = [snap()]; S.hi = 0; S.ver++;
   $('#info').textContent = `${S.vw} × ${S.vh} · ${S.fps} fps`; saveNote.textContent = 'Saved';
   if(recovered && saved?.segs === S.segs) {persist(JSON.parse(snap())); toast('Recovered unsaved video edits.',{tone:'ok'});}
+  if (own?.stale) { const { _at, _base, ...draft } = own.stale; (await import('./project-bar.js')).resolveConflict(CTX, { asset: id, kind: 'video', draft, source: CTX.source, settle: () => clearDraft(CTX.slot), go: openContext }); }
   $('#load').hidden = true; $('#app').inert = false; $('#exp').disabled = false; views.hidden = false; setView(S.view);
-  panel.hidden = matchMedia('(max-width:800px)').matches; mounted = true; renderAll();
+  mounted = true; renderAll(); nav.draw();
   addEventListener('resize', () => { buildTL(); redraw(); });
   // optional extras, off the critical path: the waveform, on-device AI, and cleaning up exports from earlier sessions
-  requestIdleCallback(() => audioStats().then(st => { statsDone = st; strips(); }), { timeout: 1500 });
+  startProxy();
+  requestIdleCallback(() => sound.read().then(() => { strips(); if (S.tab === 'audio') buildPanel(); }), { timeout: 1500 });
   aiOn().then(on => { aiReady = on; if (on && S.tab === 'guide') buildPanel(); smartRename(); });
 
 })();
 
+// Preview copies are made in the background while the editor is open and nothing is playing, exporting or recording.
+async function startProxy() {
+  if (rendering || typeof VideoEncoder === 'undefined') return;
+  try {
+    let input; const want = await needsProxy(S.rec, { w: S.vw, h: S.vh, dur: S.dur }, async () => { const M = await loadMB(); input = openInput(M); return keyGap(M, input); }); input?.dispose?.();
+    if (want) proxy = openProxy(S.rec, S.dur, locate(S.t).src || 0);
+  } catch (e) { console.warn('Preview copies are unavailable', e); }
+}
+addEventListener('pagehide', () => { proxy?.close(); dropQuick(); sound.close(); });
+
 // The editor as other modules (vexport.js, captions.js, track.js) and the automated tests see it.
-const E = window.ATTN = { S, EV, total, segLen, startOf, locate, tlOf, pieces, layout, viewAt, drawFrame, frameKey, HOLD_MAX, loadMB, openInput, seeked, idle, clamp, fmtT,
-  steps, stepCanvas, chapters, capList, capIndex, audioStats, findPauses, removePauses, prepEvents, trackMark, trackAt, followMark, cutPhrase, generateCaptions,
-  formatLabel:formatTitle, seekTl, commit, renderAll, progress, docName, audio, advance, resetClock, runExport, exportSheet, setView, setZoom, thumbs, toBlob,
+const E = window.ATTN = { get proxy() { return proxy; }, get quick() { return quick; }, S, C, EV, total, segLen, startOf, locate, tlOf, pieces, layout, viewAt, drawFrame, frameKey, HOLD_MAX, loadMB, openInput, seeked, idle, clamp, fmtT,
+  steps, stepCanvas, chapters, capList, outCaptions, capIndex, audioStats, findPauses, removePauses, prepEvents, trackMark, trackAt, followMark, cutPhrase, generateCaptions,
+  formatLabel:formatTitle, get ctx() { return CTX; }, flushSave, seekTl, commit, renderAll, progress, docName, audio, advance, resetClock, runExport, runExports, exportSheet, setView, setZoom, thumbs, toBlob,
   resetGuideSource() {
     gReady = null; gQueue = Promise.resolve(); gvid.removeAttribute('src'); gvid.load();
-    RF = null; baseKey = ''; if (baseCv) baseCv.width = 1;
-    baseCv = null; if (mtmp) mtmp.width = 1; mtmp = null;
+    C.release();
   },
-  get A() { return A; }, get mus() { return mus; }, get vid() { return vid; } };
+  sound, get A() { return A; }, get mus() { return mus; }, get vid() { return vid; } };
 
 /* ---------- command palette ---------- */
 if (!rendering) initPalette({
@@ -1911,6 +1713,7 @@ if (!rendering) initPalette({
     { id: 'ed-view', title: S.view === 'v' ? 'Preview the original composition' : 'Preview vertical 9:16', group: 'Video', icon: S.view === 'v' ? 'monitor' : 'smartphone', kw: 'portrait tiktok reels shorts reframe', run: () => setView(S.view === 'v' ? 'o' : 'v') },
     { id: 'ed-autozoom', title: 'Auto zoom from clicks', group: 'Video', icon: 'sparkles', kw: 'zoom follow clicks', hidden: !EV.clicks.length, run: runAutoZoom },
     { id: 'ed-follow', title: 'Make the selected mark follow what it covers', group: 'Video', icon: 'scan-eye', kw: 'track tracking redact blur follow scroll', hidden: S.sel?.k !== 'mark', run: followMark },
+    { id: 'ed-cut', title: 'Suggest first cut', sub: 'Make a story with trims, chapters and closer views to choose from', group: 'Video', icon: 'wand-sparkles', kw: 'director automatic auto edit rough cut highlights', run: firstCut },
     { id: 'ed-pauses', title: 'Remove pauses', sub: 'Cut silences longer than 0.8 s from the sound', group: 'Video', icon: 'audio-lines', kw: 'silence quiet trim gaps dead air', run: ()=>removePauses(true) },
     ...chapters().map((c, i) => ({ id: 'ed-ch-' + i, title: `Go to chapter: ${c.title}`, sub: fmtT(c.t), group: 'Chapters', icon: 'play', kw: 'page navigation section', transient: true, run: () => seekTl(c.t) })),
     { id: 'ed-keys', title: 'Show keyboard shortcuts', group: 'Video', icon: 'keyboard', keys: '?', run: keysHelp },

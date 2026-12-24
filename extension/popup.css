@@ -8,13 +8,13 @@ body{width:360px;max-height:600px;display:flex;flex-direction:column}
 .head .btn{color:var(--mute)}.head .btn:hover{color:var(--text)}
 .new{display:inline-flex;flex:none;align-items:center;height:22px;margin-left:4px;border-radius:var(--r-full);background:var(--acc-lo);color:var(--acc-text);
   animation:pop var(--d-3) var(--spring) both}
-.new button{display:inline-flex;align-items:center;gap:4px;height:100%;padding:0 4px 0 8px;border:0;background:none;color:inherit;font:550 11.5px/1 var(--font)}
+.new button{display:inline-flex;align-items:center;gap:4px;height:100%;padding:0 4px 0 8px;border:0;background:none;color:inherit;font:550 12px/1 var(--font)}
 .new button+button{padding:0 6px 0 2px;opacity:.7}.new button+button:hover{opacity:1}
 @keyframes pop{from{opacity:0;scale:.9}}
 
 .live{display:flex;align-items:center;gap:8px;margin:0 16px 12px;padding:6px 6px 6px 12px;border-radius:var(--r-lg);flex:none;
   background:oklch(from var(--rec) l c h / .1);border:1px solid oklch(from var(--rec) l c h / .3)}
-.live b{font-weight:600;font-size:13.5px}.live #lst{color:var(--danger-text);font-size:12.5px}
+.live b{font-weight:600;font-size:13.5px}.live #lst{color:var(--danger-text);font-size:13px}
 .pulse{width:8px;height:8px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 0 oklch(from var(--rec) l c h / .5);animation:pulse 1.6s infinite}
 .live.paused .pulse{animation:none;background:var(--warn)}.live.paused #lst{color:var(--warn-text)}
 @keyframes pulse{70%{box-shadow:0 0 0 7px oklch(from var(--rec) l c h / 0)}100%{box-shadow:0 0 0 0 oklch(from var(--rec) l c h / 0)}}
@@ -41,7 +41,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;padding:4px 16px 14p
 .more .btn{color:var(--soft);font-weight:500;gap:6px;padding:0 6px}
 .more .btn .i{color:var(--mute)}
 .more .again{grid-column:1/-1}
-.again small{margin-left:auto;color:var(--mute);font-size:11.5px}
+.again small{margin-left:auto;color:var(--mute);font-size:12px}
 
 .opts{margin-top:16px;border-top:1px solid var(--line)}
 .opts .row{min-height:44px;gap:10px;cursor:pointer}
@@ -67,7 +67,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;padding:4px 16px 14p
 .dur{position:absolute;right:4px;bottom:4px;display:inline-flex;align-items:center;gap:3px;height:16px;padding:0 5px;border-radius:var(--r-full);
   background:var(--media-scrim);color:#fff;backdrop-filter:blur(10px);font:600 10px/1 var(--font)}
 .dur .i{width:9px;height:9px;fill:currentColor;stroke:none}
-.cap{display:block;margin-top:6px;font-size:11.5px;font-weight:500;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap{display:block;margin-top:6px;font-size:12px;font-weight:500;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* the banner, the note and Same area again each take room; with any two of them the strip steps aside so nothing scrolls */
 body:has(#live:not([hidden])):has(#again:not([hidden]),#note:not([hidden])) .recent,body:has(#again:not([hidden])):has(#note:not([hidden])) .recent{display:none}
 .none{grid-column:1/-1;padding:12px 0 4px;color:var(--mute);font-size:12px}
@@ -77,7 +77,7 @@ body:has(#live:not([hidden])):has(#again:not([hidden]),#note:not([hidden])) .rec
   background:var(--panel);border:1px solid var(--line);box-shadow:var(--sh-1),inset 0 1px 0 var(--edge);transition:background-color var(--d-1),border-color var(--d-1),box-shadow var(--d-2)}
 .src button:hover{background:var(--raise);border-color:var(--line-hi)}
 .src .i{margin-bottom:10px;color:var(--mute);transition:color var(--d-1)}
-.src b{font-weight:560}.src small{color:var(--mute);font-size:11.5px}
+.src b{font-weight:560}.src small{color:var(--mute);font-size:12px}
 .src button[aria-pressed=true]{border-color:var(--acc-line);box-shadow:0 0 0 3px var(--acc-lo),inset 0 1px 0 var(--edge)}
 .src button[aria-pressed=true] .i{color:var(--acc-text)}
 #rec .opts{margin-top:12px}
@@ -107,7 +107,7 @@ body{position:relative;isolation:isolate}
 .mode button[data-tab=rec][aria-pressed=true] .i{color:var(--rec)}
 .tiles{gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .tile{position:relative;padding:5px 8px 11px;align-items:center;height:125px;overflow:hidden;border-radius:14px}
-.tile b{font-weight:610;font-size:12.5px;margin-bottom:7px}
+.tile b{font-weight:610;font-size:13px;margin-bottom:7px}
 .tile .keys{max-width:100%;align-items:center;justify-content:center}
 .tile .keys kbd{font-size:10px;padding:0 3px;min-width:14px;color:var(--mute)}
 .tile:hover{border-color:var(--acc-line);background:color-mix(in oklch,var(--panel),var(--acc) 4%)}
@@ -117,7 +117,7 @@ body{position:relative;isolation:isolate}
 .more .again .i{color:inherit}
 .opts{margin-top:12px}
 .opts .row{min-height:46px}
-.opts small{font-size:11.5px}
+.opts small{font-size:12px}
 .rh{margin-bottom:8px}
 .pic{display:grid;place-items:center;color:var(--mute)}
 .fig:focus-visible .cap,.fig:hover .cap{color:var(--text)}
@@ -128,7 +128,7 @@ body{position:relative;isolation:isolate}
 #peek small{color:var(--mute);font-size:11px;font-variant-numeric:tabular-nums}
 .src button[aria-pressed=true]{background:var(--acc-lo);box-shadow:inset 0 1px var(--edge)}
 .src .i{width:19px;height:19px}
-#rec .opts small{font-size:11.5px}
+#rec .opts small{font-size:12px}
 #rec .row{min-height:44px}
 #rec .err{margin-top:4px}
 body:has(#live:not([hidden])) #rec .opts .row{min-height:40px}
@@ -149,25 +149,36 @@ body:has(#live:not([hidden])) #rec #go{display:none}
 .diagram{--edge-art:color-mix(in oklch,var(--acc) 54%,var(--line-hi));width:100%;height:62px;color:var(--acc-text);margin:auto;overflow:visible;pointer-events:none}
 .diagram .art-sheet{filter:drop-shadow(0 3px 3px var(--sh-c))}
 .tile:is(:focus-visible,:hover){box-shadow:var(--sh-2),inset 0 1px var(--edge);border-color:color-mix(in oklch,var(--acc) 56%,var(--line))}
+/* Hover or focus shows once what the shutter takes: the screen as it is, the page down to its end, or the part you drag over. */
+.diagram :is(.flash,.taken){fill:var(--acc);opacity:0}.diagram .scan{fill:none;stroke:var(--acc);stroke-width:2;stroke-linecap:round;opacity:0}
+.tile:is(:focus-visible,:hover) .taken{opacity:.16}.tile:is(:focus-visible,:hover) .flash{opacity:.12}
 @media (prefers-reduced-motion:no-preference){
-  .diagram :is(.corners,.arrows,.cursor,.select-box,.art-sheet){transform-origin:44px 31px;transition:transform .22s var(--ease-out)}
-  .diagram .select-box{transform-origin:29px 22px}
-  .tile:is(:focus-visible,:hover) .corners{transform:scale(1.08)}
-  .tile:is(:focus-visible,:hover) .monitor .art-sheet{transform:scale(1.05)}
-  .tile:is(:focus-visible,:hover) .arrows{transform:scaleY(1.16)}
-  .tile:is(:focus-visible,:hover) .select-box{transform:scale(1.15,1.27)}
-  .tile:is(:focus-visible,:hover) .cursor{transform:translate(6px,5px)}
+  .diagram :is(.corners,.arrows,.art-sheet){transform-origin:44px 31px;transition:transform var(--d-2) var(--ease-out)}
+  .diagram .select-box{transform-origin:27px 20px}
+  .tile:is(:focus-visible,:hover) .corners{animation:frame-it .7s var(--ease-out)}
+  .tile:is(:focus-visible,:hover) .flash{animation:flash .8s ease-out}
+  .tile:is(:focus-visible,:hover) .taken{animation:take .9s linear;transform-origin:0 4px}
+  .tile:is(:focus-visible,:hover) .scan{animation:scan .9s linear}
+  .tile:is(:focus-visible,:hover) .arrows{transform:scaleY(1.12)}
+  .tile:is(:focus-visible,:hover) .select-box{animation:drag-box .8s var(--ease-out)}
+  .tile:is(:focus-visible,:hover) .cursor{animation:drag-to .8s var(--ease-out)}
+  @keyframes frame-it{0%{transform:scale(1.3);opacity:0}45%{transform:scale(.97);opacity:1}}
+  @keyframes flash{0%,40%{opacity:0}52%{opacity:.55}}
+  @keyframes take{0%{transform:scaleY(0)}}
+  @keyframes scan{0%{transform:none;opacity:1}92%{opacity:1}100%{transform:translateY(50px);opacity:0}}
+  @keyframes drag-box{0%{transform:scale(.12)}}
+  @keyframes drag-to{0%{transform:translate(-33px,-19px)}}
 }
 .live{gap:6px;padding-inline-start:9px}
 .live .btn{padding-inline:8px;gap:4px}
-.live b{font-size:12.5px;letter-spacing:-.02em}
+.live b{font-size:13px;letter-spacing:-.02em}
 .live #lst{font-size:12px}
 #wave{width:33px;height:18px;display:flex;align-items:center;gap:2px;color:var(--rec);flex-shrink:0}
 #wave i{width:2px;min-height:2px;background:currentColor;border-radius:2px;transition:height .09s linear}
 @media(prefers-reduced-motion:reduce){#wave{display:none}}
 .recent-item{position:relative;min-width:0}
 .recent-item .fig{width:100%}
-.item-menu{position:absolute;right:2px;top:2px;display:grid;place-items:center;width:23px;height:21px;opacity:0;background:var(--media-scrim);border-radius:6px;border:none;padding:0;color:white;transition:opacity .12s}
+.item-menu{position:absolute;right:2px;top:2px;display:grid;place-items:center;width:23px;height:21px;opacity:0;background:var(--media-scrim);border-radius:6px;border:none;padding:0;color:white;transition:opacity var(--d-1)}
 .recent-item:hover .item-menu,.recent-item:focus-within .item-menu,.item-menu[aria-expanded=true]{opacity:1}
 @media(hover:none){.item-menu{opacity:1}}
 .menu.end.up{position-area:block-start span-inline-start;transform-origin:bottom right}
@@ -199,3 +210,17 @@ body:has(#live:not([hidden])) #rec #go{display:none}
   .diagram{--edge-art:ButtonText;--acc:Highlight;--panel:Canvas;--ink:CanvasText;forced-color-adjust:none;color:ButtonText}
   .item-menu{opacity:1}
 }
+
+/* While recording: how it is going, and the same switches as in the recorder. */
+.live{flex-wrap:wrap;row-gap:4px}
+.how{flex:1 0 100%;display:flex;align-items:center;gap:6px;min-height:24px;color:var(--soft);font-size:12px;line-height:1.35}
+.how .btn.off{color:var(--danger-text)}.how .btn{height:24px;width:26px}
+.live.warn .how{color:var(--warn-text)}
+/* Enlarged text and small windows: everything stays within reach. */
+main{overflow:auto;scrollbar-width:thin}
+@media (max-height:560px){html{overflow:auto}}
+body:has(#live:not([hidden])) #shot .opts .row{min-height:41px}
+body:has(#live.warn:not([hidden])) .recent{margin-top:0;padding-top:8px}
+/* metadata sits on a 16px line, which keeps the popup inside Chrome's 600px */
+:is(.cap,.src small,.opts small,.again small){line-height:16px}
+body:has(#live:not([hidden])) .recent{margin-top:0;padding-top:10px}

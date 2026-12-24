@@ -1,4 +1,4 @@
-# Builds the extension, runs every end-to-end check in headless Chromium with the extension loaded,
+# Builds the extension, checks its logic, runs the 5.0 suites in headless Chromium with the extension loaded,
 # and uploads the packed extension so each run can be installed and tried.
 name: CI
 on:
@@ -22,18 +22,23 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
       - run: pip install pillow
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm ci
       - name: Playwright and Chromium
         run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
-      - name: End-to-end tests
-        run: npm test
+      - name: Build
+        run: npm run build:offline
+      - name: Logic tests
+        run: bash tests/offline4.sh
+      - name: Browser suites
+        run: node tests/all5.mjs dist --at 2 --log "$RUNNER_TEMP/logs"
       - name: Pack the extension
         run: cd dist && zip -qr ../attention.zip .
       - uses: actions/upload-artifact@v4
         with: { name: attention-extension, path: attention.zip }
       - if: failure()
         uses: actions/upload-artifact@v4
-        with: { name: failed-test-logs, path: /tmp/attn-fail-*.txt, if-no-files-found: ignore }
+        with: { name: failed-test-logs, path: '${{ runner.temp }}/logs/*.log', if-no-files-found: ignore }
 
   # Design review: screenshots of every page in dark and light. Not a pass/fail test. Downloads of artifacts are not
   # available to every reviewer, so the PNGs are also force-pushed to an orphan branch shots/<branch> (fetch it with git).

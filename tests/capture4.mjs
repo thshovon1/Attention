@@ -128,36 +128,38 @@ interrupt=true;
 await assert.rejects(()=>deliver(tab.id,new Blob([Buffer.alloc(4*1024*1024)]),{id:'y'}),/Navigation/);
 assert.equal(win.__attnParts,undefined);
 console.log('PASS native capture '+width+' × '+height+', '+tiles+' tiles, original and rounded PNGs, fractional scale, thumbnails, cleanup, multipart transport');
-// A refresh must not expose an intermediate, unmasked capture, or lose project settings.
-const {needsMask,safeLines} = await import('../extension/library-privacy.js');
+// Updating from the page puts the new picture aside for a review. What is stored stays exactly as it was until that is accepted, so
+// no moment exists in which marks and covers sit on the wrong picture. Moving them is checked in living5.mjs and living5-ui.mjs.
 const {expandAssets} = await import('../extension/project-data.js');
 const records = new Map([['item',{id:'item', live:{mode:'full',url:'https://example.test/'},privacyApplied:true,
   src:new Blob(['before']), thumb:new Blob(['sensitive']),w:200,h:100,dpr:1,settings:{radius:12},
-  annotations:[{t:'blur',x1:1,y1:1,x2:40,y2:40}]}]]);
+  annotations:[{t:'blur',x1:1,y1:1,x2:40,y2:40}]}]]), staged=[];
+const untouched=()=>assert.fail('an update must not change the stored screenshot');
 const db={
-  get:async id=>structuredClone(records.get(id)),put:async f=>{assert.equal(f.id,'item');records.set(f.id,f);},
+  get:async id=>structuredClone(records.get(id)),put:untouched,replaceSource:untouched,stage:async c=>{staged.push(c);},
   del:async id=>records.delete(id),summaries:async()=>[{id:'board',links:['item']}]
 };
 const page = {url:'https://example.test/',id:1,windowId:1,status:'complete'};
-let recaptureWidth=200;
-const refresh=runInNewContext(slice('const settle = async tabId','/* ---------- the same page')+'\nrefreshShot',{
-  DB:db, chrome:{tabs:{query:async()=>[page],get:async()=>page,update:async()=>{}},windows:{update:async()=>{}}},
-  sleep:async()=>{},hideCards(){},run:async()=>{}, captureJobs, safeLines, needsMask,
+let recaptureWidth=200, during=()=>{};
+const helper=name=>slice('const '+name+' = ','\n');
+const refresh=runInNewContext(helper('okUrl')+'\n'+slice('const settle = async tabId','/* ---------- the same page')+'\nrefreshShot',{
+  DB:db, URL, chrome:{tabs:{query:async()=>[page],get:async()=>page,update:async()=>{}},windows:{update:async()=>{}}},
+  sleep:async()=>{},hideCards(){},quietCaret(){},run:async()=>{}, captureJobs,
   withPrivacy:async(tab,fn,required)=>{assert.equal(required,true);return fn();},
   capFull:async tab=>{
     const job=captureJobs.get(tab);assert(job.refresh);
-    job.frame={src:new Blob(['after']),w:recaptureWidth,h:100,dpr:1,text:[
-      {x:5,y:5,w:10,h:20,s:'hidden'},{x:55,y:5,w:10,h:20,s:'allowed'}]};
-    records.get('item').settings.radius=14;
+    job.frame={src:new Blob(['after']),w:recaptureWidth,h:100,dpr:1,text:[{x:5,y:5,w:10,h:20,s:'hidden'}]};
+    during();
   }
 });
+const before=JSON.stringify(records.get('item')), bytes=await records.get('item').src.text();
 assert((await refresh('item')).ok);
-const record=records.get('item');
-assert.equal(record.settings.radius,14); assert.equal(record.annotations.length,1); assert.equal(record.text.length,1);
-assert.equal(record.text[0].s,'allowed');assert.equal(record.versions[0].thumb,null);
-recaptureWidth=220;
-await assert.rejects(()=>refresh('item'),/changed size/);
-assert.equal(records.get('item').w,200);
+recaptureWidth=220; assert.equal((await refresh('item')).w,220);
+assert.equal(JSON.stringify(records.get('item')),before); assert.equal(await records.get('item').src.text(),bytes);
+assert.equal(staged.length,2); assert(staged.every(c=>c.id==='item' && c.privacyApplied===true)); assert.equal(await staged[1].src.text(),'after');
+during=()=>{page.url='https://elsewhere.test/';}; await assert.rejects(()=>refresh('item'),/instead, so nothing was changed/); page.url='https://example.test/';
+during=()=>{records.get('item').live.url='https://example.test/other';}; await assert.rejects(()=>refresh('item'),/changed or removed/); records.get('item').live.url='https://example.test/';
+during=()=>{}; assert.equal(staged.length,2,'nothing is kept from an update that stopped'); assert.equal(captureJobs.has(page),false,'no capture is left open'); assert((await refresh('item')).ok,'it can be tried again');
 let ids=['board'];
 const act=runInNewContext(slice('async function cardAct(', '/* ---------- recording state')+'\ncardAct',{
   DB:db,projectLock:fn=>fn(),getProjectIds:async()=>new Set(ids),ensureSafeIndex:async()=>{},expandAssets
@@ -166,4 +168,4 @@ const del=()=>act({act:'delete',id:'item'},{});
 assert.equal(await del(),'protected');assert(records.has('item'));
 ids=['item'];assert.equal(await del(),'protected');assert(records.has('item'));
 ids=[];assert.equal(await del(),'deleted');assert(!records.has('item'));
-console.log('PASS refreshed capture preserves style and privacy, refuses shifted masks and protects linked assets');
+console.log('PASS an update waits for its review with the stored picture unchanged, keeps privacy required, refuses another site and protects linked assets');

@@ -1,6 +1,7 @@
 // Colours panel: click the picture to pick a colour (the exact pixel of the original, not the scaled preview) while a loupe shows the
 // pixels under the pointer. Picked colours are kept (12) across sessions; the two newest are checked for WCAG contrast.
 import { $, h, icon, toast } from './ui.js';
+import { LOOK } from './look.js';
 import { S, pt, toImg, buildPanel, head, sec, copyText } from './studio.js';
 
 const hex2 = n => n.toString(16).padStart(2, '0'), toHex = ([r, g, b]) => '#' + hex2(r) + hex2(g) + hex2(b);
@@ -25,9 +26,9 @@ function addSwatch(rgb) { const x = toHex(rgb); swatches = [x, ...swatches.filte
 // The colours under a client point: the original picture's pixels where there are some, otherwise what the stage shows there.
 const probe = new OffscreenCanvas(11, 11), pg = probe.getContext('2d', { willReadFrequently: true });
 function pixelsAt(e, n = 1) {
-  const cv = $('#cv'), img = S.bmp[S.cur.id], p = toImg(pt(e)), x = Math.floor(p.x), y = Math.floor(p.y), m = n >> 1;
+  const cv = $('#cv'), img = LOOK.redacted(S.bmp[S.cur.id], S.cur.privacy?.regions), p = toImg(pt(e)), x = Math.floor(p.x), y = Math.floor(p.y), m = n >> 1;
   pg.clearRect(0, 0, 11, 11); pg.imageSmoothingEnabled = false;
-  if (x >= 0 && y >= 0 && x < img.width && y < img.height) pg.drawImage(img, x - m, y - m, n, n, 0, 0, n, n);
+  if (x >= 0 && y >= 0 && x < img.width && y < img.height) LOOK.paint(pg, img, x - m, y - m, n, n, 0, 0, n, n);
   else { const r = cv.getBoundingClientRect(), k = cv.width / r.width; pg.drawImage(cv, Math.round((e.clientX - r.left) * k) - m, Math.round((e.clientY - r.top) * k) - m, n, n, 0, 0, n, n); }
   return pg.getImageData(0, 0, n, n).data;
 }

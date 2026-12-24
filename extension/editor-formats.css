@@ -22,6 +22,6 @@
 .format-details{white-space:pre-line}
 .format-tile{min-width:0}
 .format-tile canvas{object-fit:contain}
-#saved.unsaved{color:var(--warn-text);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 #rail{overflow-y:auto;scrollbar-width:none}
 #panel .saved-title{overflow:hidden;justify-content:flex-start;max-width:calc(100% - 40px);white-space:nowrap}
+.format-tile[data-own=true]::before{content:'';position:absolute;left:7px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--acc)}

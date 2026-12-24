@@ -31,10 +31,12 @@ export function resolveKit(kit, current, video = false) {
   const brand = structuredClone(kit.brand || st.brand || blankBrand());
   if (own) {
     const v = structuredClone(own);
-    return {...st, ...v, bg:video ? v.bg : {...st.bg,...v.bg}, brand};
+    return {...st, ...(!video && {art:undefined}), ...v, bg:video ? v.bg : {...st.bg,...v.bg}, brand};
   }
   if (video) {
-    const {type, ...bg} = data.bg;
+    const {type:kind, ...bg} = data.bg, type = kind==='art' ? 'gradient' : kind;
+    // A video has no paper or planes: it takes the collection's colours.
+    if (kind==='art' && data.art) { const s=data.art.stops; Object.assign(bg,{c1:s[0][1],c2:s.at(-1)[1],angle:data.art.angle||160}); }
     return {...st,...bg,bg:type==='blur'?'wall':type, pad:Math.min(20, Math.round(Math.max(...data.pad)/12.8)),
       shadow:Math.min(data.shadow,100),radius:data.radius,ratio:data.ratio||st.ratio,brand};
   }

@@ -21,6 +21,7 @@ export async function quickEdit(id) {
     undo: 'M3 11h11a6 6 0 0 1 0 12h-2M9 5l-6 6 6 6',
     redo: 'M21 11H10a6 6 0 0 0 0 12h2M15 5l6 6-6 6',
     copy: 'M9 9h12v12H9zM15 5V3H3v12h2',
+    studio: 'M4 20h4L19 9l-4-4L4 16v4ZM13 7l4 4',
     save: 'M12 3v12M7 10l5 5 5-5M4 15v5h16v-5',
     close: 'M6 6l12 12M18 6 6 18'
   };
@@ -108,7 +109,7 @@ export async function quickEdit(id) {
   const undoBtn = button('Undo', 'undo', () => step(false), false, 'Ctrl/⌘ Z'), redoBtn = button('Redo', 'redo', () => step(true), false, 'Ctrl/⌘ Shift Z');
   tools.append(el('i', 'qsep'), colours, el('i', 'qgrow'), undoBtn, redoBtn);
   const copy = button('Copy image', 'copy', () => finish(true)), save = button('Download', 'save', () => finish(false));
-  copy.classList.add('qprimary'); foot.append(msg, save, copy);
+  const studio = button('Continue in Studio', 'studio', () => proceed()); copy.classList.add('qprimary'); foot.append(msg, studio, save, copy);
 
   const bounds = a => ({ x: Math.min(a.x, a.u), y: Math.min(a.y, a.v), w: Math.abs(a.x - a.u), h: Math.abs(a.y - a.v) });
   function paint(ctx, t, x, y, preview) {
@@ -247,6 +248,17 @@ export async function quickEdit(id) {
     } catch (e) {
       msg.textContent = e.message === 'Large image' ? 'Crop first or export this size in Studio.' : toClipboard ? 'Copy failed. Try Download.' : 'Couldn’t save. Try a smaller crop.';
     } finally { busy = false; copy.disabled = save.disabled = false; }
+  }
+  // Hands the marks over as marks, not as pixels. Until Studio has them, this window stays open with everything in it.
+  async function proceed() {
+    if (busy || drag) return;
+    busy = true; copy.disabled = save.disabled = studio.disabled = true; msg.textContent = 'Opening Studio…';
+    try {
+      const items = history.map(({ k, x, y, u, v, pts, size, colour }) => ({ k, x, y, u, v, pts, size, colour }));
+      if (!await chrome.runtime.sendMessage({ type: 'card', act: 'studio', id, edit: items.length ? { w: img.width, h: img.height, look: card.look, items } : null })) throw new Error('refused');
+      if (d.open) d.close();
+    } catch { msg.textContent = 'Studio didn’t open. Your marks are still here, so try again.'; }
+    finally { busy = false; copy.disabled = save.disabled = studio.disabled = false; }
   }
   const resize = new ResizeObserver(layout);
   d.onclose = () => {

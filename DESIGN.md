@@ -76,7 +76,7 @@ transition(() => switchPanel());   // view transition; the rail highlight slides
 
 Tooltips are declarative: `data-tip="Label"` and optional `data-keys="Ctrl Shift S"`. Do not use `title` for controls that have a tooltip.
 
-Icons come from one sprite of Lucide icons: `icon('name')` or `<svg class="i"><use href="/icons.svg#name"/></svg>`. To add one, append its Lucide name to `NAMES` in `scripts/icons.mjs` and run `npm run icons`. Content scripts injected into web pages cannot use the sprite; they inline the few paths they need.
+Icons come from one sprite of Lucide icons: `icon('name')` or `<svg class="i"><use href="#i-name"/></svg>`. To add one, append its Lucide name to `NAMES` in `scripts/icons.mjs` and run `npm run icons`. Content scripts injected into web pages cannot use the sprite; they inline the few paths they need.
 
 On-device AI (`extension/ai.js`): `smartName({ title, url, text })`, `rewriteSteps(steps, { title })`, `readText(blob)`, `aiState()`, `aiOn()`, `aiDownload(onProgress)`. Every call resolves to `null` when unavailable; always keep the plain result.
 
@@ -102,3 +102,14 @@ Recordings (`REC`, store `recordings`): existing fields plus
 Names: `pageName(title, url)` in `db.js` gives the default ("Revenue dashboard", never "127.0.0.1 2026-12-14 14.19.36"); `smartName()` may improve it later when on-device AI is on and the name was not edited by hand (`named: true` marks hand-edited names).
 
 Pages: `library.html` is the one place for screenshots and recordings (`#shots`, `#recordings`, `#pinned` filters). `welcome.html` opens on first install.
+
+## How 5.0 keeps its promises
+
+- **One place draws.** `video-compose.js` composes every video frame and `look.js` every screenshot, for the preview, the thumbnail and the finished file, on a page or in a worker. Pictures are drawn with `paint()` from `tile-image.js`, never with `drawImage` directly, so tall ones can come from tiles.
+- **Covers come first.** `f.privacy.regions` is painted into the picture before a magnifier, blur or export reads from it. A cover that can't be drawn stops the export.
+- **One way out for video.** `renderSet` in `export-set.js` decodes once and gives every output its own copy of the edit. With several outputs each is drawn by its own worker (`compose-pool.js`). Finished ten-second parts are only reused for the same source, edit, size and `RENDERER` (`export-parts.js`). Raise `RENDERER` when drawing changes.
+- **Stories refer, they don't copy.** A step's words and marks live once in `story.steps`. Scenes, guide, captions and chapters point to them. Detaching a scene gives it its own step.
+- **Projects have versions.** `project-store.js` writes a new revision with its parent. A save on an outdated parent is refused (`StaleHead`) and the person decides, for example to keep both by making a branch. Nothing is overwritten. A capture stays as long as any version uses it.
+- **Derived data is expendable.** The search index (`attention-index`), tiles and preview copies (`attention-cache`) live in databases of their own and can be deleted at any time. Finished videos never read a preview copy. Tiles are exact, and a damaged one is made again from the original.
+- **Sound is where the player puts it.** Chrome calls the first 80 ms of its MP4 sound a run-in, and its player skips them without moving the rest. Everything that reads recorded sound goes through `soundSources` in `export-audio.js`, which does the same (`runIn`). The microphone's place (`tracks.mic.start`) is read from the finished files in `db.js`, never from the recorders' events. Tab and microphone are recorded without a mixer in between, because a mixer loses or repeats 10 ms whenever the computer is busy and hides it. Chrome's recorder notes lost sound as a gap in the packets' times, its decoder ignores the gap, and `timedSink` puts it back. The preview uses Chrome's player and doesn't, so on a very busy computer it can run a few hundredths of a second ahead of the finished file. Check changes here with `heard5-ui` and `tabsync5`: made-up files don't show these faults.
+- **The page stays live.** View transitions animate the panel and its marker only, with `:root{view-transition-name:none}`. Otherwise a press right after switching panels is swallowed.

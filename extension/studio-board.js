@@ -78,7 +78,7 @@ export async function openBoard() {
     preview = preview.then(async () => {
       if (!node.isConnected) return;
       try {
-        await withImage(f, (img, bgi) => LOOK.render({ ...f, annotations:strip(f.annotations) }, cv, img, bgi, { fit:{ w:960, h:880 } }));
+        await withImage(f, (img, bgi) => LOOK.rendered({ ...f, annotations:strip(f.annotations) }, cv, img, bgi, { fit:{ w:960, h:880 } }));
       } catch { if (node.isConnected) node.querySelector('span').textContent = 'Preview unavailable'; }
     });
   }
@@ -178,7 +178,7 @@ export async function openBoard() {
         await withImage(f,(img,bgi) => {
           const model = { ...f,annotations:strip(f.annotations) };
           const s = Math.min(w/LOOK.size(model,img).W,height/LOOK.size(model,img).H);
-          LOOK.render(model,page,img,bgi,{view:{w,h:height,s,ox:0,oy:0}});
+          return LOOK.rendered(model,page,img,bgi,{view:{w,h:height,s,ox:0,oy:0}});
         });
         g.drawImage(page, Math.round((i.x-b.x)*b.scale), Math.round((i.y-b.y)*b.scale));
       }

@@ -1,12 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>New recording · Attention</title>
-<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="recorder.css"></head><body>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="recorder.css"></head><body><script src="/icons.js"></script>
 <header class="topbar">
   <a class="mark" href="library.html#recordings" aria-label="Library"><img src="/icons/48.png" alt=""></a>
-  <a class="back" href="library.html#recordings"><svg class="i sm"><use href="/icons.svg#chevron-left"/></svg>Library</a>
+  <a class="back" href="library.html#recordings"><svg class="i sm"><use href="#i-chevron-left"/></svg>Library</a>
   <span class="sep" aria-hidden="true"></span>
   <h1>New recording</h1>
   <span class="grow"></span>
-  <button id="help" class="btn ghost icon" aria-label="Keyboard shortcuts" data-tip="Keyboard shortcuts"><svg class="i"><use href="/icons.svg#keyboard"/></svg></button>
+  <button id="help" class="btn ghost icon" aria-label="Keyboard shortcuts" data-tip="Keyboard shortcuts"><svg class="i"><use href="#i-keyboard"/></svg></button>
 </header>
 
 <main>
@@ -27,17 +27,23 @@
     <div id="pill" class="hud" role="toolbar" aria-label="Recording" hidden>
       <span class="clock"><i></i><b id="tm" class="tnum">0:00</b></span>
       <canvas id="wave" data-mic width="112" height="44" aria-hidden="true"></canvas>
+      <button id="pstat" class="btn ghost sm" aria-expanded="false" aria-controls="healthBox" aria-label="Recording health"><i></i><span>Good</span></button>
       <span class="vr"></span>
-      <button id="pz" class="btn ghost icon" aria-label="Pause" data-tip="Pause" data-keys="Alt Shift P"><svg class="i"><use href="/icons.svg#pause"/></svg></button>
-      <div id="pillMore"><div class="more-inner"><button id="pmic" class="btn ghost icon" data-mic aria-label="Mute microphone" data-tip="Mute microphone" data-keys="Alt Shift M"><svg class="i"><use href="/icons.svg#mic"/></svg></button>
-      <button id="pcam" class="btn ghost icon" data-cam aria-label="Hide camera" data-tip="Hide camera" data-keys="Alt Shift H"><svg class="i"><use href="/icons.svg#video"/></svg></button>
+      <button id="pz" class="btn ghost icon" aria-label="Pause" data-tip="Pause" data-keys="Alt Shift P"><svg class="i"><use href="#i-pause"/></svg></button>
+      <div id="pillMore"><div class="more-inner"><button id="pmic" class="btn ghost icon" data-mic aria-label="Mute microphone" data-tip="Mute microphone" data-keys="Alt Shift M"><svg class="i"><use href="#i-mic"/></svg></button>
+      <button id="pcam" class="btn ghost icon" data-cam aria-label="Hide camera" data-tip="Hide camera" data-keys="Alt Shift H"><svg class="i"><use href="#i-video"/></svg></button>
       <div id="play" class="seg" data-cam role="group" aria-label="Camera layout"></div>
-        <button id="pop" class="btn ghost icon" data-tip="Float controls over other windows" aria-label="Float controls over other windows" hidden><svg class="i"><use href="/icons.svg#external-link"/></svg></button>
+        <button id="pop" class="btn ghost icon" data-tip="Float controls over other windows" aria-label="Float controls over other windows" hidden><svg class="i"><use href="#i-external-link"/></svg></button>
       </div></div>
       <span class="vr"></span>
       <button id="st" class="btn stop" aria-label="Stop recording" data-tip="Stop recording"><i></i>Stop</button>
+      <div id="healthBox" class="glass" role="group" aria-label="Recording health" hidden>
+        <div data-health="storage"><svg class="i"><use href="#i-hard-drive"/></svg><span>Storage<small></small></span><b class="tnum"></b></div>
+        <div data-health="sound"><svg class="i"><use href="#i-volume-2"/></svg><span>Sound<small></small></span><b></b></div>
+        <div data-health="frames"><svg class="i"><use href="#i-gauge"/></svg><span>Frames<small></small></span><b class="tnum"></b></div>
+      </div>
     </div>
-    <div id="storage" class="storage tnum"><svg class="i sm"><use href="/icons.svg#hard-drive"/></svg><span id="freeSpace">Saved on this device</span></div>
+    <div id="storage" class="storage tnum"><svg class="i sm"><use href="#i-hard-drive"/></svg><span id="freeSpace">Saved on this device</span></div>
   </section>
 
   <aside class="inspector setup">
@@ -45,21 +51,21 @@
       <section class="sec">
         <div class="eyebrow">Source</div>
         <div id="mode" class="seg block" role="group" aria-label="Source">
-          <button data-v="tab"><svg class="i"><use href="/icons.svg#app-window"/></svg>Tab</button>
-          <button data-v="screen"><svg class="i"><use href="/icons.svg#monitor"/></svg>Screen</button>
-          <button data-v="area"><svg class="i"><use href="/icons.svg#scan"/></svg>Area</button>
+          <button data-v="tab"><svg class="i"><use href="#i-app-window"/></svg>Tab</button>
+          <button data-v="screen"><svg class="i"><use href="#i-monitor"/></svg>Screen</button>
+          <button data-v="area"><svg class="i"><use href="#i-scan"/></svg>Area</button>
         </div>
         <p class="msg" id="screenNote" hidden>Private information is visible in screen recordings. Choose Tab or Area to hide it.</p>
         <div id="src" class="src">
-          <span class="ico"><img id="fav" alt="" hidden><svg class="i"><use href="/icons.svg#app-window"/></svg></span>
+          <span class="ico"><img id="fav" alt="" hidden><svg class="i"><use href="#i-app-window"/></svg></span>
           <span class="grow"><b id="stitle"></b><small id="ssub"></small></span>
-          <button id="retab" class="btn sm ghost icon" aria-label="Choose another tab" data-tip="Choose another tab" hidden><svg class="i"><use href="/icons.svg#app-window"/></svg></button>
+          <button id="retab" class="btn sm ghost icon" aria-label="Choose another tab" data-tip="Choose another tab" hidden><svg class="i"><use href="#i-app-window"/></svg></button>
           <button id="change" class="btn sm">Change</button>
         </div>
       </section>
 
       <section class="sec dev" id="micSec">
-        <label class="row head"><svg class="i"><use href="/icons.svg#mic"/></svg><span class="grow">Microphone<small id="micSub" hidden></small></span><span class="toggle"><input type="checkbox" id="micOn"><i></i></span></label>
+        <label class="row head"><svg class="i"><use href="#i-mic"/></svg><span class="grow">Microphone<small id="micSub" hidden></small></span><span class="toggle"><input type="checkbox" id="micOn"><i></i></span></label>
         <div class="more">
           <select id="micDev" class="field" aria-label="Microphone"></select>
           <div class="levels">
@@ -67,11 +73,12 @@
             <output id="db" class="tnum">−∞ dB</output>
           </div>
         </div>
+        <p class="hint" id="micTracks"></p>
         <p class="msg" id="micMsg" hidden></p>
       </section>
 
       <section class="sec dev" id="camSec">
-        <label class="row head"><svg class="i"><use href="/icons.svg#video"/></svg><span class="grow">Camera<small id="camSub" hidden></small></span><span class="toggle"><input type="checkbox" id="camOn"><i></i></span></label>
+        <label class="row head"><svg class="i"><use href="#i-video"/></svg><span class="grow">Camera<small id="camSub" hidden></small></span><span class="toggle"><input type="checkbox" id="camOn"><i></i></span></label>
         <div class="more">
           <div class="camdev"><span class="thumb"><video id="ct" muted playsinline></video><span class="spin" hidden></span></span><select id="camDev" class="field" aria-label="Camera"></select></div>
           <div class="lab"><span>Layout</span><div id="size" class="seg sz" role="group" aria-label="Bubble size"><button data-v="s">S</button><button data-v="m">M</button><button data-v="l">L</button></div></div>
@@ -80,8 +87,8 @@
           <div class="lab"><span>Background</span></div>
           <div id="bg" class="seg block" role="group" aria-label="Camera background">
             <button data-v="none">None</button>
-            <button data-v="blur"><svg class="i"><use href="/icons.svg#droplet"/></svg>Blur</button>
-            <button data-v="image"><svg class="i"><use href="/icons.svg#image"/></svg>Image</button>
+            <button data-v="blur"><svg class="i"><use href="#i-droplet"/></svg>Blur</button>
+            <button data-v="image"><svg class="i"><use href="#i-image"/></svg>Image</button>
           </div>
           <div id="walls" class="walls" hidden></div>
         </div>
@@ -89,12 +96,12 @@
       </section>
 
       <section class="sec">
-        <label class="row"><svg class="i"><use href="/icons.svg#volume-2"/></svg><span class="grow" id="sndLab">Tab sound</span><span class="toggle"><input type="checkbox" id="sound"><i></i></span></label>
-        <label class="row" id="capRow" hidden><svg class="i"><use href="/icons.svg#captions"/></svg><span class="grow">Captions<small id="capHint"></small></span><span class="toggle"><input type="checkbox" id="caps"><i></i></span></label>
+        <label class="row"><svg class="i"><use href="#i-volume-2"/></svg><span class="grow" id="sndLab">Tab sound</span><span class="toggle"><input type="checkbox" id="sound"><i></i></span></label>
+        <label class="row" id="capRow" hidden><svg class="i"><use href="#i-captions"/></svg><span class="grow">Captions<small id="capHint"></small></span><span class="toggle"><input type="checkbox" id="caps"><i></i></span></label>
       </section>
 
       <details class="sec adv" id="adv">
-        <summary class="row"><svg class="i"><use href="/icons.svg#sliders-horizontal"/></svg><span class="grow">Advanced</span><svg class="i chev"><use href="/icons.svg#chevron-down"/></svg></summary>
+        <summary class="row"><svg class="i"><use href="#i-sliders-horizontal"/></svg><span class="grow">Advanced</span><svg class="i chev"><use href="#i-chevron-down"/></svg></summary>
         <div class="lab"><span>Quality</span></div>
         <div id="quality" class="seg block" role="group" aria-label="Quality"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="balanced">Balanced</button><button data-v="high">High</button></div>
         <div class="row"><span class="grow">Frame rate</span><select id="fps" class="field" aria-label="Frame rate"></select></div>
@@ -115,10 +122,11 @@
         <p id="healthMsg" role="status"></p>
       </section>
       <section class="sec">
-        <div class="row"><svg class="i"><use href="/icons.svg#gauge"/></svg><span class="grow">Frame rate</span><b id="rate" class="tnum">Measuring…</b></div>
-        <div class="row"><svg class="i"><use href="/icons.svg#hard-drive"/></svg><span class="grow">Saved locally</span><b id="written" class="tnum">Waiting…</b></div>
-        <div class="row" data-channel="mic"><svg class="i"><use href="/icons.svg#mic"/></svg><span class="grow">Microphone</span><b id="liveMic" class="tnum"></b></div>
-        <div class="row" data-channel="cam"><svg class="i"><use href="/icons.svg#video"/></svg><span class="grow">Camera</span><b id="liveCam"></b></div>
+        <div class="row"><svg class="i"><use href="#i-gauge"/></svg><span class="grow">Frame rate</span><b id="rate" class="tnum">Measuring…</b></div>
+        <div class="row"><svg class="i"><use href="#i-hard-drive"/></svg><span class="grow">Saved locally</span><b id="written" class="tnum">Waiting…</b></div>
+        <div class="row"><svg class="i"><use href="#i-timer"/></svg><span class="grow">Room left</span><b id="room" class="tnum">Measuring…</b></div>
+        <div class="row" data-channel="mic"><svg class="i"><use href="#i-mic"/></svg><span class="grow">Microphone</span><b id="liveMic" class="tnum"></b></div>
+        <div class="row" data-channel="cam"><svg class="i"><use href="#i-video"/></svg><span class="grow">Camera</span><b id="liveCam"></b></div>
       </section>
       <section class="sec shortcuts">
         <div class="eyebrow">Shortcuts on the tab</div>

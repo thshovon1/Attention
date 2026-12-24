@@ -47,7 +47,7 @@ code{padding:1px 6px;border-radius:var(--r-xs);background:var(--raise);border:1p
 .ctl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 8px;transition:opacity var(--d-2)}
 .ctl input{grid-column:1/-1;grid-row:2}
 .ctl output{color:var(--mute);font-size:12px}
-.ctl.off{opacity:.5}
+.ctl.off input{opacity:.55}
 .ctl.off input{cursor:default}
 .bgs{display:flex;gap:6px}
 .bgs button{width:36px;height:26px;padding:0;border:0;border-radius:var(--r-sm);overflow:hidden;cursor:pointer;
@@ -65,7 +65,7 @@ code{padding:1px 6px;border-radius:var(--r-xs);background:var(--raise);border:1p
 
 /* Permission log */
 .card>.block:has(#ledger){padding:0 18px}
-#ledger{width:100%;border-collapse:collapse;font-size:12.5px}
+#ledger{width:100%;border-collapse:collapse;font-size:13px}
 #ledger td{padding:9px 8px 9px 0;vertical-align:top}
 #ledger tr+tr td{border-top:1px solid var(--line)}
 #ledger td:first-child{width:120px;color:var(--mute);white-space:nowrap}

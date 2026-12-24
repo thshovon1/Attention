@@ -1,14 +1,15 @@
 // An old screenshot can contain the original page text and raw thumbnail even
 // after its visible content changes. Apply the same policy to every read path.
 const mask = a => !a.hidden && ['blur', 'pixelate', 'redact', 'mask'].includes(a.t);
-export const needsMask = f => !!(f.masked || f.settings?.crop || f.annotations?.some(mask));
+const removed = f => Array.isArray(f.privacy?.regions) ? f.privacy.regions : [];
+export const needsMask = f => !!(f.masked || f.settings?.crop || f.annotations?.some(mask) || removed(f).length);
 
 export function safeLines(f) {
   if (!Array.isArray(f.text)) return [];
   const crop = f.settings?.crop;
   const covers = (f.annotations || []).filter(mask).map(({x1,y1,x2,y2}) => [
     Math.min(x1,x2), Math.min(y1,y2), Math.max(x1,x2), Math.max(y1,y2)
-  ]);
+  ]).concat(removed(f).map(r => [Math.min(r.x,r.x+r.w), Math.min(r.y,r.y+r.h), Math.max(r.x,r.x+r.w), Math.max(r.y,r.y+r.h)]));
   if (!crop && !covers.length) return f.masked ? [] : f.text;
   if (covers.some(c => !c.every(Number.isFinite))) return [];
   if (crop && ![crop.x,crop.y,crop.w,crop.h].every(Number.isFinite)) return [];

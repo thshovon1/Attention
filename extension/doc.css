@@ -35,7 +35,7 @@ main>section>header p{margin-top:4px;color:var(--mute);max-width:62ch}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;overflow:hidden}
 .tile{outline:1px solid var(--line);display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-content:start;padding:18px 20px;background:var(--panel)}
 .tile>.i{grid-row:span 2;width:32px;height:32px;padding:7px;border-radius:var(--r);background:var(--raise);color:var(--soft);box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--edge)}
-.tile b{font-weight:560}.tile p{margin:0;color:var(--mute);font-size:12.5px;line-height:1.5}
+.tile b{font-weight:560}.tile p{margin:0;color:var(--mute);font-size:12px;line-height:1.5}
 .tile.lead{grid-column:1/-1;background:var(--glass-sheen),var(--panel)}.tile.lead>.i{color:var(--acc-text);background:var(--acc-lo);box-shadow:inset 0 0 0 1px var(--acc-line)}
 .release{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 ::highlight(find){background-color:var(--acc-lo);color:var(--acc-text)}

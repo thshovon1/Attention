@@ -2,6 +2,7 @@
 // shrink at the bottom). Differences smaller than `tol` per colour channel are ignored (anti-aliasing, compression), and a 16 px cell
 // only counts as changed when several of its pixels changed. Nearby changed cells are grouped into regions.
 // Returns { regions: [{ x, y, w, h }] in `after` pixels, grown: true when `after` is taller than `before` (that part is all new) }.
+import { paint, complete } from './tile-image.js';
 export async function findChanges(before, after, { tol = 40, cell = 16, minPx = 6, join = 2, cancelled } = {}) {
   const W = after.width, k = W / before.width, H = Math.min(after.height, Math.floor(before.height * k));
   const cols = Math.ceil(W / cell), rows = Math.ceil(after.height / cell), grid = new Uint8Array(cols * rows);
@@ -11,8 +12,8 @@ export async function findChanges(before, after, { tol = 40, cell = 16, minPx = 
   for (let y0 = 0; y0 < H; y0 += STRIP) {
     if (cancelled?.()) return { regions: [], grown: false };
     const h = Math.min(STRIP, H - y0), crow = Math.ceil(h / cell), counts = new Uint16Array(cols * crow);
-    ga.clearRect(0, 0, W, STRIP); ga.drawImage(after, 0, y0, W, h, 0, 0, W, h);
-    gb.clearRect(0, 0, W, STRIP); gb.drawImage(before, 0, y0 / k, before.width, h / k, 0, 0, W, h);
+    await complete([after, before], () => { ga.clearRect(0, 0, W, STRIP); paint(ga, after, 0, y0, W, h, 0, 0, W, h);
+      gb.clearRect(0, 0, W, STRIP); paint(gb, before, 0, y0 / k, before.width, h / k, 0, 0, W, h); });
     const A = ga.getImageData(0, 0, W, h).data, B = gb.getImageData(0, 0, W, h).data;
     for (let y = 0; y < h; y++) {
       const rowCell = ((y / cell) | 0) * cols;

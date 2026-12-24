@@ -1,4 +1,4 @@
-import { h, icon, dialog, toast } from './ui.js';
+import { h, icon, dialog, toast, unsaved, settled } from './ui.js';
 import { signatures, resolveKit, makeKit, blankBrand } from './kit-model.js';
 import { WALL } from './wallpapers.js';
 export { paintBrand } from './kit-model.js';
@@ -14,6 +14,7 @@ function refresh(list) {
 }
 const initial = chrome.storage.local.get(KEY).then(o => refresh(o[KEY])).catch(()=>{});
 chrome.storage.onChanged.addListener((c,a)=>{if(a==='local' && c[KEY]) refresh(c[KEY].newValue);});
+const NOKIT='Couldn’t save this kit. Check available storage.';
 async function modify(fn) {
   try {
     const update = async () => {
@@ -21,8 +22,8 @@ async function modify(fn) {
       await chrome.storage.local.set({[KEY]:next}); refresh(next);
     };
     if(navigator.locks) await navigator.locks.request(KEY,update); else await update();
-    return true;
-  } catch { toast('Couldn’t save this kit. Check available storage.',{tone:'err'}); return false; }
+    settled(NOKIT); return true;
+  } catch { unsaved(NOKIT,()=>modify(fn)); return false; }
 }
 
 const field = (name, control) => h('label',{},h('span',{},name), control);

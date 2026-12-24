@@ -2,9 +2,9 @@ import { safeLines, needsMask } from './library-privacy.js';
 // Text panel: the text that was on the page when it was captured (DESIGN.md contract `text`), one line per entry. Click a line to copy
 // it, or drag over the picture to select lines and copy them with Ctrl/⌘ C. Imported pictures can have their text read by on-device AI.
 import { h, icon, toast, MOD } from './ui.js';
-import { DB } from './db.js';
+
 import { aiState, readText } from './ai.js';
-import { S, toImg, buildPanel, drawSoon, head, sec, copyText } from './studio.js';
+import { S, store, toImg, buildPanel, drawSoon, head, sec, copyText } from './studio.js';
 
 let picked = new Set(), drag = null, canRead = null;
 const lines = () => safeLines(S.cur);
@@ -37,7 +37,7 @@ async function read() {
   const out = await readText(f.src); busy();
   if (!out?.trim()) { toast('No text found in this picture'); return; }
   f.text = out.split('\n').map(s => s.trim()).filter(Boolean).map(s => ({ s, x: 0, y: 0, w: 0, h: 0 })); // no positions: listed, not selectable
-  await DB.put(f); buildPanel(); toast(`Read ${f.text.length} lines`, { tone: 'ok' });
+  await store(f); buildPanel(); toast(`Read ${f.text.length} lines`, { tone: 'ok' });
 }
 
 export function panel() {

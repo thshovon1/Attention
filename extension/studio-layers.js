@@ -80,6 +80,8 @@ function group(list) {
     glyph('unfold-vertical','Ungroup',()=>change(()=>splitGroup(list)))
   ),[...list].reverse().map(row));
 }
+// The same rows for the navigator, without the fields for making groups.
+export const list = () => S.cur?.annotations.length ? [h('div', { class: 'layers', role: 'listbox', 'aria-label': 'Layers' }, blocks(S.cur.annotations).reverse().map(group))] : [h('p', { class: 'hint nav-hint' }, 'Nothing drawn yet. Pick a tool above the picture.')];
 export function panel() {
   if(shot!==S.cur.id){picks.clear();shot=S.cur.id;}
   const marks=S.cur.annotations;

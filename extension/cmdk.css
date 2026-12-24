@@ -32,7 +32,7 @@ body:has(> .cmdk[open]){overflow:hidden}
 .cmdk-t mark{background:none;color:var(--acc-text);font-weight:640}
 .cmdk-tag{font-size:12px;color:var(--mute);white-space:nowrap}
 .cmdk-keys{display:flex;gap:3px}
-.cmdk-empty{display:grid;gap:4px;padding:36px 16px;text-align:center}.cmdk-empty b{font-weight:550}.cmdk-empty small{color:var(--mute);font-size:12.5px}
+.cmdk-empty{display:grid;gap:4px;padding:36px 16px;text-align:center}.cmdk-empty b{font-weight:550}.cmdk-empty small{color:var(--mute);font-size:12px}
 
 .cmdk-foot{flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 12px 0 14px;border-top:1px solid var(--line);color:var(--mute);font-size:12px}
 .cmdk-foot img{width:16px;height:16px;border-radius:4px;box-shadow:0 0 0 1px var(--line-hi)}.cmdk-foot b{font-weight:550;color:var(--soft)}

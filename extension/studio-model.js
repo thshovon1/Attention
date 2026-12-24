@@ -29,7 +29,7 @@ export function suggestions(st, img, palette, dpr=1) {
   const frame = w/h<.7 && w/h>.4 ? 'phone' : w/h>1.05 ? 'browser-'+(dark?'dark':'light') : 'window-'+(dark?'dark':'light');
   const make = (name, mockup, bg, k, shade) => {
     const p=Math.max(6,Math.round(pad*k));
-    return {name,accent:hex(rgb),settings:{...st,pad:Array(4).fill(p),link:true,mockup,
+    return {name,accent:hex(rgb),settings:{...st,art:undefined,pad:Array(4).fill(p),link:true,mockup,
       bg:{...st.bg,...bg},radius:clamp(Math.round(p/dpr*.21),3,24),size:100,bdRadius:0,border:0,
       shadow:clamp(Math.round(p*shade/dpr),4,90),shadowKind:'soft',shadowColor:tint(rgb,0,.78)}};
   };
@@ -68,7 +68,9 @@ export function outputFormats(saved={}) {
   return formatSpecs.map(([name,w,h])=>{
     const f=saved?.[name]||{}, custom=name==='Custom';
     return {name,w:custom?val(f.w,32,8192,w):w,h:custom?val(f.h,32,8192,h):h,
-      z:val(f.z,100,400,100), x:val(f.x,0,100,50), y:val(f.y,0,100,50)};
+      z:val(f.z,100,400,100), x:val(f.x,0,100,50), y:val(f.y,0,100,50),
+      // An arrangement and what this format has of its own. Without a layout the styled picture is framed as before.
+      ...Object.fromEntries(['layout','divide','zoom','px','py','title','caption','subject'].filter(k=>f[k]!=null).map(k=>[k,f[k]]))};
   });
 }
 // Padding extends the current canvas to fill each output, without stretching

@@ -70,17 +70,21 @@ export function pngStrip(width, rows, read) {
   return buf;
 }
 
-export async function tiledPng(width, height, paint) {
+// `ready` may wait for whatever a strip needs. It calls its argument, which paints that strip, and resolves when it is complete.
+export async function tiledPng(width, height, paint, ready = async run => run()) {
   const rows = pngRows(width);
   const c = new OffscreenCanvas(1, 1), ctx = c.getContext('2d', { willReadFrequently: true });
   const png = pngWriter(width, height);
   try {
     for (let y = 0; y < height; y += rows) {
       const h = Math.min(rows, height - y);
-      await png.write(pngStrip(width, h, (x, w) => {
-        paint(c, x, y, w, h);
-        return ctx.getImageData(0, 0, w, h).data;
-      }));
+      const parts = [];
+      for (let x = 0; x < width; x += 4096) {
+        const w = Math.min(4096, width - x);
+        await ready(() => paint(c, x, y, w, h));
+        parts.push(ctx.getImageData(0, 0, w, h).data);
+      }
+      await png.write(pngStrip(width, h, x => parts[x / 4096]));
     }
     return await png.finish();
   } catch (e) {

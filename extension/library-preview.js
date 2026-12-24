@@ -1,14 +1,15 @@
 import { lineMatches } from './library-privacy.js';
+import { openImage } from './tile-image.js';
 
 // Decode a single masked thumbnail at a time. Never fall back to displaying
 // the raw image or its old thumbnail on a crop, blur or pixelation failure.
 export async function protectedThumb(f, LOOK) {
-  const image=await createImageBitmap(f.src);
+  const image=await openImage(f);
   try {
     const frame={...f,settings:LOOK.norm(f.settings)};
     const {W,H}=LOOK.size(frame,image), s=Math.min(1,340/W);
     const c=new OffscreenCanvas(1,1);
-    LOOK.render(frame,c,image,null,{view:{s,ox:0,oy:0,w:Math.ceil(W*s),h:Math.min(300,Math.ceil(H*s))}});
+    await LOOK.rendered(frame,c,image,null,{view:{s,ox:0,oy:0,w:Math.ceil(W*s),h:Math.min(300,Math.ceil(H*s))}});
     return await c.convertToBlob();
   } finally {image.close?.();}
 }

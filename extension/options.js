@@ -1,4 +1,4 @@
-import { $, $$, h, keys, dialog, toast, press } from './ui.js';
+import { $, $$, h, keys, dialog, toast, press, keep } from './ui.js';
 import { ACCENTS, getUI, setUI } from './theme.js';
 import { initPalette } from './palette.js';
 import { DB, RecStore, makeName } from './db.js';
@@ -11,7 +11,7 @@ initPalette({ trigger: '#end' });
 // Every control saves at once; a quiet "Saved" in the top bar confirms it.
 let savedT = 0;
 const saved = () => { const s = $('#saved'); s.classList.add('on'); clearTimeout(savedT); savedT = setTimeout(() => s.classList.remove('on'), 1400); };
-const put = o => chrome.storage.local.set(o).then(saved);
+const LOST = 'Couldn’t save this setting.', put = o => keep(LOST, () => chrome.storage.local.set(o)).then(ok => ok && saved());
 const fill = r => r.style.setProperty('--p', (r.value - r.min) / (r.max - r.min) * 100 + '%'); // ui.js only follows input events
 
 /* ---------- contents: the section in view is marked ---------- */
@@ -24,10 +24,7 @@ const spy = new IntersectionObserver(es => {
 $$('main>section').forEach(s => spy.observe(s));
 
 /* ---------- appearance ---------- */
-const choose = patch => setUI(patch).then(saved).catch(async () => {
-  toast('Couldn’t save appearance. Try again.', {tone:'err'});
-  paintUI(await getUI());
-});
+const choose = async patch => { if (await keep('Couldn’t save appearance.', async () => { await setUI(patch); paintUI(await getUI()); saved(); })) return; paintUI(await getUI()); };
 $('#accents').append(...ACCENTS.map(a => h('button', { type: 'button', style: `--ah:${a.h};--ac:${a.c}`, dataset: { h: a.h }, 'aria-label': a.name, onclick: () => choose({ accent: a.h }) },
   h('i'), h('span', {}, a.name))));
 $$('#theme button').forEach(b => b.onclick = () => choose({ theme: b.dataset.v }));

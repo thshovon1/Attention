@@ -2,8 +2,8 @@
 // preceding t, then emits the sample covering t. Fall back to sequential decoding
 // on a bad index, a late first frame or a decoder rejecting a range request.
 export function sampleReader(M, track) {
-  let it = null, current = null, next = null, last = -Infinity, seekable = true;
-  const take = async () => { const r = await it.next(); return r.done ? null : r.value; };
+  let it = null, current = null, next = null, last = -Infinity, seekable = true, count = 0;
+  const take = async () => { const r = await it.next(); if (r.done) return null; count++; return r.value; };
   async function close() {
     current?.close(); next?.close(); current = next = null;
     if (it) await it.return().catch(() => { });
@@ -32,7 +32,7 @@ export function sampleReader(M, track) {
     }
     return current;
   }
-  return { at, close };
+  return { at, close, get count() { return count; } }; // count: how many pictures were decoded
 }
 export async function* framesAt(M, vt, times) {
   const reader = sampleReader(M, vt);

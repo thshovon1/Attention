@@ -5,15 +5,15 @@ import { resolveKit } from './kit-model.js';
 import { swatch, suggestions } from './studio-model.js';
 import { needsMask } from './library-privacy.js';
 import { kitPicker } from './kits.js';
-import { DB } from './db.js';
 import { LOOK } from './look.js';
+import { collections } from './studio-art.js';
 import { WALL } from './wallpapers.js';
-import { S, openFormats, strip, hydrate, ensure, commit, buildPanel, draw, drawSoon, change, head, sec, slider, seg, tog, colour } from './studio.js';
+import { S, P, everyShot, shotCount, store, openFormats, strip, hydrate, ensure, commit, buildPanel, draw, drawSoon, change, head, sec, slider, seg, tog, colour } from './studio.js';
 
 // The look of a screenshot: everything in its settings that is not about this one picture (its crop and window title).
-const LOOK_KEYS = ['pad', 'link', 'ratio', 'size', 'radius', 'bdRadius', 'shadow', 'shadowKind', 'shadowColor', 'border', 'borderColor', 'mockup', 'bg', 'brand'];
+const LOOK_KEYS = ['pad', 'link', 'ratio', 'size', 'radius', 'bdRadius', 'shadow', 'shadowKind', 'shadowColor', 'border', 'borderColor', 'mockup', 'bg', 'brand', 'art'];
 const lookOf = st => strip(Object.fromEntries(LOOK_KEYS.map(k => [k, st[k]])));
-const withLook = (look, st) => ({ ...LOOK.norm(strip(look)), crop: st.crop, mockTitle: st.mockTitle });
+const withLook = (look, st) => ({ ...LOOK.norm(strip(look)), crop: st.crop, mockTitle: st.mockTitle, ...st.lock && { lock: st.lock } });
 chrome.storage.local.get('capStyle').then(o => { S.capStyle = o.capStyle || null; });
 
 export function applyPreset(id) {
@@ -29,13 +29,13 @@ export async function saveCapStyle() {
 }
 export function applyCapStyle() { if (S.cur && S.capStyle) change(() => { S.cur.settings = withLook(S.capStyle, S.cur.settings); }); }
 async function applyAll() {
-  const original = S.cur, look = lookOf(original.settings), files = [...S.frames];
+  await everyShot(); const original = S.cur, look = lookOf(original.settings), files = [...S.frames];
   try {
     for (const f of files) if (f !== original) {
       await hydrate(f); if (!S.frames.includes(f)) continue;
       f.settings = withLook(look, LOOK.norm(f.settings)); f.bgImg = original.bgImg;
       S.bgi[f.id]?.close(); delete S.bgi[f.id];
-      await DB.put(f);
+      await store(f);
     }
     if (S.cur !== original && S.cur) { await ensure(S.cur); buildPanel(); draw(); }
     toast(`Applied to all ${files.length} screenshots`, { tone: 'ok' });
@@ -47,7 +47,7 @@ async function applyAll() {
 const previews = new Map();
 function preview(id, settings) {
   const f = S.cur, img = S.bmp[f.id], st = f.settings;
-  const masked=needsMask(f), key = `${f.id}:${f.updated || 0}|${id}|${JSON.stringify(st.crop)}|${masked?JSON.stringify(strip(f.annotations)):''}|`;
+  const masked=needsMask(f), key = `${f.id}:${f.updated || 0}|${id}|${JSON.stringify(st.crop)}|${masked?JSON.stringify([strip(f.annotations), f.privacy]):''}|`;
   let c = previews.get(key);
   if (!c) {
     c = h('canvas'); previews.set(key, c); if (previews.size > 40) previews.delete(previews.keys().next().value);
@@ -75,7 +75,7 @@ function smartStyles(){
     icon('text-cursor-input','i sm'),f.annotations.some(a=>a.presentationTitle)?'Edit title layout':'Add a title');
   const launch=h('button',{class:'btn block',onclick:openFormats},icon('layout-grid','i sm'),'Formats and framing');
   const style=h('button',{class:'btn block project-look',hidden:true},icon('folder-open','i sm'),'Use project style');
-  import('./project-data.js').then(m=>m.getProjectStyle(f.id)).then(p=>{
+  import('./project-data.js').then(m=>m.getProjectStyle(f.id, P?.ctx)).then(p=>{
     if(!p || !style.isConnected || f!==S.cur) return;
     style.hidden=false; style.dataset.tip=p.name;
     style.onclick=()=>change(()=>{
@@ -88,7 +88,7 @@ function smartStyles(){
     if(!cards.isConnected || S.cur!==f || !img?.width) return;
     const sample=h('canvas',{width:60,height:48}), g=sample.getContext('2d',{willReadFrequently:true});
     const crop=settings.crop||{x:0,y:0,w:img.width,h:img.height};
-    g.drawImage(img,crop.x,crop.y,crop.w,crop.h,0,0,sample.width,sample.height);
+    LOOK.paint(g,LOOK.redacted(img,f.privacy?.regions),crop.x,crop.y,crop.w,crop.h,0,0,sample.width,sample.height);
     const palette=swatch(g.getImageData(0,0,sample.width,sample.height).data);
     const options=suggestions(settings,img,palette,f.dpr);
     const dot=h('i',{style:'background:'+options[0].accent, title:'Sampled accent '+options[0].accent});
@@ -127,7 +127,7 @@ function chooseImage() {
   fi.click();
 }
 function backdrop() {
-  const b = S.cur.settings.bg, kind = { none: 'none', wall: 'wall', blur: 'wall', solid: 'colour', gradient: 'colour', image: 'image' }[b.type];
+  const b = S.cur.settings.bg, kind = { none: 'none', wall: 'wall', blur: 'wall', solid: 'colour', gradient: 'colour', image: 'image', art: 'art' }[b.type];
   const n = [seg([['none', 'None'], ['wall', 'Wallpaper'], ['colour', 'Colour'], ['image', 'Image']], () => kind, v => {
     if (v === 'image' && !S.cur.bgImg) return chooseImage();
     b.type = { none: 'none', wall: 'wall', colour: 'gradient', image: 'image' }[v]; roomFor(S.cur.settings);
@@ -154,17 +154,18 @@ const POS = [['tl', 'Top left'], ['tr', 'Top right'], ['bl', 'Bottom left'], ['b
 // A section led by its main slider: the name and value on one line, as a heading.
 const lead = (label, get, set, min, max) => slider(label, get, set, min, max, 'px', 1, 'top');
 export function panel() {
+  const own = () => { if (st.art) st.lock = { ...st.lock, spacing: true }; }; // spacing set by hand stays
   const st = S.cur.settings, frame = st.mockup.replace(/-(light|dark)$/, ''), bar = frame === 'browser' || frame === 'window', br = st.brand;
   return [
     head('Style', 'Background and finish for the export'),
-    smartStyles(),
+    ...collections(), smartStyles(),
     sec('Looks', looks()),
     kitPicker({ get: () => S.cur.settings, apply: s => change(() => { S.cur.settings = withLook(s, S.cur.settings); }) }),
     sec('Canvas', seg([['auto', 'Auto'], ['16:9', '16:9'], ['4:3', '4:3'], ['1:1', '1:1'], ['9:16', '9:16'], ['4:5', '4:5'], ['3:2','3:2'], ['3:4','3:4']], () => st.ratio, v => { st.ratio = v; },'shape-grid'),
       slider('Picture size', () => st.size, v => { st.size = v; }, 30, 130, '%')),
     backdrop(),
-    sec('', st.link ? lead('Padding', () => st.pad[0], v => { st.pad = [v, v, v, v]; }, 0, 300)
-      : [h('span', { class: 'eyebrow' }, 'Padding'), ['Top', 'Right', 'Bottom', 'Left'].map((l, i) => slider(l, () => st.pad[i], v => { st.pad[i] = v; }, 0, 300))],
+    sec('', st.link ? lead('Padding', () => st.pad[0], v => { st.pad = [v, v, v, v]; own(); }, 0, 300)
+      : [h('span', { class: 'eyebrow' }, 'Padding'), ['Top', 'Right', 'Bottom', 'Left'].map((l, i) => slider(l, () => st.pad[i], v => { st.pad[i] = v; own(); }, 0, 300))],
     tog('Same on every side', () => st.link, v => { st.link = v; if (v) st.pad = Array(4).fill(st.pad[0]); })),
     sec('', lead('Corners', () => st.radius, v => { st.radius = v; }, 0, 60), slider('Backdrop corners', () => st.bdRadius, v => { st.bdRadius = v; }, 0, 120)),
     sec('', lead('Shadow', () => st.shadow, v => { st.shadow = v; }, 0, 160),
@@ -177,7 +178,7 @@ export function panel() {
     sec('Watermark', h('input', { class: 'field', value: br.text, placeholder: 'yoursite.com', 'aria-label': 'Watermark text', oninput: e => { br.text = e.target.value; drawSoon(); }, onchange: () => change(() => { }) }),
       br.text && [h('select', { class: 'field', 'aria-label': 'Watermark position', onchange: e => change(() => { br.pos = e.target.value; }) }, POS.map(([v, l]) => h('option', { value: v, selected: br.pos === v }, l))),
         slider('Opacity', () => br.opacity, v => { br.opacity = v; }, 10, 100, '%'), slider('Size', () => br.size, v => { br.size = v; }, 40, 300, '%')]),
-    S.frames.length > 1 && sec('', h('button', { class: 'btn block', onclick: applyAll }, icon('copy', 'i sm'), `Apply to all ${S.frames.length} screenshots`)),
+    shotCount() > 1 && sec('', h('button', { class: 'btn block', onclick: applyAll }, icon('copy', 'i sm'), `Apply to all ${shotCount()} screenshots`)),
     h('footer', { class: 'foot' }, h('button', { class: 'btn ghost sm', onclick: () => applyPreset('plain') }, icon('rotate-ccw', 'i sm'), 'Reset'),
       h('div', { class: 'split' }, h('button', { class: 'btn sm', dataset: { act: 'capstyle-save', tip: 'New captures start with this look' }, onclick: saveCapStyle }, 'Use as my capture style'),
         h('button', { class: 'btn sm icon', 'aria-label': 'More', 'aria-haspopup': 'menu', dataset: { act: 'capstyle-more' }, onclick: e => menu(e.currentTarget,

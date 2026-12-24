@@ -2,7 +2,7 @@
 import { strict as assert } from 'node:assert';
 import { imagePool } from '../extension/studio-cache.js';
 import { bounds, arrange, snap } from '../extension/studio-board-geometry.js';
-import { distances } from '../extension/studio-guides.js';
+import { distances, paintDistances } from '../extension/studio-guides.js';
 import { findChanges } from '../extension/diff.js';
 import { LOOK } from '../extension/look.js';
 
@@ -17,6 +17,9 @@ arrange(items,'column',10);
 assert.equal(items[3].y,300);
 const page = bounds([{x:-10,y:-30,w:44000,h:25000}]);
 assert.ok(page.width <= 16000 && page.width * page.height <= 40010000 && page.scale < 1);
+// 4.0 read its loop variable before it had a value here, so dragging a mark stopped the drawing half way in every frame.
+{ const said = [], calls = []; const ctx = new Proxy({ measureText: t => ({ width: t.length * 6 }), fillText: t => said.push(t) }, { get: (o, k) => o[k] ?? ((...a) => calls.push(k)), set: () => true });
+  paintDistances(ctx, { _cb: [50, 50, 100, 90] }, [{ _cb: [160, 55, 200, 80] }], { ix: 0, iy: 0, iw: 400, ih: 300, k: 1 }, 1, 'blue', 'white'); assert.deepEqual(said.sort(), ['210', '50', '50', '60']); assert.equal(calls.filter(c => c === 'save').length, calls.filter(c => c === 'restore').length); }
 const chart = distances([50,50,100,90],[[0,50,25,70],[0,55,42,68],[50,15,100,35],[70,95,90,110],[190,54,199,84]]);
 assert.deepEqual(chart.map(d => d.len),[8,90,15,5]);
 const test = {w:1440,h:24000,settings:LOOK.norm({radius:12})};

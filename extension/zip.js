@@ -76,3 +76,11 @@ export async function saveZip(entries, name, options = {}) {
   options.signal?.throwIfAborted();
   return saveBlob(blob, name);
 }
+
+// Lists what is inside one of our own archives (stored, not compressed), for checking the finished file.
+export async function zipEntries(blob) {
+  const tail = new Uint8Array(await blob.slice(Math.max(0, blob.size - 65557)).arrayBuffer()); let e = tail.length - 22; while (e >= 0 && !(tail[e] === 80 && tail[e + 1] === 75 && tail[e + 2] === 5 && tail[e + 3] === 6)) e--; if (e < 0) throw new Error('This archive could not be read.');
+  const v = new DataView(tail.buffer), n = v.getUint16(e + 10, true), size = v.getUint32(e + 12, true), at = v.getUint32(e + 16, true), dir = new DataView(await blob.slice(at, at + size).arrayBuffer()), dec = new TextDecoder(), out = []; let p = 0;
+  for (let i = 0; i < n && p + 46 <= size; i++) { if (dir.getUint32(p, true) !== 0x02014b50) throw new Error('This archive is damaged.'); const method = dir.getUint16(p + 10, true), packed = dir.getUint32(p + 20, true), nl = dir.getUint16(p + 28, true), xl = dir.getUint16(p + 30, true), cl = dir.getUint16(p + 32, true), off = dir.getUint32(p + 42, true), name = dec.decode(new Uint8Array(dir.buffer, p + 46, nl)); const lh = new DataView(await blob.slice(off, off + 30).arrayBuffer()), start = off + 30 + lh.getUint16(26, true) + lh.getUint16(28, true); if (method) throw new Error('This archive uses compression that can’t be previewed.'); out.push({ name, blob: blob.slice(start, start + packed) }); p += 46 + nl + xl + cl; }
+  return out;
+}

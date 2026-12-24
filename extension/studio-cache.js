@@ -1,8 +1,9 @@
+import { openImage } from './tile-image.js';
 // Decoded image budget. A foreground operation may have more pixels than the budget.
 // Keep those images alive until its last consumer finishes, then close the oldest first.
-export function imagePool(S, budget = 36e6) {
+export function imagePool(S, budget = 36e6, arrived = () => {}) {
   const lru = new Map(), pins = new Map(), jobs = new Map();
-  const pixels = b => b ? b.width * b.height : 0;
+  const pixels = b => b ? b.cost ?? b.width * b.height : 0;
   function release(id) {
     for (const cache of [S.bmp, S.bgi]) { cache[id]?.close?.(); delete cache[id]; }
     lru.delete(id);
@@ -19,7 +20,7 @@ export function imagePool(S, budget = 36e6) {
   async function load(f) {
     const id = f.id;
     if (!jobs.has(id)) jobs.set(id, (async () => {
-      if (!S.bmp[id]) S.bmp[id] = await createImageBitmap(f.src);
+      if (!S.bmp[id]) { const img = S.bmp[id] = await openImage(f); img.listeners?.add(() => arrived(id)); }
       if (f.bgImg && !S.bgi[id]) S.bgi[id] = await createImageBitmap(await (await fetch(f.bgImg)).blob()).catch(() => null);
     })().finally(() => jobs.delete(id)));
     await jobs.get(id); prune(id);

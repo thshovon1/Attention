@@ -1,6 +1,8 @@
 (() => {
   if (window.__srTools) return;
   const T = window.__srTools = { color: '#ff453a', size: 1, speed: 'off', privacy: false, log: false, hue: 238 };
+  // A capture card that is still on the page steps aside, so it isn't recorded.
+  const cards = window.__attnStack?.host; if (cards) cards.style.visibility = 'hidden';
   const SIZES = [2, 4, 7, 11, 16], SPEED = { slow: 70, medium: 160, fast: 340 }, HOLD = 2400, FADE = 600;
   let cv, ctx, strokes = [], armed = null, cur = null, raf = 0, dpr = 1, scrolling = false, scroller = null, last = 0, acc = 0, stuck = 0;
   const send = m => { try { chrome.runtime.sendMessage(m).catch(() => { }); } catch { } };
@@ -261,6 +263,7 @@
   function destroy() {
     stopScroll(); disarm(); endPick(); P.destroy(); removeEventListener('keydown', onKey, true); removeEventListener('resize', onResize);
     host.remove(); cv = null; strokes = []; T.log = false;
+    if (cards) cards.style.visibility = '';
     try { chrome.runtime.onMessage.removeListener(onMsg); } catch { }
     if (window.__srTools === T) delete window.__srTools;
   }

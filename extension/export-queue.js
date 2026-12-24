@@ -2,10 +2,16 @@
 // media is handed off as immutable Blob references and never base64-encoded for IPC.
 import { $, h, icon, toast } from './ui.js';
 import { saveUrl } from './save.js';
-import { saveExportJob, readExportJob, forgetExportJob, restoreExport, claimExport } from './export-journal.js';
+import { saveExportJob, readExportJob, forgetExportJob, restoreExport, claimExport, jobSource } from './export-journal.js';
+import { forgetParts, setState } from './export-parts.js';
+import { renderSet, timingOf, together } from './export-set.js';
 import { verifyExport } from './export-verify.js';
+import { openQuestions } from './privacy.js';
 
-const names = { mp4:'MP4', webm:'WebM', gif:'GIF', vertical:'Vertical', html:'Interactive page', guide:'Guide', png:'PNG', captions:'Captions' };
+const names = { mp4:'MP4', webm:'WebM', gif:'GIF', vertical:'Vertical', html:'Interactive page', guide:'Guide', png:'PNG', captions:'Captions', web:'Interactive walkthrough', shots:'Screenshots', cover:'Cover' };
+// These are drawn by export-set.js, several at a time where they share cuts and media.
+const VIDEOS = new Set(['mp4', 'webm', 'vertical']);
+const viewOf = j => j.kind === 'vertical' ? 'v' : j.options.view || 'o', sizeOf = j => j.kind === 'vertical' ? 1920 : j.options.size;
 const bytes = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const channel = key => new BroadcastChannel('attention-export-' + key);
 let client = null;
@@ -19,12 +25,14 @@ function editorQueue(E) {
     if (tabId) await chrome.tabs.update(tabId, { active:true }).catch(() => {});
   }}, icon('list-ordered','i sm'), 'Queue');
   const cancel = h('button', { class:'btn sm', onclick:() => {
-    const j = [...waiting.values()].find(x => !x.cancelled);
-    if (!j || j.saving) return;
-    j.cancelled = true;
-    if (ready) link.postMessage({ type:'cancel', uid:j.uid });
-    else { j.resolve(); waiting.delete(j.uid); }
-    toast('Export cancelled');
+    const open = [...waiting.values()].filter(x => !x.cancelled), going = open.filter(x => x.p > 0 && !x.saving), list = going.length > 1 ? going : open.slice(0, 1).filter(x => !x.saving);
+    if (!list.length) return;
+    for (const j of list) {
+      j.cancelled = true;
+      if (ready) link.postMessage({ type:'cancel', uid:j.uid });
+      else { j.resolve(); waiting.delete(j.uid); }
+    }
+    toast(list.length > 1 ? list.length + ' exports cancelled' : 'Export cancelled');
     paint();
     if (!waiting.size) stop();
   }}, 'Cancel');
@@ -32,18 +40,20 @@ function editorQueue(E) {
   // Captions and tracking use this HUD for foreground tasks. Give it back immediately.
   function paint() {
     if (E.S.busy || closed) return;
-    const jobs = [...waiting.values()].filter(x => !x.cancelled), j = jobs[0];
+    const jobs = [...waiting.values()].filter(x => !x.cancelled), j = jobs[0], busy = jobs.filter(x => x.p > 0);
     if (!j) {
       if (row.isConnected) { hud.hidden = true; row.remove(); }
       return;
     }
     if (!row.isConnected) hud.replaceChildren(row);
     if (hud.hidden) hud.hidden = false;
-    title.textContent = names[j.kind];
-    if (j.p > 0) bar.value = j.p; else bar.removeAttribute('value');
-    cancel.disabled = !!j.saving;
-    const left = j.p > .03 && j.started ? Math.ceil((Date.now() - j.started) / 1000 * (1 - j.p) / j.p) : null;
-    status.textContent = j.saving ? 'Saving…' : j.checking ? 'Checking file…' : j.p ? Math.round(j.p * 100) + '%' +
+    // Outputs made together show as one: how far they are on average.
+    const many = busy.length > 1, p = many ? busy.reduce((n, x) => n + x.p, 0) / busy.length : j.p;
+    title.textContent = many ? busy.length + ' videos' : j.label || names[j.kind];
+    if (p > 0) bar.value = p; else bar.removeAttribute('value');
+    cancel.disabled = !!j.saving; cancel.textContent = many ? 'Cancel all' : 'Cancel';
+    const left = p > .03 && j.started ? Math.ceil((Date.now() - j.started) / 1000 * (1 - p) / p) : null;
+    status.textContent = j.saving && !many ? 'Saving…' : j.checking && !many ? 'Checking file…' : p ? Math.round(p * 100) + '%' +
       (left ? ' · ' + (left >= 60 ? Math.ceil(left / 60) + ' min' : left + ' s') : '') : 'Queued';
     more.lastChild.textContent = jobs.length > 1 ? 'Queue (' + jobs.length + ')' : 'Queue';
   }
@@ -62,9 +72,11 @@ function editorQueue(E) {
     for (const j of waiting.values()) if (message && !j.cancelled) j.reject(new Error(message)); else j.resolve();
     waiting.clear(); client = null;
   }
-  function send(j) {
-    try { link.postMessage(j.payload); j.payload = null; }
-    catch (e) { waiting.delete(j.uid); j.reject(e); }
+  // A set goes over in one message, so its outputs share one copy of the recording and are admitted together.
+  function send(list) {
+    const own = list.filter(j => j.payload); if (!own.length) return;
+    try { link.postMessage({ type:'jobs', jobs:own.map(j => j.payload) }); for (const j of own) j.payload = null; }
+    catch (e) { for (const j of own) { waiting.delete(j.uid); j.reject(e); } }
   }
   link.onmessageerror = () => stop('The export tab could not return its result.');
   link.onmessage = ({ data }) => {
@@ -72,7 +84,7 @@ function editorQueue(E) {
     if (data.type === 'ready') {
       if (ready) return;
       clearTimeout(bootTimer); ready = true;
-      for (const job of waiting.values()) send(job);
+      send([...waiting.values()]);
     } else {
       const j = waiting.get(data.uid);
       if (!j) return;
@@ -81,15 +93,15 @@ function editorQueue(E) {
         return;
       }
       if (data.type === 'progress') {
-        j.started ||= Date.now(); j.p = data.p; j.saving = data.saving; j.checking = data.checking;
+        j.started ||= Date.now(); j.p = data.p; j.saving = data.saving; j.checking = data.checking; E.onExport?.({ uid:j.uid, p:j.p, saving:!!j.saving });
       } else {
         waiting.delete(j.uid);
         if (data.type === 'complete') {
           E.lastExport = { ...data.stats, kind:j.kind, blob:data.blob, size:data.size, name:data.name };
-          toast('Exported ' + data.name + ' · ' + bytes(data.size), {tone:'ok', ms:5000});
-        } else if (data.type === 'failed') { j.reject(new Error(data.error)); }
+          if (!E.quiet) toast('Exported ' + data.name + ' · ' + bytes(data.size), {tone:'ok', ms:5000});
+        } else if (data.type === 'failed') { j.reject(Object.assign(new Error(data.error), { uid:data.saved && j.uid })); }
         else if (!j.cancelled) toast('Export cancelled');
-        j.resolve();
+        j.resolve(data.type === 'complete');
       }
     }
     paint();
@@ -104,29 +116,48 @@ function editorQueue(E) {
     if (closed && !ready) chrome.tabs.remove(tabId).catch(() => {});
     else if (!closed) chrome.tabs.update(tabId, { autoDiscardable:false }).catch(() => {});
   }).catch(e => stop(e.message));
-  return { add(payload) {
-    return new Promise((resolve,reject) => {
-      const j = { uid:payload.uid, kind:payload.kind, p:0, payload, resolve, reject };
-      waiting.set(j.uid,j); if (ready) send(j);
-      paint(); if (!waiting.size) stop();
-    });
+  return { cancel(uid) {
+    const j = waiting.get(uid); if (!j || j.saving || j.cancelled) return; j.cancelled = true; if (ready) link.postMessage({ type:'cancel', uid }); else { j.resolve(); waiting.delete(uid); } paint(); if (!waiting.size) stop();
+  }, add(payloads) {
+    const list = [], results = payloads.map(payload => new Promise((resolve,reject) => {
+      const j = { uid:payload.uid, kind:payload.kind, label:payload.label, p:0, payload, resolve, reject }; waiting.set(j.uid,j); list.push(j);
+    }));
+    if (ready) send(list);
+    paint(); if (!waiting.size) stop();
+    return results;
   }};
 }
 
-export function enqueue(E, kind, options, edit) {
+// list: [{ kind, options }]. Resolves when every file is saved; a failed one rejects with what can be tried again in `uid`.
+export function enqueueSet(E, list, edit) {
+  if (openQuestions(edit?.privacy).length) return list.map(() => Promise.reject(new Error('A cover needs checking before this can be exported.')));
   // Clone before starting the renderer, including playhead, track visibility, user
-  // edits and music. A later edit, rename or deletion cannot change this job.
-  const { rec, dur, vw, vh, fps, t, view } = E.S;
-  const job = structuredClone({ type:'job', uid:crypto.randomUUID(), kind, options, name:E.docName(), noMerge:!!E.noMerge,
-    state:{ ...edit, rec, dur, vw, vh, fps, t, view } });
+  // edits and music. A later edit, rename or deletion cannot change these jobs.
+  const { rec, dur, vw, vh, fps, t, view, musicFile } = E.S, at = E.ctx, state = { ...edit, rec, dur, vw, vh, fps, t, view, ...edit.music && musicFile && { musicFile } };
+  const jobs = structuredClone(list.map(({ kind, options }) => {
+    const v = kind === 'vertical' ? 'v' : options.view, framing = v && v !== 'o' && VIDEOS.has(kind) && E.formatLabel?.(v);
+    return { type:'job', uid:crypto.randomUUID(), kind, options, label:names[kind] + (framing && kind !== 'vertical' ? ' · ' + framing : ''), name:E.docName(), noMerge:!!E.noMerge,
+      ...at && { project:{ project:at.project, branch:at.branch, revision:at.head, source:at.source } }, state };
+  }));
+  if (at?.head) import('./project-store.js').then(m => m.holdRevision(at.head)).catch(() => {});
   client ||= editorQueue(E);
-  return client.add(job);
+  return client.add(jobs);
 }
+// Outputs of one story. Every job carries the same frozen version, so edits made while it renders change nothing.
+export async function enqueueStory(E, list, frozen, prints = {}) {
+  const { holdRevision } = await import('./project-store.js'); await holdRevision(frozen.at.revision).catch(() => {});
+  const jobs = structuredClone(list.map(({ kind, output, options, label }) => ({ type:'job', uid:crypto.randomUUID(), kind, output, options, label, name:E.docName(), project:frozen.at, story:frozen, print:prints[output], state:{} })));
+  client ||= editorQueue(E); const done = client.add(jobs); return jobs.map((j, i) => ({ uid:j.uid, done:done[i] }));
+}
+export const cancelExport = uid => client?.cancel(uid);
+export const enqueue = (E, kind, options, edit) => enqueueSet(E, [{ kind, options }], edit)[0];
 
-async function download(blob, name) {
+async function download(blob, name, uid) {
   const url = URL.createObjectURL(blob);
   try {
     const id = await saveUrl(url,name);
+    // Remembered, so a tab that closes during the save doesn't lead to the same file being offered twice.
+    if (uid) await setState(uid, { download:id, name }).catch(() => {});
     // Chrome may continue to consume the object URL after returning a download id.
     await new Promise((resolve,reject) => {
       let done = false;
@@ -166,6 +197,16 @@ async function recoverTempFiles() {
 
 async function render(E, job, report) {
   const { S, vid } = E;
+  if (job.story) {
+    Object.assign(S, { busy:true, cancel:false }); E.tempFiles = []; await document.fonts.load('700 16px Inter');
+    const { exportStory } = await import('./story-export.js');
+    try {
+      const result = await exportStory(job.story, job.output, job.options, { M:await E.loadMB(), job:{ S }, temp:name => E.tempFiles.push(name), progress:p => report(Math.max(0,Math.min(1,p))) }); if (!result || S.cancel) return null;
+      job.checking = true; report(1); await verifyExport(result, job.kind, E.loadMB); if (S.cancel) return null;
+      job.checking = false; job.saving = true; report(1); await download(result.blob, result.name, job.uid);
+      return { ...result, size:result.blob.size, blob:result.blob.size < 32 * 1024 * 1024 ? result.blob : null };
+    } finally { await cleanup(E.tempFiles); S.busy = false; }
+  }
   E.resetGuideSource();
   Object.assign(S, job.state, { busy:true, dirty:false, cancel:false, ver:S.ver+1 });
   job.state = null;
@@ -195,7 +236,7 @@ async function render(E, job, report) {
     await verifyExport(result, job.kind, E.loadMB);
     if (S.cancel) return null;
     job.checking = false; job.saving = true; report(1);
-    await download(result.blob, result.name);
+    await download(result.blob, result.name, job.uid);
     // Keep a small last-export preview for tests and inspection; large disk-backed
     // videos are released immediately, without copying them back through JS memory.
     const size = result.blob.size;
@@ -215,13 +256,21 @@ async function render(E, job, report) {
   }
 }
 
+// An edit of its own for one output: the timeline, drawing functions and cancel flag are shared with nothing else.
+async function contextOf(job, E) {
+  if (job.story) { const { storyContext } = await import('./story-export.js'), c = await storyContext(job.story, job.output, job.options), own = c.make(); own.S.cancel = !!job.cancelled; own.loadMB = E.loadMB; own.shut = () => { own.release(); c.close(); }; return own; }
+  const { createComposer } = await import('./video-compose.js'), S = { ...job.state, busy:true, dirty:false, cancel:!!job.cancelled, playing:false, sel:null, tab:'', ver:1, ci:0 }, C = createComposer(S, { noMerge:() => job.noMerge });
+  C.prepEvents(S.rec);
+  // `state` is what a drawing worker needs to make the same pictures.
+  return { ...C, S, state:{ ...job.state, busy:true, dirty:false, playing:false, sel:null, tab:'', ver:1, ci:0 }, loadMB:E.loadMB, openInput:M => new M.Input({ formats:[M.MP4, M.WEBM, M.MATROSKA], source:new M.BlobSource(S.rec.blob) }) };
+}
 // The inactive tab owns downloads. It can finish all accepted jobs even if the editor closes.
 export function runQueue(E) {
   const params = new URLSearchParams(location.search);
   const key = params.get('render'), retry = params.get('retry');
   if (!key) return;
   const link = channel(key), jobs = [];
-  let active = null, detached = false, closing = false, retryStatus = '';
+  let active = new Set(), draining = false, detached = false, closing = false, retryStatus = '';
   const list = h('div', {style:'margin-top:20px;display:grid;gap:12px'});
   const summary = h('p', {class:'muted',role:'status',style:'margin-top:12px;line-height:1.5'}, retry?'Checking saved job…':'Preparing the renderer…');
   const header = h('div', {style:'display:flex;gap:12px;align-items:center'}, h('img',{src:'/icons/48.png',width:32,height:32,alt:''}),h('h1',{style:'font-size:22px'},'Export queue'));
@@ -234,7 +283,7 @@ export function runQueue(E) {
   addEventListener('pagehide',leave,{once:true});
   const boot = retry ? null : setTimeout(() => { detached = true; finish(); }, 30000);
   function finish() {
-    if (jobs.length || active || !detached || closing) return;
+    if (jobs.length || active.size || !detached || closing) return;
     closing = true; clearTimeout(boot); link.close();
     removeEventListener('pagehide',leave);
     if (retry) {
@@ -253,7 +302,7 @@ export function runQueue(E) {
       if (!j.release) { j.duplicate = true; return; }
       j.saved = await saveExportJob(j);
       if (j.saved) {
-        j.recovery.textContent = 'Restart available for 24 hours';
+        j.recovery.textContent = 'Can be picked up for 24 hours';
         j.recovery.style.color='var(--ok)';
       }
     } catch { j.saved = false; }
@@ -272,7 +321,7 @@ export function runQueue(E) {
   async function cancel(j) {
     if (j.saving || j.cancelled) return;
     j.cancelled = true; j.button.disabled = true; j.msg.textContent = 'Cancelling…';
-    if (active === j) E.S.cancel = true;
+    if (active.has(j)) { if (j.ctx) j.ctx.S.cancel = true; else E.S.cancel = true; }
     else {
       jobs.splice(jobs.indexOf(j),1); j.row.remove();
       await releaseJob(j,true);
@@ -281,7 +330,7 @@ export function runQueue(E) {
   }
   function update() {
     summary.textContent = !jobs.length ? 'Finishing exports…' : retry
-      ? 'Restarting from the beginning. Keep this tab open through download.'
+      ? (jobs[0]?.resume ? 'Carrying on where it stopped. Keep this tab open through download.' : 'Restarting from the beginning. Keep this tab open through download.')
       : 'Keep this tab open through download. You can keep editing in the original tab.';
     document.title = jobs.length ? 'Exports (' + jobs.length + ') · Attention' : 'Export queue · Attention';
   }
@@ -293,47 +342,90 @@ export function runQueue(E) {
     job.recovery = h('small',{class:'muted',style:'grid-column:1/-1;font-size:12px'},
       retry ? 'Using the original edit snapshot' : 'Saving a restart point…');
     job.row = h('section',{class:'card',style:'padding:16px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px'},
-      h('div',{style:'display:grid;gap:4px;min-width:0'},h('span',{class:'eyebrow'},names[job.kind]), title),msg,button,bar,job.recovery);
+      h('div',{style:'display:grid;gap:4px;min-width:0'},h('span',{class:'eyebrow'},job.label || names[job.kind]), title),msg,button,bar,job.recovery);
     list.append(job.row);
   }
-  async function drain() {
-    if (active || !jobs.length) return;
-    const j = active = jobs[0], send = data => notify({uid:j.uid,...data});
+  const teller = j => {
     let last = 0;
-    const progress = p => {
+    return p => {
       const now = performance.now();
       if (p > 0 && p < 1 && now - last < 125) return;
       last = now; j.msg.textContent = j.saving ? 'Saving…' : j.checking ? 'Checking file…' : Math.round(p*100) + '%';
       j.bar.value = p;
       if (j.saving) {j.button.disabled = true;j.recovery.textContent='File checked. Waiting for Chrome to finish the download…';}
-      send({type:'progress',p,saving:!!j.saving,checking:!!j.checking});
+      notify({uid:j.uid,type:'progress',p,saving:!!j.saving,checking:!!j.checking});
     };
+  };
+  async function settle(j, result, error) {
     let outcome;
-    try {
-      await j.prepared;
-      if (j.duplicate) throw new Error('This export is already running.');
-      progress(0);
-      const result = j.cancelled ? null : await render(E,j,progress);
-      outcome = result ? {type:'complete',...result} : {type:'cancelled'};
-      retryStatus = result ? 'Exported ' + result.name + ' · ' + bytes(result.size) : 'Export cancelled.';
-    } catch (error) {
+    if (error) {
       retryStatus = error.message || String(error);
       const cancelled = j.cancelled || error.message === 'Save cancelled.';
-      if (j.saved && !cancelled && !retry) retryStatus += ' Restart from Pending exports in the Library.';
-      outcome = cancelled ? {type:'cancelled'} : {type:'failed',error:retryStatus};
-    } finally {
-      await releaseJob(j, outcome?.type !== 'failed');
-      send(outcome);
-      jobs.shift(); j.row.remove(); active = null;
-      update(); if (jobs.length) drain(); else finish();
+      if (j.saved && !cancelled && !retry) retryStatus += ' Try again from Pending exports in the Library.';
+      outcome = cancelled ? {type:'cancelled'} : {type:'failed',error:retryStatus,saved:!!j.saved};
+    } else {
+      outcome = result ? {type:'complete',...result} : {type:'cancelled'};
+      retryStatus = result ? 'Exported ' + result.name + ' · ' + bytes(result.size) : 'Export cancelled.';
     }
+    await releaseJob(j, outcome.type !== 'failed');
+    if (outcome.type === 'complete' && j.print) await chrome.storage.local.set({['made_' + j.project.branch + '_' + j.output]:{print:j.print,at:Date.now(),revision:j.project.revision}}).catch(() => {}); // see madeKey
+    notify({uid:j.uid,...outcome});
+    const at = jobs.indexOf(j); if (at >= 0) jobs.splice(at,1); j.row.remove(); active.delete(j); j.ctx?.shut?.(); j.ctx = null; update();
   }
-  function admit(data, release) {
+  // Videos that share media, cuts and frame rate are drawn from one pass over the recording, as many as this device can hold.
+  async function videos(first) {
+    const M = await E.loadMB(); await document.fonts.load('700 16px Inter');
+    const ready = async j => { await j.prepared; if (j.duplicate) throw new Error('This export is already running.'); j.ctx ||= await contextOf(j,E); j.temp ||= []; return j; };
+    const batch = [], px = [], timing = timingOf((await ready(first)).ctx);
+    for (const j of jobs) {
+      if (j !== first && (first.alone || j.alone || !VIDEOS.has(j.kind) || j.cancelled)) continue;
+      try { await ready(j); } catch (e) { if (j === first) throw e; continue; }
+      if (timingOf(j.ctx) !== timing) continue;
+      const L = j.ctx.layout(sizeOf(j),16,viewOf(j)); batch.push(j); px.push(L.W*L.H); if (together(px) < px.length) { batch.pop(); px.pop(); break; }
+    }
+    for (const j of batch) { active.add(j); j.tell = teller(j); j.tell(0); if (j.saved) j.source = await jobSource(j).catch(() => null); }
+    await renderSet(M, batch.map(j => ({ E:j.ctx, kind:j.kind === 'vertical' ? 'mp4' : j.kind, maxSide:sizeOf(j), view:viewOf(j), report:j.tell,
+      temp:name => j.temp.push(name), ...j.saved && j.source && { uid:j.uid, source:j.source, resume:!!j.resume },
+      stored:p => { j.recovery.textContent = Math.round(p*100) + '% can be picked up later'; },
+      done:async r => {
+        try {
+          if (!r.ok) {
+            // One encoder giving up says little about the others, or about this one with the device to itself.
+            if ((r.shared || r.error.restart) && !j.alone && !j.cancelled) { j.alone = true; if (r.error.restart) { j.resume = false; await forgetParts(j.uid); } j.ctx = null; active.delete(j); j.msg.textContent = 'Trying again on its own…'; return; }
+            throw r.error;
+          }
+          if (!r.value || j.cancelled) return settle(j,null);
+          const label = viewOf(j) !== 'o' && j.kind !== 'vertical' && E.formatLabel?.(viewOf(j)), name = j.kind === 'vertical' ? j.name + ' vertical.mp4' : j.name + (label ? ' ' + label : '') + '.' + j.kind, {blob,stats} = r.value;
+          j.checking = true; j.tell(1); await verifyExport(r.value,j.kind,E.loadMB); if (j.cancelled) return settle(j,null);
+          j.checking = false; j.saving = true; j.tell(1); await download(blob,name,j.uid);
+          let copy = null; if (blob.size < 32*1024*1024) try { copy = new Blob([await blob.arrayBuffer()],{type:blob.type}); } catch {}
+          await settle(j,{stats,name,size:blob.size,blob:copy});
+        } catch (e) { await settle(j,null,e); } finally { await cleanup(j.temp.splice(0)); }
+      } })));
+  }
+  async function drain() {
+    if (draining || !jobs.length) return;
+    draining = true;
+    while (jobs.length) {
+      const j = jobs[0];
+      try {
+        if (VIDEOS.has(j.kind)) await videos(j);
+        else {
+          active.add(j); await j.prepared; if (j.duplicate) throw new Error('This export is already running.');
+          const tell = teller(j); tell(0); await settle(j, j.cancelled ? null : await render(E,j,tell));
+        }
+      } catch (error) { await settle(j,null,error); }
+    }
+    draining = false; finish();
+  }
+  function admit(list, release) {
     clearTimeout(boot);
-    jobs.push(data); card(data); update();
-    if (release) { data.release=release; data.saved=true; }
-    else data.prepared=prepare(data);
-    drain();
+    for (const data of list) {
+      jobs.push(data); card(data);
+      if (release) { data.release=release; data.saved=true; }
+      else data.prepared=prepare(data);
+    }
+    update(); drain();
   }
   async function restart() {
     let release;
@@ -343,9 +435,19 @@ export function runQueue(E) {
       if (!release) throw Error('This export is already running in another tab.');
       const saved = await readExportJob(retry);
       if (!saved.head || !Object.hasOwn(names,saved.head.kind)) throw Error('This export is no longer available.');
+      if (saved.body?.story) {
+        if (!(saved.head.expires > Date.now())) throw Error('This export is no longer available.');
+        const { thickStory } = await import('./story-export.js'), job = { ...saved.body, type:'job', state:{}, story:await thickStory(saved.body.story), resume:params.get('fresh') !== '1' && VIDEOS.has(saved.body.kind) };
+        if (!job.resume) await forgetParts(retry).catch(() => {});
+        admit([job],release); return;
+      }
       const { REC } = await import('./db.js');
       const rec = await REC.get(saved.head.recording);
-      admit(restoreExport(saved,rec),release);
+      const track = saved.body?.state?.music?.source;
+      const sound = track ? (await (await import('./project-store.js')).getSound(track))?.blob : null;
+      const job = restoreExport(saved,rec,Date.now(),sound); job.resume = params.get('fresh') !== '1' && VIDEOS.has(job.kind);
+      if (!job.resume) await forgetParts(retry).catch(() => {});
+      admit([job],release);
     } catch (error) {
       release?.();
       retryStatus = error.message || 'Could not restart this export.';
@@ -355,8 +457,8 @@ export function runQueue(E) {
   recoverTempFiles();
   if (retry) { restart(); return; }
   link.onmessage = ({data}) => {
-    if (data.type === 'job' && Object.hasOwn(names,data.kind)) {
-      admit(data);
+    if (data.type === 'jobs') {
+      const list = data.jobs.filter(j => Object.hasOwn(names,j.kind)); if (list.length) admit(list);
     } else if (data.type === 'cancel') {
       const j = jobs.find(x => x.uid === data.uid); if (j) cancel(j);
     } else if (data.type === 'detach') { detached = true; finish(); }

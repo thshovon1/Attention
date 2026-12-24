@@ -2,27 +2,8 @@
 // E is the editor (window.ATTN): the recording, the timeline and the progress HUD.
 import { framesAt } from './vexport.js';
 import { clamp } from './ui.js';
+import { gray, follow, followAll } from './follow.js';
 const FPS = 10, W = 480, MAX = 120; // looks 10 times a second at 480 px wide, for marks up to 2 minutes long
-const gray = d => { const o = new Uint8Array(d.length >> 2); for (let i = 0, j = 0; j < o.length; i += 4, j++) o[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8; return o; };
-// Mean difference between the w×h patch of A at (ax, ay) and of B at (bx, by); `st` skips pixels for the coarse pass.
-function sad(A, B, W, ax, ay, bx, by, w, h, st, cap) {
-  let s = 0, n = 0;
-  for (let y = 0; y < h; y += st) { const ra = (ay + y) * W + ax, rb = (by + y) * W + bx; for (let x = 0; x < w; x += st) { const d = A[ra + x] - B[rb + x]; s += d < 0 ? -d : d; n++; } if (s > cap * n + 1e9) break; }
-  return s / n;
-}
-function follow(prev, cur, W, H, box, R) {
-  const [x, y, w, h] = box; let best = [x, y], bc = Infinity;
-  for (let dy = -R; dy <= R; dy += 3) for (let dx = -R; dx <= R; dx += 3) {
-    const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx + w > W || ny + h > H) continue;
-    const c = sad(prev, cur, W, x, y, nx, ny, w, h, 2, bc); if (c < bc) { bc = c; best = [nx, ny]; }
-  }
-  const [cx, cy] = best; bc = Infinity;
-  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
-    const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx + w > W || ny + h > H) continue;
-    const c = sad(prev, cur, W, x, y, nx, ny, w, h, 1, bc); if (c < bc) { bc = c; best = [nx, ny]; }
-  }
-  return { pos: best, cost: bc };
-}
 export async function trackMark(E, m) {
   const { S, locate } = E;
   if (m.t1 - m.t0 > MAX) throw new Error(`marks longer than ${MAX / 60} minutes can’t follow content`);
@@ -59,4 +40,14 @@ export async function trackMark(E, m) {
   }
   m.track = { at: [m.x1, m.y1, m.x2, m.y2], pts: frames.map((f, k) => ({ s: f.s, dx: (pos[k][0] - box0[0]) / W, dy: (pos[k][1] - box0[1]) / H })) };
   return true;
+}
+// The same for a permanent cover, in the recording's own time. Where the content can't be followed with certainty the stretch is
+// reported in `gaps`, and the whole picture stays covered there until someone has looked (privacy.js).
+export async function trackRegion({ M, input, dur, w, h }, r, ref, { progress = () => {}, stopped = () => false } = {}) {
+  const t0 = clamp(r.t0 ?? 0, 0, dur), t1 = clamp(r.t1 ?? dur, 0, dur); if (t1 - t0 > MAX) throw new Error(`Covers can follow content for up to ${MAX / 60} minutes at a time. Shorten this one, or split it.`); if (ref < t0 - .01 || ref > t1 + .01) throw new Error('Put the playhead inside the time this cover applies, where it is in the right place.');
+  const vt = await input.getPrimaryVideoTrack(), H = Math.round(W * h / w), c = new OffscreenCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true }), want = new Set([+ref.toFixed(3)]); for (let t = t0; t < t1; t += 1 / FPS) want.add(+t.toFixed(3));
+  const srcs = [...want].sort((a, b) => a - b), frames = [], it = framesAt(M, vt, srcs); for (const s of srcs) { const f = await it.next(); if (f.done) break; if (f.value) { g.drawImage(f.value.toCanvasImageSource(), 0, 0, W, H); frames.push({ s, px: gray(g.getImageData(0, 0, W, H).data) }); } if (stopped()) break; if (frames.length % 10 === 0) progress(frames.length / srcs.length * .6); } await it.return(); if (stopped()) return null; if (!frames.length) throw new Error('This part of the recording could not be read.');
+  const from = Math.max(0, frames.findIndex(f => f.s >= ref - .001)), bx = Math.round(r.x * W), by = Math.round(r.y * H), bw = Math.max(4, Math.round(r.w * W)), bh = Math.max(4, Math.round(r.h * H)), pad = Math.max(0, Math.min(16, Math.round((48 - Math.min(bw, bh)) / 2))), x0 = clamp(bx - pad, 0, W - 8), y0 = clamp(by - pad, 0, H - 8), box = [x0, y0, Math.min(bw + 2 * pad, W - x0), Math.min(bh + 2 * pad, H - y0)];
+  const pos = followAll(frames, W, H, box, from), pts = [], gaps = []; pos.forEach((p, k) => { const s = frames[k].s; if (p.sure) { const q = { s, dx: (p.at[0] - box[0]) / W, dy: (p.at[1] - box[1]) / H }, l = pts.at(-1), m = pts.at(-2); if (l && m && l.dx === q.dx && l.dy === q.dy && m.dx === q.dx && m.dy === q.dy) l.s = s; else pts.push(q); } else { const a = k ? frames[k - 1].s : t0, b = frames[k + 1]?.s ?? t1, last = gaps.at(-1); if (last && a <= last[1] + .001) last[1] = b; else gaps.push([a, b]); } });
+  progress(1); return { ...r, pts, gaps };
 }

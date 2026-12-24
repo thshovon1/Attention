@@ -1,22 +1,33 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Attention video editor</title>
-<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="editor-header.css"></head><body>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="editor-header.css"></head><body class="shell"><script src="/icons.js"></script>
 <header class="topbar">
   <a class="mark" href="library.html#recordings" aria-label="Library"><img src="/icons/48.png" alt=""></a>
-  <a class="btn ghost sm back" href="library.html#recordings"><svg class="i sm"><use href="/icons.svg#chevron-left"/></svg>Library</a>
+  <button id="toggle-nav" class="btn ghost icon" data-pane="nav" aria-label="Scenes, assets and layers" data-tip="Scenes, assets and layers"><svg class="i"><use href="#i-panel-left-open"/></svg></button>
+  <a class="btn ghost sm back" href="library.html#recordings"><svg class="i sm"><use href="#i-chevron-left"/></svg>Library</a>
   <span class="vr"></span>
+  <span id="project-slot" hidden></span>
   <input id="name" class="doc-name" spellcheck="false" placeholder="Untitled" aria-label="Recording name">
-  <span id="saved" class="saved" role="status" aria-live="polite"></span>
   <span class="grow"></span>
   <div id="edit">
-    <button id="undo" class="btn ghost icon" aria-label="Undo" data-tip="Undo" disabled><svg class="i"><use href="/icons.svg#undo-2"/></svg></button>
-    <button id="redo" class="btn ghost icon" aria-label="Redo" data-tip="Redo" disabled><svg class="i"><use href="/icons.svg#redo-2"/></svg></button>
+    <button id="undo" class="btn ghost icon" aria-label="Undo" data-tip="Undo" disabled><svg class="i"><use href="#i-undo-2"/></svg></button>
+    <button id="redo" class="btn ghost icon" aria-label="Redo" data-tip="Redo" disabled><svg class="i"><use href="#i-redo-2"/></svg></button>
+    <span id="saved" class="saved" role="status" aria-live="polite"></span>
     <span class="vr"></span>
-  <button id="editor-more" type="button" class="btn ghost icon" aria-label="More actions" data-tip="More actions" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="/icons.svg#ellipsis"/></svg></button>
+    <button id="focusview" class="btn ghost icon" aria-label="Focus mode" data-tip="Focus mode" data-keys="F" aria-pressed="false"><svg class="i"><use href="#i-focus"/></svg></button>
+    <button id="present" class="btn ghost icon" aria-label="Play full window" data-tip="Play full window"><svg class="i"><use href="#i-presentation"/></svg></button>
+    <button id="editor-more" type="button" class="btn ghost icon" aria-label="More actions" data-tip="More actions" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="#i-ellipsis"/></svg></button>
     <button id="exp" class="btn primary" disabled>Export</button>
   </div>
 </header>
-<main id="app" inert>
-  <section id="work">
+<main id="app" class="shell-main railed" inert>
+  <nav id="navigator" class="navigator" aria-label="Navigator">
+    <div class="seg block tabs" role="tablist" aria-label="Navigator">
+      <button role="tab" id="t-scenes" aria-controls="list" data-tab="scenes">Scenes</button><button role="tab" id="t-assets" aria-controls="list" data-tab="assets">Assets</button><button role="tab" id="t-layers" aria-controls="list" data-tab="layers">Layers</button>
+    </div>
+    <div id="list" role="tabpanel" class="nav-list"></div>
+    <footer id="nav-foot"></footer>
+  </nav>
+  <section id="work" class="shell-work">
     <div id="stage" class="stage">
       <div id="picture">
         <canvas id="before" aria-label="Unedited screen" hidden></canvas>
@@ -38,21 +49,21 @@
       <div id="scroll"><div id="inner">
         <div id="ruler"><canvas class="strip"></canvas></div>
         <div id="tv" class="lane video"><canvas class="strip"></canvas></div>
-        <div id="tc" class="lane"></div><div id="tz" class="lane"></div><div id="tt" class="lane"></div><div id="tm" class="lane"></div><div id="tu" class="lane"></div>
+        <div id="ta" class="lane sound" hidden><canvas class="strip"></canvas></div><div id="tc" class="lane"></div><div id="tz" class="lane"></div><div id="tt" class="lane"></div><div id="tm" class="lane"></div><div id="tu" class="lane"></div>
         <div id="ph"><i class="grab"></i></div><div id="snap" hidden></div>
       </div></div>
     </div>
   </section>
-  <aside id="panel" class="inspector" aria-live="polite">
+  <aside id="panel" class="inspector">
     <div class="skels" aria-hidden="true"><i class="skel" style="width:46%"></i><i class="skel" style="width:78%;height:10px"></i><i class="skel tall"></i><i class="skel"></i><i class="skel" style="width:62%"></i></div>
   </aside>
   <nav id="rail" class="rail" role="tablist" aria-label="Panels" aria-orientation="vertical"></nav>
 </main>
 <section id="empty" class="empty" hidden>
-  <div class="art"><svg class="i"><use href="/icons.svg#video-off"/></svg></div>
+  <div class="art"><svg class="i"><use href="#i-video-off"/></svg></div>
   <h3>This recording isn’t here</h3>
   <p>It may have been deleted, or the link comes from another browser. Everything you have recorded is in the Library.</p>
-  <a class="btn primary" href="library.html#recordings"><svg class="i sm"><use href="/icons.svg#library-big"/></svg>Open the Library</a>
+  <a class="btn primary" href="library.html#recordings"><svg class="i sm"><use href="#i-library-big"/></svg>Open the Library</a>
 </section>
 <script type="module" src="editor.js"></script>
 <script type="module" src="editor-header.js"></script>

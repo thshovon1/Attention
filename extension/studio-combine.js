@@ -27,7 +27,7 @@ async function render(frames, opts, fit) {
   else if (opts.back !== 'none') { g.fillStyle = opts.back === 'light' ? '#f4f4f2' : '#15171c'; g.fillRect(0, 0, c.width, c.height); }
   for (const [i, f] of frames.entries()) {
     const b = L.boxes[i], part = document.createElement('canvas');
-    await withImage(f, (img, bgi) => LOOK.render(f, part, img, bgi, { fit: { w: b.w * s, h: b.h * s } }));
+    await withImage(f, (img, bgi) => LOOK.rendered(f, part, img, bgi, { fit: { w: b.w * s, h: b.h * s } }));
     g.drawImage(part, b.x * s, b.y * s, b.w * s, b.h * s);
   }
   return c;

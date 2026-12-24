@@ -2,7 +2,7 @@
 // WebCodecs, usually several times faster than real time, in a background tab too), GIF, the interactive page, the step-by-step
 // guide, a PNG still and subtitle files. `E` is the editor (window.ATTN in editor.js). Every export reports progress through
 // E.progress(0…1), stops when E.S.cancel is set (resolving null) and otherwise resolves { blob, name, stats }.
-import { editedAudio, mixMusic } from './export-audio.js';
+import { renderSet, cameraInput, cameraTrack } from './export-set.js';
 import { sampleReader } from './export-reader.js';
 export { framesAt } from './export-reader.js';
 import { verifyVideo } from './export-verify.js';
@@ -10,19 +10,12 @@ import { makeZip } from './zip.js';
 import { clamp } from './ui.js';
 import { GIFEncoder, quantize, applyPalette } from './gifenc.esm.js';
 
-const VIDEO = { mp4: { mime: 'video/mp4', v: ['avc', 'hevc', 'vp9'], a: ['aac', 'opus'] }, webm: { mime: 'video/webm', v: ['vp9', 'vp8'], a: ['opus', 'vorbis'] } };
 const GIF_FPS = 10, GIF_MAX = 900; // a GIF holds at most 90 seconds
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const b64 = async blob => { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
 const breathe = () => globalThis.scheduler?.yield?.() || new Promise(r => setTimeout(r));
 
 const useCamera = E => E.S.camera?.show && E.S.rec.camBlob?.size;
-const cameraInput = (M, E) => new M.Input({ formats: [M.MP4, M.WEBM, M.MATROSKA], source: new M.BlobSource(E.S.rec.camBlob) });
-async function cameraTrack(input) {
-  const track = await input.getPrimaryVideoTrack();
-  if (!track) throw new Error('The camera track could not be read. Try hiding the camera.');
-  return track;
-}
 // Do not build a duration-sized frame plan. Both tracks follow the same cuts, speeds and title cards.
 async function* planFrames(E, M, vt, n, fps) {
   const reader = sampleReader(M, vt), source = useCamera(E) ? cameraInput(M, E) : null;
@@ -39,81 +32,34 @@ async function* planFrames(E, M, vt, n, fps) {
     await reader.close(); await camera?.close(); source?.dispose();
   }
 }
+// One frame decoded from the original, never from a preview copy or whatever a video element happens to show.
+export async function originalSample(M, track, t, dur = Infinity) {
+  const at = Math.min(Math.max(0, t), Math.max(0, dur - 1e-3)), sink = new M.VideoSampleSink(track), smp = await sink.getSample(at + 1e-4) || await sink.getSample(await track.getFirstTimestamp());
+  if (!smp) throw new Error('This frame could not be read from the recording.');
+  if (smp.timestamp > at + .05 && smp.timestamp > await track.getFirstTimestamp() + 1e-3) { smp.close(); throw new Error('The requested frame is missing.'); } return smp;
+}
 async function drawStill(E, cv, t, size, view) {
   const loc = E.locate(t);
-  let source = null, cam = null;
+  let source = null, cam = null, input = null, smp = null;
   try {
     if (!loc.card) {
-      await E.seeked(E.vid, loc.src);
+      const M = await E.loadMB(); input = E.openInput(M);
+      const track = await input.getPrimaryVideoTrack();
+      if (track && await track.canDecode()) smp = await originalSample(M, track, loc.src, E.S.dur); else await E.seeked(E.vid, loc.src);
       if (useCamera(E)) {
-        const M = await E.loadMB(); source = cameraInput(M, E);
+        source = cameraInput(M, E);
         cam = await new M.VideoSampleSink(await cameraTrack(source)).getSample(loc.src + .001);
       }
     }
-    E.drawFrame(cv, t, size, false, 2, E.vid, loc.src, view, cam?.toCanvasImageSource() || null);
-  } finally { cam?.close(); source?.dispose(); }
-}
-
-/* ---------- sound ---------- */
-async function decodeMusic(E, sr) {
-  if (!E.S.music) return null;
-  if (!E.S.rec.music) throw new Error('Music is unavailable. Relink or remove the music track and try again.');
-  try { return await new OfflineAudioContext(2, 1, sr).decodeAudioData(await E.S.rec.music.arrayBuffer()); } catch { throw new Error('Music could not be decoded. Replace or remove the music track and try again.'); }
+    E.drawFrame(cv, t, size, false, 2, smp ? smp.toCanvasImageSource() : E.vid, loc.src, view, cam?.toCanvasImageSource() || null);
+  } finally { smp?.close(); input?.dispose(); cam?.close(); source?.dispose(); }
 }
 
 /* ---------- video files ---------- */
-// Encodes the edited video as MP4 or WebM at maxSide pixels on the longer side, in the original composition or the vertical reframe.
-// Runs of identical frames (equal frameKey) are encoded once as a longer frame, up to HOLD_MAX seconds.
+// Encodes the edited video as MP4 or WebM at maxSide pixels on the longer side, in the original composition or a reframe. Several
+// outputs at once, and carrying on after an interruption, are in export-set.js; this is the single case.
 async function encode(E, kind, maxSide, view, report = E.progress) {
-  const { S } = E, spec = VIDEO[kind], M = await E.loadMB(), t0 = performance.now(), input = E.openInput(M);
-  E.inputs?.push(input);
-  const vtrack = await input.getPrimaryVideoTrack(); if (!vtrack) throw new Error('the recording has no picture');
-  const atrack = await input.getPrimaryAudioTrack();
-  const L = E.layout(maxSide, 16, view), fps = clamp(Math.round(S.fps), 24, 60), T = E.total(), n = Math.max(1, Math.round(T * fps));
-  const sr = atrack ? atrack.sampleRate : 48000, chN = atrack ? Math.min(2, atrack.numberOfChannels) : 2, music = await decodeMusic(E, sr);
-  const vcodec = await M.getFirstEncodableVideoCodec(spec.v, { width: L.W, height: L.H }); if (!vcodec) throw new Error(`this browser can’t encode ${kind.toUpperCase()} video`);
-  const acodec = atrack || music ? await M.getFirstEncodableAudioCodec(spec.a, { numberOfChannels: chN, sampleRate: sr }) : null;
-  if ((atrack || music) && !acodec) throw new Error('No supported audio encoder. Try another video format.');
-  let target, handle = null, writable = null;
-  try { handle = await (await navigator.storage.getDirectory()).getFileHandle(`export-${Date.now()}-${crypto.randomUUID()}.${kind}`, { create: true }); E.tempFiles?.push(handle.name); writable = await handle.createWritable(); target = new M.StreamTarget(writable, { chunked: true }); } // to disk, not memory
-  catch { await writable?.abort().catch(() => {}); handle = null; target = new M.BufferTarget(); }
-  const out = new M.Output({ format: kind === 'mp4' ? new M.Mp4OutputFormat({ fastStart: handle ? false : 'in-memory' }) : new M.WebMOutputFormat(), target });
-  const c = document.createElement('canvas'); E.drawFrame(c, 0, maxSide, false, 16, null, null, view);
-  const vs = new M.CanvasSource(c, { codec: vcodec, quality: M.QUALITY_HIGH, keyFrameInterval: 2 }); out.addVideoTrack(vs, { frameRate: fps });
-  const as = acodec && new M.AudioBufferSource({ codec: acodec, bitrate: 160000 }); if (as) out.addAudioTrack(as);
-  let drawn = 0;
-  const video = async () => {
-    // `held` is the moment of the frame on the canvas that hasn't gone to the encoder yet; it is sent once we know how long it lasts.
-    let i = 0, held = null, heldKey = null;
-    for await (const { l, smp, cam } of planFrames(E, M, vtrack, n, fps)) {
-      if (S.cancel) break;
-      const t = i / fps, key = E.frameKey(t, smp ? smp.timestamp : -1, view) + (cam ? '|cam' + cam.timestamp : '');
-      if (i++ % 15 === 0) report(i / n);
-      if (key === heldKey && t - held < E.HOLD_MAX - 1e-6) continue;
-      if (held !== null) await vs.add(held, t - held);
-      if (key !== heldKey) { E.drawFrame(c, t, maxSide, false, 16, smp ? smp.toCanvasImageSource() : null, l.src, view, cam?.toCanvasImageSource() || null); drawn++; }
-      held = t; heldKey = key;
-    }
-    if (held !== null && !S.cancel) await vs.add(held, n / fps - held);
-  };
-  const sound = async () => {
-    if (!as) return;
-    let gen = editedAudio(E, atrack ? new M.AudioBufferSink(atrack) : null, sr, chN);
-    if (music) gen = mixMusic(gen, sr, chN, music, S.music.vol, Math.round(T * sr), S.music.duck);
-    for await (const b of gen) { if (S.cancel) break; await as.add(b); }
-  };
-  try {
-    await out.start();
-    await Promise.all([video(), sound()]);
-    if (S.cancel) { await out.cancel().catch(() => { }); return null; }
-    await out.finalize();
-  } catch (e) {
-    await out.cancel().catch(() => { });
-    if (writable && !writable.locked) await writable.abort().catch(() => {});
-    throw e;
-  }
-  const blob = handle ? new Blob([await handle.getFile()], { type: spec.mime }) : new Blob([target.buffer], { type: spec.mime }), secs = (performance.now() - t0) / 1000;
-  return { blob, stats: { drawn, frames: n, seconds: secs, xRealtime: T / secs, width:L.W, height:L.H, duration:n / fps, audio:!!as } };
+  const [r] = await renderSet(await E.loadMB(), [{ E, kind, maxSide, view, report, temp: name => E.tempFiles?.push(name), ...E.job }]); if (!r.ok) throw r.error; return r.value;
 }
 
 // A looping GIF, `width` pixels wide, 10 frames a second. Identical frames become one frame shown longer.
@@ -156,20 +102,24 @@ async function interactive(E) {
     await drawStill(E, cv, t, 360, 'o'); c.pic = cv.toDataURL('image/jpeg', .8);
   }
   const steps = E.steps().filter(s => !s.off).map(s => ({ t: E.tlOf(s.t), text: s.text })).filter(s => s.t != null);
+  const blob = await webPage({ title, duration: T, chapters: chs, steps }, r.blob, { stop: () => E.S.cancel, progress: p => E.progress(.92 + .08 * p) });
+  return blob && { blob, name: title + '.html', stats: { ...r.stats, chapters: chs.length, steps: steps.length } };
+}
+// One page around a finished video. Addresses of the recorded pages are private and stay out of it. chapters: [{ t, title, pic }], steps: [{ t, text }], times in seconds.
+export async function webPage({ title, duration, chapters, steps }, video, { stop = () => false, progress = () => {} } = {}) {
   const { appearance: ui = {} } = await chrome.storage.local.get('appearance');
-  const data = { title, duration: T, chapters: chs.map(c => ({ t: +c.t.toFixed(2), title: c.title, url: c.url || '', pic: c.pic })), steps: steps.map(s => ({ t: +s.t.toFixed(2), text: s.text })) };
+  const data = { title, duration, chapters: chapters.map(c => ({ t: +c.t.toFixed(2), title: c.title, pic: c.pic })), steps: steps.map(s => ({ t: +s.t.toFixed(2), text: s.text })) };
   const { interactiveHtml } = await import('./interactive.js');
   // Use independent script blocks to bound the size of both the encoded and decoded strings.
-  const marker = crypto.randomUUID(), [start, end] = interactiveHtml(data, r.blob.type, marker, Number.isFinite(ui.accent) ? ui.accent : 238).split(marker);
+  const marker = crypto.randomUUID(), [start, end] = interactiveHtml(data, video.type, marker, Number.isFinite(ui.accent) ? ui.accent : 238).split(marker);
   const parts = [start], block = 768 * 1024;
-  for (let off = 0; off < r.blob.size; off += block) {
-    if (E.S.cancel) return null;
+  for (let off = 0; off < video.size; off += block) {
+    if (stop()) return null;
     if (off) parts.push('</script><script type="text/plain" class="media-part">');
-    parts.push(new Blob([await b64(r.blob.slice(off, off + block))]));
-    E.progress(.92 + .08 * Math.min(1, (off + block) / r.blob.size));
+    parts.push(new Blob([await b64(video.slice(off, off + block))]));
+    progress(Math.min(1, (off + block) / video.size));
   }
-  parts.push(end);
-  return { blob: new Blob(parts, { type: 'text/html' }), name: title + '.html', stats: { ...r.stats, chapters: chs.length, steps: steps.length } };
+  parts.push(end); return new Blob(parts, { type: 'text/html' });
 }
 
 // The step-by-step guide: one HTML page with the pictures inside, or Markdown with a folder of pictures (zipped).
@@ -181,18 +131,19 @@ async function guide(E, kind) {
     const c = await E.stepCanvas(st); if (!c) throw new Error('a step picture couldn’t be made');
     imgs.push(await E.toBlob(c)); E.progress(imgs.length / list.length);
   }
-  if (kind === 'md') {
-    const enc = new TextEncoder(), files = [];
-    let md = `# ${title}\n\n`;
-    for (let i = 0; i < list.length; i++) {
-      const n = String(i + 1).padStart(2, '0'); md += `${i + 1}. ${list[i].text}\n\n   ![Step ${i + 1}](images/step-${n}.jpg)\n\n`;
-      files.push({ name: `images/step-${n}.jpg`, data: new Uint8Array(await imgs[i].arrayBuffer()) });
-    }
-    files.unshift({ name: 'guide.md', data: enc.encode(md) });
-    return { blob: makeZip(files), name: title + ' guide.zip', stats: { steps: list.length } };
-  }
+  const steps = list.map((x, i) => ({ text: x.text, blob: imgs[i] }));
+  return kind === 'md' ? { blob: await guideZip(title, steps), name: title + ' guide.zip', stats: { steps: list.length } } : { blob: await guidePage(title, steps), name: title + '.html', stats: { steps: list.length } };
+}
+// steps: [{ text, alt?, blob }]. Markdown keeps what people typed as text: nothing in a step can become a link, a picture or a heading.
+const mdText = t => String(t).replace(/([\\`*_{}\[\]<>()#+\-!|~])/g, '\\$1').replace(/\s*\n\s*/g, '  \n   ');
+export async function guideZip(title, steps) {
+  const files = []; let md = `# ${mdText(title)}\n\n`;
+  for (const [i, s] of steps.entries()) { const n = String(i + 1).padStart(2, '0'); md += `${i + 1}. ${mdText(s.text)}\n\n   ![${mdText(s.alt || 'Step ' + (i + 1))}](images/step-${n}.jpg)\n\n`; files.push({ name: `images/step-${n}.jpg`, data: new Uint8Array(await s.blob.arrayBuffer()) }); }
+  files.unshift({ name: 'guide.md', data: new TextEncoder().encode(md) }); return makeZip(files);
+}
+export async function guidePage(title, steps) {
   let body = '';
-  for (let i = 0; i < list.length; i++) body += `<li><p>${esc(list[i].text)}</p><img alt="Step ${i + 1}" src="data:image/jpeg;base64,${await b64(imgs[i])}"></li>\n`;
+  for (const [i, s] of steps.entries()) body += `<li><p>${esc(s.text)}</p><img alt="${esc(s.alt || 'Step ' + (i + 1))}" src="data:image/jpeg;base64,${await b64(s.blob)}"></li>\n`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="generator" content="Attention"><title>${esc(title)}</title><style>
 :root{color-scheme:light dark;--bg:light-dark(#f7f7f8,#0e0f11);--card:light-dark(#fff,#17181b);--line:light-dark(#0000000f,#ffffff12);--text:light-dark(#18191c,#f2f2f3);--mute:light-dark(#6b6d75,#9a9ca3);--ink:light-dark(#18191c,#f2f2f3);--on-ink:light-dark(#fff,#111214)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
@@ -202,9 +153,9 @@ li{counter-increment:s;background:var(--card);border:1px solid var(--line);borde
 li p{margin:0 0 14px;font-weight:600;font-size:17px;display:flex;gap:12px;align-items:flex-start}
 li p::before{content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--on-ink);display:grid;place-items:center;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
 img{width:100%;border-radius:10px;display:block;box-shadow:0 0 0 1px var(--line)}@media print{li{break-inside:avoid;box-shadow:none}body{background:#fff}}
-</style></head><body><main><h1>${esc(title)}</h1><p class="m">${list.length} steps · made with Attention</p><ol>
+</style></head><body><main><h1>${esc(title)}</h1><p class="m">${steps.length} step${steps.length === 1 ? '' : 's'} · made with Attention</p><ol>
 ${body}</ol></main></body></html>`;
-  return { blob: new Blob([html], { type: 'text/html' }), name: title + '.html', stats: { steps: list.length } };
+  return new Blob([html], { type: 'text/html' });
 }
 
 // The picture under the playhead, at full size, in the view being previewed.
@@ -217,10 +168,14 @@ async function still(E) {
 // Subtitle files from the captions, timed on the edited timeline: a phrase split by a cut becomes one cue per piece.
 const cueTime = (s, sep) => { const ms = Math.round(s * 1000), p = (v, n = 2) => String(v).padStart(n, '0'); return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}${sep}${p(ms % 1000, 3)}`; };
 function subtitles(E, kind) {
-  const cues = E.capList().flatMap(p => p.at.map(([a, b]) => [a, b, p.text.trim()])).filter(c => c[2]).sort((x, y) => x[0] - y[0]);
+  const cues = (E.outCaptions ? E.outCaptions() : E.capList()).flatMap(p => p.at.map(([a, b]) => [a, b, p.text.trim()])).filter(c => c[2]).sort((x, y) => x[0] - y[0]);
   if (!cues.length) throw new Error('there are no captions');
-  const sep = kind === 'vtt' ? '.' : ',', body = cues.map(([a, b, text], i) => `${kind === 'vtt' ? '' : i + 1 + '\n'}${cueTime(a, sep)} --> ${cueTime(b, sep)}\n${text}`).join('\n\n');
-  return { blob: new Blob([(kind === 'vtt' ? 'WEBVTT\n\n' : '') + body + '\n'], { type: kind === 'vtt' ? 'text/vtt' : 'application/x-subrip' }), name: `${E.docName()}.${kind}`, stats: { cues: cues.length } };
+  return { blob: subtitleText(cues, kind), name: `${E.docName()}.${kind}`, stats: { cues: cues.length } };
+}
+// cues: [[from, to, text]] in seconds.
+export function subtitleText(cues, kind) {
+  const sep = kind === 'vtt' ? '.' : ',', body = cues.map(([a, b, text], i) => `${kind === 'vtt' ? '' : i + 1 + '\n'}${cueTime(a, sep)} --> ${cueTime(b, sep)}\n${kind === 'vtt' ? text.replace(/&/g, '&amp;').replace(/</g, '&lt;') : text}`).join('\n\n');
+  return new Blob([(kind === 'vtt' ? 'WEBVTT\n\n' : '') + body + '\n'], { type: kind === 'vtt' ? 'text/vtt' : 'application/x-subrip' });
 }
 
 // o: { size: longer side for MP4 and WebM, gif: GIF width, guide: 'html' | 'md', sub: 'srt' | 'vtt' }

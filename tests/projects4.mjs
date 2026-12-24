@@ -1,8 +1,11 @@
+// Attention 4.0's project behaviour, unchanged from the outside, on the 5.0 store. A real IndexedDB implementation
+// stands in for Chrome's, so saves, restores and failures go through the production transactions.
+import './idb.mjs';
 import assert from 'node:assert/strict';
 import { packProject, unpackProject, remapProject, installProject, collectProject } from '../extension/project-archive.js';
 import { newProject, addProject, updateProject, listProjects, getProjectIds, getProjectStyle, expandAssets } from '../extension/project-data.js';
 import { editGuard, readEdit } from '../extension/edit-guard.js';
-import {DB,REC,RecStore} from '../extension/db.js';
+import {DB,REC,CORE} from '../extension/db.js';
 const store={}, backup=new Map();
 globalThis.localStorage={setItem:(k,v)=>backup.set(k,v),getItem:k=>backup.get(k)||null,removeItem:k=>backup.delete(k)};
 globalThis.chrome={storage:{local:{
@@ -17,12 +20,11 @@ assert.deepEqual([...await getProjectIds()],['a','v']);
 const src=new Blob(['photo'],{type:'image/png'});
 const frames=[{id:'a',w:400,h:50,src,formats:{wide:{z:110}},versions:[{src}],live:{url:'https://example.test/'},board:{items:[{id:'a'},{id:'b'}]},settings:{crop:{x:1,y:1,w:25,h:25}},thumb:src},
  {id:'b',w:25,h:46,src,annotations:[],board:{items:[{id:'a'}]}}];
-DB.summaries=async()=>frames.map(DB.summary);
-assert.equal((await DB.summaries())[0].thumb,null);
+for(const f of frames) await DB.put(f);
+assert.equal((await DB.summaries()).find(f=>f.id==='a').thumb,null);
 assert.deepEqual([...expandAssets(p.ids,await DB.summaries())],['a','v','b']);
-DB.get=async id=>frames.find(f=>f.id===id);
 const video={id:'v',w:1920,h:1080,blob:new Blob([new Uint8Array(1048581),'end'],{type:'video/webm'}),camBlob:new Blob(['webcam']),music:new File(['beat'],'song.wav',{type:'audio/wav',lastModified:10})};
-REC.get=async id=>id==='v'?video:undefined;
+await REC.put(video);
 const edit={segs:[{s:0,e:1}],view:'square',texts:[{text:'new'}]};
 let statuses=[],retry;
 const guard=editGuard(x=>statuses.push(x),(has,run)=>{assert(has);retry=run;});
@@ -55,13 +57,16 @@ for(const at of [0,86,archive.size-2]){
 await assert.rejects(unpackProject(archive.slice(0,-1)));
 await assert.rejects(packProject(data,AbortSignal.abort()));
 await assert.rejects(collectProject({...p,ids:['missing']}));
-RecStore.importAssets=async()=>{throw Error('Media write failed');};
-await assert.rejects(installProject(decoded));
+// A media write that fails part way leaves no media, project, version or staged setting behind.
+const realMedia=CORE.putMedia; let writes=0;
+CORE.putMedia=(...a)=>{if(++writes===2) throw Error('Media write failed');return realMedia(...a);};
+await assert.rejects(installProject(decoded),/Media write failed/);
+CORE.putMedia=realMedia;
 assert.deepEqual(Object.keys(store).filter(k=>k.startsWith('edit_')),['edit_v']);
-let imported;
-RecStore.importAssets=async r=>{imported=r;};
+assert.equal((await DB.keys()).length,2);assert.equal((await REC.keys()).length,1);assert.equal((await listProjects()).length,1);
+assert.equal((await CORE.transaction('intents','readonly',t=>t.objectStore('intents').count())),0);
 const fresh=await installProject(decoded);
-assert.equal(imported.length,3);
+assert.equal((await DB.keys()).length+(await REC.keys()).length,6);
 assert.equal((await listProjects()).length,2);
 assert.equal((await getProjectIds()).size,4);
 await updateProject(fresh.id,()=>false);

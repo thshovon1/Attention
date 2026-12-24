@@ -9,7 +9,12 @@ const markup=file('popup.html'), ids=domIds(markup);
 assert.equal(ids.size,[...markup.matchAll(/\bid="/g)].length,'Duplicate popup ID');
 for (const [,id] of file('popup.js').matchAll(/\$\(\s*['"]#([\w-]+)/g))
   assert(ids.has(id),'Missing popup element '+id);
-for (const [,ref] of markup.matchAll(/<use[^>]+href="#([^"]+)"/g)) assert(ids.has(ref),'Missing SVG ref '+ref);
+// 5.0 keeps the icons in the page (icons.js), so every page is checked, not only the popup.
+const sprite=domIds(file('public/icons.js')); assert(sprite.size>150);
+for (const page of ['popup','recorder','options','library','projects','welcome','editor','story','help','studio']) {
+  const body=file(page+'.html'), own=domIds(body); assert(body.includes('<script src="/icons.js"></script>'),page+' has no icons');
+  for (const [,ref] of body.matchAll(/<use[^>]+href="#([^"]+)"/g)) assert(own.has(ref)||sprite.has(ref),page+' missing SVG ref '+ref);
+}
 for (const page of ['editor','studio']) {
   const body=file(page+'.html');
   for (const id of ['editor-more','name','saved','undo','redo']) assert(domIds(body).has(id),page+' missing '+id);
@@ -110,10 +115,10 @@ Element.prototype.removeAttribute=function(k){delete this.attrs[k];};
 const mk=document.createElement;
 document.createElement=tag=>{const el=mk();el.classList.remove=()=>{};el.tag=tag;return el;};
 const selection=[new File(['still'],'Edited.png',{type:'image/png'}),new File(['film'],'Raw.webm',{type:'video/webm'})];
-await reviewFiles(selection);
+await reviewFiles(selection, false, { original: true }); // 5.0: only an untouched recording is called the original
 const d=document.body.children.at(-1);
 const [header,section,footer]=d.children;
-const view=section.children.at(-1), next=footer.children[2], done=footer.children.at(-1);
+const view=section.children[1], next=footer.children[2], done=footer.children.at(-1);
 assert.equal(done.disabled,true);
 view.children[0].onload();
 assert(done.disabled); next.onclick();

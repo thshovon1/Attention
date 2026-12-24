@@ -61,7 +61,7 @@ const page={body,documentElement:new El(),fonts:{load:async()=>{}},
   createElement:()=>new El(),createElementNS:()=>new El()};
 const closes=[];
 Object.assign(globalThis,{document:page, window:{close:()=>closes.push(1)},location:{},addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false}),
-  MutationObserver:class{observe(){} disconnect(){}},
+  MutationObserver:class{observe(){} disconnect(){}}, OffscreenCanvas:class extends El{constructor(w,h){super();this.width=w;this.height=h;}},
   chrome:{
     runtime:{getURL:url=>'chrome-extension://test/'+url},storage:{local:{get:async()=>({})},onChanged:listener},
     downloads:{onChanged:listener,search:async()=>[{state:'complete'}], async download({url,filename}){

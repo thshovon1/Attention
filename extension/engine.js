@@ -1,4 +1,6 @@
 import { CHUNKS, LIVE, RecStore } from './db.js';
+import { markRecording } from './busy.js';
+import { cacheTrim } from './cache-store.js';
 /* Attention recording engine. Used by the recorder page and by the offscreen document (one-click recording).
    The two video streams and interaction log are checkpointed locally while capture is running. */
 export const Engine = (() => {
@@ -29,10 +31,10 @@ export const Engine = (() => {
     return { scr: [0, 0, W, H], cam: layout === 'bubble' ? [x, y, d, d] : null, r: d / 2 };
   }
   const shown = s => s.camOn ? s.layout : 'none';
-  const live = (s = E) => s && { layout: s.layout, cam: s.camOn, mic: !!s.micT?.enabled, hasCam: !!s.o.cam, editable: s.editable, hasMic: !!s.micT };
+  const live = (s = E) => s && { layout: s.layout, cam: s.camOn, mic: !!s.micT?.enabled, hasCam: !!s.o.cam, editable: s.editable, hasMic: !!s.micT, micLost: s.tracks?.mic?.ended ?? null, sound: !!s.o.tabAudio };
 
   function emit(s) {
-    send({ type: 'rec-state', st: s.state === 'idle' ? null : { s: s.state, t0: s.t0, acc: s.acc, tabId: s.o.tabId || 0, host: s.o.host || '' } });
+    send({ type: 'rec-state', st: s.state === 'idle' ? null : { s: s.state, t0: s.t0, acc: s.acc, tabId: s.o.tabId || 0, host: s.o.host || '', live: live(s), health: s.health || null } });
     s.o.onState && s.o.onState(s.state);
   }
 
@@ -93,7 +95,7 @@ export const Engine = (() => {
 
   function meta(s) {
     return { id: s.id, mime: s.mime, w: s.W, h: s.H, created: s.created, acc: elapsed(s), hb: Date.now(), cssW: s.cssW, fps: s.fps,
-      mode: s.o.mode || '', name: s.o.name || '', mic: !!s.o.mic, cam: !!s.o.cam, page: s.o.page || null,
+      mode: s.o.mode || '', name: s.o.name || '', mic: !!s.o.mic, cam: !!s.o.cam, page: s.o.page || null, ...s.tracks && { tracks: s.tracks },
       camera: s.o.cam ? { layout: s.o.camera?.layout || 'bubble', bg: s.o.camera?.bg || 'none',
         ...s.editable && { editable: true, bubble: { ...(s.o.bubble || BUBBLE) }, mime: s.camRec?.mimeType || 'video/webm' } } : null };
   }
@@ -119,6 +121,17 @@ export const Engine = (() => {
     s.writeErr = err || new Error('Recording interrupted');
     s.o.onError?.(s.writeErr);
     stop();
+  }
+  // How long there is room to record, from what this recording really uses. Saving joins the pieces into one file, so for a
+  // moment it needs the space twice. Caches make way first; then the recording is finished while it can still be saved.
+  async function room(s) {
+    const now = performance.now(); if (now - (s.roomAt ?? -Infinity) < 4000 || !navigator.storage?.estimate) return; s.roomAt = now;
+    try {
+      const { quota, usage = 0 } = await navigator.storage.estimate(); if (!quota || s !== E) return;
+      const t = elapsed(s), rate = t > 6 ? s.size / t : s.bits / 8, free = quota - usage; s.left = Math.max(0, (free - s.size * 1.05 - 4e7) / Math.max(1e3, rate * 2.05));
+      if (s.left < 180 && !s.shed) { s.shed = true; s.roomAt = null; await cacheTrim({ cap: 0 }).catch(() => {}); return; }
+      if (s.left < 10 && s.shed && (s.state === 'recording' || s.state === 'paused')) { s.full = true; s.o.onFull?.(); send({ type: 'rec-full' }); stop(); }
+    } catch { /* an estimate is only an estimate */ }
   }
   // Source delivery and encoder frame rate are different. Count delivered frames where the browser
   // exposes them, otherwise show the negotiated limit. Low activity alone is never a sign of overload.
@@ -146,7 +159,7 @@ export const Engine = (() => {
       }
       s.pressure = s.good = 0;
     }
-    s.health = { fps: measured, limit: s.limit, target: s.q.fps, adjusted: s.limit < s.fps, slow, bytes: s.size,
+    s.health = { fps: measured, limit: s.limit, target: s.q.fps, adjusted: s.limit < s.fps, slow, bytes: s.size, left: s.left ?? null, audio: s.ac?.state || null,
       saving: s.pending, ...(s.writeErr ? { error: s.writeErr.message } : {}) };
     s.o.onHealth?.(s.health);
     if (active) send({ type: 'rec-tick', t: elapsed(s), s: s.state, health: s.health });
@@ -161,6 +174,20 @@ export const Engine = (() => {
     cam.onerror = e => fail(s, e.error);
     s.camDone = new Promise(resolve => { cam.onstop = () => { resolve(); if (s.state === 'recording' || s.state === 'paused') fail(s, new Error('Camera disconnected.')); }; });
   }
+
+  // The microphone gets a file of its own next to the screen file with the tab's sound, so each can be changed later. Both
+  // start together and pause together. Where this file lies on the recording's clock is read from both files at
+  // the end (`start`, see db.js): the recorders' own start events come with their first bytes, and those can be a second apart.
+  const MIC = ['audio/webm;codecs=opus', 'audio/mp4;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/webm'];
+  function micTrack(s, track) {
+    const mimeType = MIC.find(m => MediaRecorder.isTypeSupported(m)) || '', rec = s.micRec = new MediaRecorder(new MediaStream([track]), { mimeType, audioBitsPerSecond: 96000 });
+    let i = 0; s.tracks = { tab: { role: 'tab', start: 0 }, mic: { role: 'mic', start: 0, rate: track.getSettings().sampleRate || 48000, mime: rec.mimeType || mimeType, gaps: [] } };
+    rec.ondataavailable = e => { if (e.data.size) write(s, { r: s.id + '-mic', i: i++, b: e.data }); };
+    // Losing this file never ends the recording. What was said so far stays, and the rest is marked as missing.
+    rec.onerror = () => lostMic(s);
+    s.micDone = new Promise(resolve => { rec.onstop = () => { resolve(); if (s.state === 'recording' || s.state === 'paused') lostMic(s); }; });
+  }
+  function lostMic(s) { if (s.tracks?.mic && !s.tracks.mic.ended) { s.tracks.mic.ended = r3(elapsed(s)); s.o.onMicLost?.(); send({ type: 'rec-mic-lost' }); emit(s); } }
 
   async function start(o) {
     if (E) throw new Error('Already recording');
@@ -179,14 +206,24 @@ export const Engine = (() => {
       else { vtrack = o.video; const st = vtrack.getSettings(); W = st.width || 1280; H = st.height || 720; }
       const at = [], tabA = o.tabAudio || null, micT = s.micT = o.mic ? o.mic.getAudioTracks()[0] : null;
       if (o.monitor && tabA) { s.ac = new AudioContext(); s.ac.createMediaStreamSource(new MediaStream([tabA])).connect(s.ac.destination); }
+      let micOut = null;
       if (tabA && micT) {
-        s.ac = s.ac || new AudioContext(); const d = s.ac.createMediaStreamDestination();
-        s.ac.createMediaStreamSource(new MediaStream([tabA])).connect(d); s.ac.createMediaStreamSource(new MediaStream([micT])).connect(d); at.push(d.stream.getAudioTracks()[0]);
+        // Each track goes straight into its recorder. A detour through an AudioContext loses or repeats 10 ms whenever the computer is busy, and over an hour that adds up.
+        if (!o.oneTrack && MIC.some(x => MediaRecorder.isTypeSupported(x))) { at.push(tabA); micOut = micT; }
+        else { // this browser can only keep one: say so instead of pretending
+          s.ac = s.ac || new AudioContext(); const d = s.ac.createMediaStreamDestination(); for (const t of [tabA, micT]) s.ac.createMediaStreamSource(new MediaStream([t])).connect(d);
+          at.push(d.stream.getAudioTracks()[0]); s.tracks = { mixed: { role: 'mixed', start: 0 } };
+        }
       } else if (tabA || micT) at.push(tabA || micT); // a single source is recorded directly, no mixing needed
       if (s.ac && s.ac.state !== 'running') await s.ac.resume().catch(() => { });
       s.mime = MIMES.find(m => MediaRecorder.isTypeSupported(m)) || ''; s.W = W; s.H = H;
-      const rec = s.rec = new MediaRecorder(new MediaStream([vtrack, ...at]), { mimeType: s.mime, videoBitsPerSecond: Math.round(clamp(W * H * q.fps * q.bpp, 1.5e6, 25e6)), audioBitsPerSecond: 128000 });
+      const rec = s.rec = new MediaRecorder(new MediaStream([vtrack, ...at]), { mimeType: s.mime, videoBitsPerSecond: Math.round(clamp(W * H * q.fps * q.bpp, 1.5e6, 25e6)), audioBitsPerSecond: 128000,
+        videoKeyFrameIntervalDuration: 2000 }); // MP4 pieces are only written at key frames: a crash then loses two seconds at most, and seeking stays quick
+      s.bits = rec.videoBitsPerSecond + (at.length ? 128000 : 0) + (micOut ? 96000 : 0) + (editable ? 1800000 : 0);
       if (editable) sidecar(s);
+      if (micOut) micTrack(s, micOut);
+      else if (!s.tracks && (tabA || micT)) s.tracks = { [tabA ? 'tab' : 'mic']: { role: tabA ? 'tab' : 'mic', start: 0, main: true } };
+      s.micLost = () => { if (s.tracks?.mic) lostMic(s); }; micT?.addEventListener('ended', s.micLost, { once: true });
       rec.ondataavailable = e => { if (e.data.size) write(s, { r: s.id, i: s.seq++, b: e.data }); };
       rec.onstop = () => finish(s);
       rec.onerror = e => fail(s, e.error);
@@ -195,19 +232,19 @@ export const Engine = (() => {
       await LIVE.put(meta(s));
       if (o.video.readyState === 'ended') throw new Error('Screen sharing stopped. Choose a source and try again.');
       s.tk = ticker(1000);
-      s.camRec?.start(1000); rec.start(1000); s.t0 = Date.now(); s.previous = performance.now(); s.state = 'recording'; emit(s); s.comp?.draw();
+      s.release = markRecording(); s.camRec?.start(1000); s.micRec?.start(1000); rec.start(1000); s.t0 = Date.now(); s.previous = performance.now(); s.state = 'recording'; emit(s); s.comp?.draw();
       const what = ({ tab: 'Tab recording', area: 'Tab recording (part of the page)', screen: 'Screen recording' })[o.mode] || 'Recording';
       send({ type: 'ledger', what, why: ['picture', tabA ? 'page sound' : '', micT ? 'microphone' : '', o.cam ? 'camera' : ''].filter(Boolean).join(', '), url: o.page?.url || '' });
       if (o.page) s.events.push({ k: 'nav', t: 0, url: o.page.url || '', title: o.page.title || '' });
       s.tk.onmessage = () => {
         if (s.state === 'stopping' || s !== E) return;
-        sample(s); checkpoint(s);
+        sample(s); checkpoint(s); room(s);
         s.writes = s.writes.then(() => LIVE.put(meta(s))).catch(e => fail(s, e));
       };
       if (o.captions && micT) captions(s);
       return s.id;
     } catch (e) {
-      for (const rec of [s.rec, s.camRec]) if (rec && rec.state !== 'inactive') {
+      for (const rec of [s.rec, s.camRec, s.micRec]) if (rec && rec.state !== 'inactive') {
         rec.ondataavailable = rec.onstop = rec.onerror = null;
         try { rec.stop(); } catch { }
       }
@@ -252,14 +289,15 @@ export const Engine = (() => {
     } catch {stopMeter();}
   });
   function cleanup(s) {
-    s.stopMeter?.();
+    s.stopMeter?.(); s.release?.();
+    s.micT?.removeEventListener('ended', s.micLost);
     if (s.ended) s.o.video.removeEventListener('ended', s.ended);
     s.tk?.terminate(); s.camTrack?.stop(); try { s.comp && s.comp.stop(); } catch { } try { s.ac && s.ac.close(); } catch { }
   }
   function toggle() {
     const s = E; if (!s) return;
-    if (s.state === 'recording') { s.acc = elapsed(s); s.rec.pause(); s.camRec?.pause(); s.state = 'paused'; s.cap?.pause(); }
-    else if (s.state === 'paused') { s.rec.resume(); s.camRec?.resume(); s.t0 = Date.now(); s.state = 'recording'; s.comp && s.comp.draw(); if (s.micT?.enabled) s.cap?.resume(); } else return;
+    if (s.state === 'recording') { s.acc = elapsed(s); s.rec.pause(); s.camRec?.pause(); s.micRec?.state === 'recording' && s.micRec.pause(); s.state = 'paused'; s.cap?.pause(); }
+    else if (s.state === 'paused') { s.rec.resume(); s.camRec?.resume(); s.micRec?.state === 'paused' && s.micRec.resume(); s.t0 = Date.now(); s.state = 'recording'; s.comp && s.comp.draw(); if (s.micT?.enabled) s.cap?.resume(); } else return;
     emit(s);
   }
   // Live changes while recording. Layout changes are kept on the timeline, so the editor knows where the screen was.
@@ -268,20 +306,22 @@ export const Engine = (() => {
   function setCam(on) { const s = E; if (s?.o.cam && on !== s.camOn) { s.camOn = on; if (s.camTrack) s.camTrack.enabled = on; relaid(s); } }
   function setMic(on) {
     const s = E; if (!s?.micT) return;
+    // A muted stretch is remembered, so the editor can show it as chosen silence.
+    if (on !== s.micT.enabled && s.tracks?.mic) { const g = s.tracks.mic.gaps ||= [], t = r3(elapsed(s)); if (!on) g.push([t, null]); else if (g.length) g.at(-1)[1] ??= t; }
     s.micT.enabled = on; if (on && s.state === 'recording') s.cap?.resume(); else s.cap?.pause();
     emit(s);
   }
   function stop() {
     const s = E; if (!s || (s.state !== 'recording' && s.state !== 'paused')) return;
     s.acc = elapsed(s); s.state = 'stopping'; emit(s);
-    if (s.camRec && s.camRec.state !== 'inactive') s.camRec.stop();
+    for (const r of [s.camRec, s.micRec]) if (r && r.state !== 'inactive') r.stop();
     try { s.rec.stop(); } catch { finish(s); }
   }
   async function finish(s) {
     if (s.done) return; s.done = true;
     if (s.state !== 'stopping') { s.acc = elapsed(s); s.state = 'stopping'; emit(s); }
-    if (s.camRec && s.camRec.state !== 'inactive') s.camRec.stop();
-    await Promise.all([s.camDone, s.cap?.stop().catch(() => {})]);
+    for (const r of [s.camRec, s.micRec]) if (r && r.state !== 'inactive') r.stop();
+    await Promise.all([s.camDone, s.micDone, s.cap?.stop().catch(() => {})]);
     cleanup(s); checkpoint(s); await s.writes;
     let id = null;
     try {
@@ -322,5 +362,5 @@ export const Engine = (() => {
   });
 
   return { start, stop, toggle, setLayout, setCam, setMic, boxes, elapsed: () => elapsed(), get state() { return E ? E.state : 'idle'; }, get live() { return live(); },
-    get session() { return E; }, QUAL, AUTOQ, CORES, MEM, LAYOUTS };
+    get session() { return E; }, separate: MIC.some(m => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }), QUAL, AUTOQ, CORES, MEM, LAYOUTS };
 })();
