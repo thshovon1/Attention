@@ -1,6 +1,6 @@
 # Speed and memory
 
-Both versions were driven by the same script with real mouse and keyboard input, on the same computer, with nothing else running.
+Both versions were driven by the same script with real mouse and keyboard input, on the same computer, with nothing else running. The numbers are from 5.0.0. Version 5.0.1 doesn't change any of the measured parts.
 
 **Computer:** a cloud machine with 4 virtual cores (Intel Xeon, 2.1 GHz) and 15 GB of memory, without a graphics card. Drawing and video work run on the processor, so your numbers will differ. **Browser:** Chrome for Testing 159 on Linux, 1440 × 900.
 
@@ -23,7 +23,9 @@ Both versions were driven by the same script with real mouse and keyboard input,
 
 A page that shows its own sound clock was recorded for one hour, with sound, a microphone and two pauses. The picture was never more than 18 ms away from the sound. One frame lasts 33 ms. In 359 checks over the hour the distance moved by 20 ms in all, nearly all of it in the first two and a half minutes. The microphone stayed within 2 ms of the tab's sound.
 
-This used Chrome's synthetic microphone, which was on before the recording began. A real one adds a delay of its own. A microphone that starts late can be placed up to about 40 ms off. In 9 recordings that were checked against Chrome's own clock, the error was about 15 ms in 8 and 41 ms in one.
+This used Chrome's synthetic microphone, which was on before the recording began. A real one adds a delay of its own.
+
+A microphone can also start late, after the recording has begun. Version 5.0.0 placed such a microphone up to 41 ms off, checked against Chrome's own clock. Version 5.0.1 notes when its first sound arrives. In 33 recordings, 32 were within 2 ms and one was 9 ms off.
 
 ## What the numbers don't show
 

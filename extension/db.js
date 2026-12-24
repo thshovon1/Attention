@@ -233,15 +233,17 @@ const sourceId = f => f.id + '@' + (f.srcRev || 0);
   }
   // Where the microphone's file starts on the clock of the recording, as the player tells it. Both recorders were given the same first piece of
   // sound, so the first packets belong together. In MP4 they start at zero. In WebM the screen's sound may start later than its picture.
-  async function micStart(blob, mic, length) {
+  // A microphone that was still waking up has a shorter file, whose times start at zero all the same. How late its first sound came was noted
+  // while recording (`late`, see engine.js). Without that, or if it can't be right, the ends are compared, as both stopped together. That is
+  // only as exact as a packet of sound.
+  async function micStart(blob, mic, length, noted) {
     const skipped = await runIn(mic) - await runIn(blob), inputs = [];
     try {
       const M = await import('./mb.min.js'), sound = async b => { const input = new M.Input({ formats: [M.MP4, M.WEBM, M.MATROSKA], source: new M.BlobSource(b) }); inputs.push(input); const t = await input.getPrimaryAudioTrack(); return t && new M.EncodedPacketSink(t); }, end = async s => { const p = await s.getPacket(Infinity, { metadataOnly: true }); return p ? p.timestamp : 0; };
-      const own = await sound(mic); if (!own) return skipped; const last = await end(own);
-      // Both stopped together. A microphone that needed a moment to wake up has a shorter file, whose times start at zero all the same.
-      if (length && length - last > .25) { const main = await sound(blob), late = main ? await end(main) - last : 0; if (late > .15) return skipped + late; }
-      if (/mp4/.test(blob.type)) return skipped; const main = await sound(blob), first = async s => (await s?.getFirstPacket())?.timestamp || 0;
-      return skipped + await first(main) - await first(own);
+      const own = await sound(mic); if (!own) return skipped; const main = await sound(blob), last = await end(own);
+      const first = async s => (await s?.getFirstPacket())?.timestamp || 0, base = /mp4/.test(blob.type) ? skipped : skipped + await first(main) - await first(own);
+      const ends = length && main ? skipped + await end(main) - last : null; if (noted > .03 && (ends == null || Math.abs(ends - base - noted) < .15)) return base + noted;
+      return ends != null && length - last > .25 && ends - skipped > .15 ? ends : base;
     } catch { return skipped; } // a recording is saved whatever happens here
     finally { inputs.forEach(i => i.dispose()); }
   }
@@ -256,7 +258,7 @@ const sourceId = f => f.id + '@' + (f.srcRev || 0);
       const camBlob = cam.length ? new Blob(cam.map(x => x.b), { type: (meta.camera?.mime || 'video/webm').split(';')[0] }) : null;
       // The microphone stays a track of its own, with where it starts against the screen track.
       const micBlob = mic.length ? new Blob(mic.map(x => x.b), { type: (meta.tracks?.mic?.mime || 'audio/webm').split(';')[0] }) : null;
-      if (micBlob && meta.tracks?.mic) meta = { ...meta, tracks: { ...meta.tracks, mic: { ...meta.tracks.mic, start: Math.round(await micStart(blob, micBlob, !meta.recovered && !meta.tracks.mic.ended && meta.acc) * 1e6) / 1e6 } } };
+      if (micBlob && meta.tracks?.mic) meta = { ...meta, tracks: { ...meta.tracks, mic: { ...meta.tracks.mic, start: Math.round(await micStart(blob, micBlob, !meta.recovered && !meta.tracks.mic.ended && meta.acc, meta.tracks.mic.late) * 1e6) / 1e6 } } };
       const events = log.length ? log.flatMap(x => x.events || []) : meta.events || [];
       const transcript = log.length ? log.flatMap(x => x.transcript || []) : meta.transcript || [];
       const name = meta.name || 'Recording ' + new Date(meta.created || Date.now()).toLocaleString();

@@ -36,6 +36,8 @@ export async function readPictures(story, assets, frame, { every = 2, most = 60,
 }
 export const findings = (parts, salt, ok = {}) => scan(parts.texts, salt).filter(f => !ok[f.key]);
 export { hides };
+// What the last look at a finished file says about it (share-review.js), and where something can be done about it.
+export const lastLook = (parts, salt, review, label, act) => ({ found: findings(parts, salt, review?.ok), gaps: parts.gaps.filter(g => !review?.seen?.[g.id]), read: parts.texts.length, label, act });
 
 // The dialog. o: { title, parts() → {texts, gaps}, salt, review() → {ok, seen}, setReview(next), questions() → [{label, go}], go(item) → close?, fix(finding, how), read? }
 export async function sharingCheck(o) {

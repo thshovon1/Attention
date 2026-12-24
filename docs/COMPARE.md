@@ -1,5 +1,7 @@
 # 4.0 and 5.0 compared
 
+> Version 5.0.1 has the same features as 5.0.0 and [fixes three faults](#what-501-fixes).
+
 Version 5 has 17 upgrades. This page shows what each one changes, what behaves differently, and what costs more than before.
 
 ## Making something from your captures
@@ -52,11 +54,17 @@ The [measurements](PERFORMANCE.md) say how these numbers came about.
 
 ## What to know before you rely on it
 
-- **Check before sharing** can miss things. In Studio it is part of the **Cover** tool. The **Share** button shows the finished picture, without that list.
-- A microphone that only starts to deliver sound after the recording has begun can be up to about 40 ms out of step. 4.0 mixed both sounds while recording, so it didn't have this fault.
-- **Cancel** in the last moment of *Update from the page* comes too late, and the review opens anyway. Nothing has been replaced by then, so you can discard it.
+- **Check before sharing** can miss things, so look at the finished file too.
 - Backups contain the originals, hidden parts included, and aren't encrypted.
 - Captions need Chrome's own language pack.
+
+## What 5.0.1 fixes
+
+| | 5.0.0 | 5.0.1 |
+|---|---|---|
+| **Share** in Studio and the Library | Shows the finished file | Also lists possible personal details in it, and says when its text couldn't be read |
+| **A microphone that starts late** | Up to 41 ms out of step | Usually within 2 ms, 9 ms at most in 33 recordings |
+| **Cancel** while a screenshot is updated | Ignored in the last moment | Counts until the review opens |
 
 ## Unchanged
 

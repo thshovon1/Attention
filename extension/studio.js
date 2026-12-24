@@ -986,8 +986,8 @@ async function share() {
   const f=S.cur;
   if (!f) return;
   try {
-    const [{reviewFiles},blob]=await Promise.all([import('./share-review.js'),renderBlob(f)]);
-    await reviewFiles([new File([blob], fname(f)+'.png', {type:'image/png'})],true);
+    const [{reviewFiles},{shotParts,lastLook},blob]=await Promise.all([import('./share-review.js'),import('./sharing.js'),renderBlob(f)]);
+    await reviewFiles([new File([blob], fname(f)+'.png', {type:'image/png'})],true,{notes:[lastLook(shotParts(f),f.id,f.privacy?.review,'Check…',checkSharing)]});
   } catch { toast('Couldn’t prepare the finished image for review.',{tone:'err'}); }
 }
 let packing = false;
@@ -1047,7 +1047,7 @@ export async function updateFromPage() {
   try {
     if (!P || saved.dataset.state !== 'saved') await store(f); // marks and looks are part of what is compared
     const r = off ? { cancelled: true } : await chrome.runtime.sendMessage({ type: 'refresh', id, from: contextId() }).catch(e => ({ ok: false, error: e.message }));
-    busy(); if (r?.cancelled) { toast('Update cancelled. Nothing was changed.'); return; }
+    busy(); if (off || r?.cancelled) { if (r?.ok) await DB.unstage(id); toast('Update cancelled. Nothing was changed.'); return; } // Cancel counts until the review opens
     if (!r?.ok) { toast(r?.error || 'Couldn’t update this screenshot', { tone: 'err', ms: 6000 }); return; }
     if (S.cur === f) await reviewStaged(f);
   } finally { busy(); updating = null; }

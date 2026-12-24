@@ -34,8 +34,6 @@ node tests/all5.mjs dist
 
 Some suites compare picture and sound to within a few milliseconds. Leave the computer alone while they run, because other heavy work can make them fail.
 
-`heard-ui` fails some of the time in 5.0.0, even on a quiet computer. That is a real fault, not a flaky test: `micStart` in `db.js` lines up a microphone that started late by the ends of both files, and those are only as exact as one packet of sound.
-
 `node tests/all4.mjs dist` runs the browser checks that came with 4.0. Five of them are known to end differently, three of those on an untouched 4.0 as well. The top of `tests/all4.mjs` says why. Before distributing this build, check the popup and keyboard shortcuts, upgrade a test Library, capture a dynamic page, record with a real camera and microphone, check synchronized MP4 and WebM playback, and run the Chromium performance suite.
 
 ## Develop with Vite

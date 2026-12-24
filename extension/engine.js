@@ -187,6 +187,18 @@ export const Engine = (() => {
     rec.onerror = () => lostMic(s);
     s.micDone = new Promise(resolve => { rec.onstop = () => { resolve(); if (s.state === 'recording' || s.state === 'paused') lostMic(s); }; });
   }
+  // A microphone can still be waking up when the recording begins. Its file then starts late, but its times start at zero all the same.
+  // So the arrival of the first sound of each source is noted, on the clock both share. `late` is how much later the microphone came.
+  async function firstSound(s, track) {
+    const t = track.clone(), rd = new MediaStreamTrackProcessor({ track: t }).readable.getReader(), done = () => { rd.cancel().catch(() => {}); t.stop(); }; s.waiting.push(done);
+    try { const { value: v } = await rd.read(); if (!v) return null; const at = { stamp: v.timestamp / 1e6, came: (performance.now() - v.duration / 1000) / 1000 }; v.close(); return at; } finally { done(); }
+  }
+  async function noteLate(s, tab, mic) {
+    try {
+      const [a, b] = await Promise.all([firstSound(s, tab), firstSound(s, mic)]); if (!a || !b || s.acc || s.state !== 'recording' || !s.tracks?.mic) return; // after a pause the clocks no longer say the same
+      const came = b.came - a.came, stamp = b.stamp - a.stamp; s.tracks.mic.late = Math.round((Math.abs(stamp - came) < .1 ? stamp : came) * 1e6) / 1e6;
+    } catch { /* without it the ends of both files are compared, see db.js */ }
+  }
   function lostMic(s) { if (s.tracks?.mic && !s.tracks.mic.ended) { s.tracks.mic.ended = r3(elapsed(s)); s.o.onMicLost?.(); send({ type: 'rec-mic-lost' }); emit(s); } }
 
   async function start(o) {
@@ -195,7 +207,7 @@ export const Engine = (() => {
     if (+o.fps) q.fps = +o.fps; // a frame rate you chose wins over the quality preset
     const editable = !!(o.cam && o.camera?.editable && o.camera.layout === 'bubble');
     const s = { o, q, editable, adaptive: (!o.quality || o.quality === 'auto') && !+o.fps,
-      pending: 0, batch: 0, painted: 0, ticks: 0, late: 0, pressure: 0, good: 0, id: Date.now().toString(36), created: Date.now(), state: 'starting', t0: 0, acc: 0, seq: 0, size: 0, writes: Promise.resolve(), events: [], tx: [],
+      pending: 0, batch: 0, painted: 0, ticks: 0, late: 0, pressure: 0, good: 0, id: Date.now().toString(36), created: Date.now(), state: 'starting', t0: 0, acc: 0, seq: 0, size: 0, writes: Promise.resolve(), events: [], tx: [], waiting: [],
       cssW: o.area ? o.area.w : 0, layout: LAYOUTS.includes(o.camera?.layout) ? o.camera.layout : 'bubble', camOn: !!o.cam };
     E = s;
     try {
@@ -232,7 +244,7 @@ export const Engine = (() => {
       await LIVE.put(meta(s));
       if (o.video.readyState === 'ended') throw new Error('Screen sharing stopped. Choose a source and try again.');
       s.tk = ticker(1000);
-      s.release = markRecording(); s.camRec?.start(1000); s.micRec?.start(1000); rec.start(1000); s.t0 = Date.now(); s.previous = performance.now(); s.state = 'recording'; emit(s); s.comp?.draw();
+      s.release = markRecording(); if (micOut) noteLate(s, tabA, micOut); s.camRec?.start(1000); s.micRec?.start(1000); rec.start(1000); s.t0 = Date.now(); s.previous = performance.now(); s.state = 'recording'; emit(s); s.comp?.draw();
       const what = ({ tab: 'Tab recording', area: 'Tab recording (part of the page)', screen: 'Screen recording' })[o.mode] || 'Recording';
       send({ type: 'ledger', what, why: ['picture', tabA ? 'page sound' : '', micT ? 'microphone' : '', o.cam ? 'camera' : ''].filter(Boolean).join(', '), url: o.page?.url || '' });
       if (o.page) s.events.push({ k: 'nav', t: 0, url: o.page.url || '', title: o.page.title || '' });
@@ -289,7 +301,7 @@ export const Engine = (() => {
     } catch {stopMeter();}
   });
   function cleanup(s) {
-    s.stopMeter?.(); s.release?.();
+    s.stopMeter?.(); s.release?.(); s.waiting.forEach(f => f());
     s.micT?.removeEventListener('ended', s.micLost);
     if (s.ended) s.o.video.removeEventListener('ended', s.ended);
     s.tk?.terminate(); s.camTrack?.stop(); try { s.comp && s.comp.stop(); } catch { } try { s.ac && s.ac.close(); } catch { }

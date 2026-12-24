@@ -21,6 +21,10 @@ If you only want to look around, create a new Chrome profile and load version 5 
 
 This was tested with a profile that version 4 had filled with captures, edits, projects and settings. Nothing was lost, even when Chrome was stopped at six different moments of the first start.
 
+## From 5.0.0 to 5.0.1
+
+Replace the contents of the folder and press the reload arrow. The database stays the same, so 5.0.0 can still open it.
+
 ## Going back to 4
 
 1. Close Chrome and put the copied profile folder back.

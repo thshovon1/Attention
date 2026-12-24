@@ -872,11 +872,12 @@ async function download(list) {
 async function share(list) {
   if (S.packing) return; const task = new AbortController(); let done;
   try {
-    const [{ reviewFiles }, { finishedVideo }] = await Promise.all([import('./share-review.js'), import('./finish-video.js')]), out = [], videos = list.filter(isRec); let n = 0;
+    const [{ reviewFiles }, { finishedVideo }, { lastLook, shotParts, videoParts }] = await Promise.all([import('./share-review.js'), import('./finish-video.js'), import('./sharing.js')]), out = [], notes = [], videos = list.filter(isRec); let n = 0;
     if (videos.length) { S.packing = task; paintSel(); const status = h('span', { class: 'tnum' }, 'Making the finished video…'); done = toast(status, { icon: 'film', ms: 0, action: { label: 'Cancel', run: () => task.abort() } });
-      for (const it of videos) { const k = ++n; out.push(await finishedVideo(await original(it), { signal: task.signal, progress: p => { status.textContent = `Making ${videos.length > 1 ? `video ${k} of ${videos.length}` : 'the finished video'}… ${Math.round(p * 100)}%`; } })); } done(); done = null; }
-    for (const [blob, name] of await files(list.filter(it => !isRec(it)))) out.push(new File([blob], name, { type: blob.type }));
-    await reviewFiles(out);
+      for (const it of videos) { const k = ++n; out.push(await finishedVideo(await original(it), { signal: task.signal, state: s => notes.push(lastLook(videoParts(s, { title: s.rec.name }), it.id, s.privacy?.review, 'Open', () => open(it))), progress: p => { status.textContent = `Making ${videos.length > 1 ? `video ${k} of ${videos.length}` : 'the finished video'}… ${Math.round(p * 100)}%`; } })); } done(); done = null; }
+    const shots = list.filter(it => !isRec(it)); for (const [blob, name] of await files(shots)) out.push(new File([blob], name, { type: blob.type }));
+    for (const it of shots) { const f = await original(it); notes.push(lastLook(shotParts(f), it.id, f.privacy?.review, 'Open', () => open(it))); }
+    await reviewFiles(out, false, { notes });
   } catch (e) { if (e.name === 'Unsettled') toast(e.message, { tone: 'err', ms: 8000, action: { label: 'Open', run: () => open(list.find(isRec)) } }); else if (e.name !== 'AbortError') { console.warn(e); toast('These files can’t be shared from here. Download them instead.', { tone: 'err' }); } }
   finally { done?.(); if (S.packing === task) { S.packing = false; paintSel(); } }
 }

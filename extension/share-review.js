@@ -15,13 +15,13 @@ export async function partsOf(file) {
   out.push({ name, type: 'text/plain', blob: file, text: [doc.title, shown.textContent.replace(/[ \t]*\n\s*/g, '\n').trim(), ...say, more.replace(/data:[\w/+.-]+;base64,[\w+/=]+/g, '(picture)'), ...links.length ? ['Links in this page:', ...links] : []].filter(Boolean).join('\n') });
   const urls = new Set([...doc.querySelectorAll('img[src^="data:"],video[src^="data:"],source[src^="data:"]')].map(e => e.getAttribute('src')).concat(more.match(/data:[\w/+.-]+;base64,[\w+/=]+/g) || [])); for (const u of urls) { const b = await data(u); out.push({ name: `${b.type.startsWith('video/') ? 'Video' : 'Picture'} ${++n}`, type: b.type, blob: b, inside: name }); } const v = html.match(/id="video"[^>]*>([\w+/=]{100,})</); if (v) { const b = await data('data:video/mp4;base64,' + v[1]); out.push({ name: 'Video', type: 'video/mp4', blob: b, inside: name }); } return out;
 }
-// o: { original: recordings are the untouched originals, reviewed(files) runs once every part has been opened, save: offer nothing but closing }
+// o: { notes: for each file, what was found in the text it was made from (lastLook in sharing.js), original: recordings are the untouched originals, reviewed(files) runs once every part has been opened, save: offer nothing but closing }
 export async function reviewFiles(files, copyInstead = false, o = {}) {
   if (!files.length) return;
   const supported = navigator.canShare?.({ files }) ?? !!navigator.share;
   if (!supported && !copyInstead && !o.reviewed) return toast('Sharing is unavailable for this selection. Download the files instead.', { tone: 'err' });
-  let parts; try { parts = (await Promise.all(files.map(partsOf))).flat(); } catch (e) { return toast(e.message || 'This file could not be opened for review.', { tone: 'err' }); }
-  const view = h('div', { class: 'review-media' }), info = h('b', { class: 'review-name' }), status = h('p', { role: 'status' }), found = h('div', { class: 'linked warn', hidden: true });
+  let parts; try { parts = (await Promise.all(files.map(async (f, n) => (await partsOf(f)).map(p => ({ ...p, note: o.notes?.[n] }))))).flat(); } catch (e) { return toast(e.message || 'This file could not be opened for review.', { tone: 'err' }); }
+  const view = h('div', { class: 'review-media' }), info = h('b', { class: 'review-name' }), status = h('p', { role: 'status' }), found = h('div', { class: 'linked warn', hidden: true, 'aria-live': 'polite' });
   const prev = h('button', { class: 'btn icon', 'aria-label': 'Previous file', onclick: () => show(index - 1) }, icon('chevron-left')), next = h('button', { class: 'btn icon', 'aria-label': 'Next file', onclick: () => show(index + 1) }, icon('chevron-right')), count = h('span', { class: 'tnum' });
   const zoom = h('button', { class: 'btn ghost', onclick: () => { const big = view.classList.toggle('actual'); zoom.textContent = big ? 'Fit' : 'Actual pixels'; zoom.setAttribute('aria-pressed', String(big)); } }, 'Actual pixels'), can = supported || copyInstead;
   const done = h('button', { class: 'btn primary', onclick: async () => {
@@ -34,11 +34,17 @@ export async function reviewFiles(files, copyInstead = false, o = {}) {
   const d = h('dialog', { class: 'dialog share-check', 'aria-label': 'Check files before sharing' }, h('header', {}, h('h2', {}, 'Check before sharing'), status), h('section', {}, info, view, found), h('footer', {}, prev, count, next, zoom, h('span', { class: 'grow' }), h('button', { class: 'btn', onclick: () => d.close() }, can ? 'Cancel' : 'Close'), done));
   let index = 0, url; const seen = new Set(), tick = i => { seen.add(i); done.disabled = seen.size !== parts.length; if (seen.size === parts.length && o.reviewed) { const f = o.reviewed; o.reviewed = null; f(files); } };
   function release() { const video = view.querySelector('video'); if (video) { video.pause(); video.removeAttribute('src'); video.load(); } if (url) URL.revokeObjectURL(url); view.replaceChildren(); url = null; }
+  // Pictures and videos can't be searched themselves. What Attention knows about the words in them comes from the capture they were made from.
+  function told({ found: list, gaps, read, label, act }) {
+    const all = [...new Set(list.map(f => `${f.label.toLowerCase()} ${f.masked}`))], n = all.length, go = h('button', { class: 'btn ghost sm', onclick: () => { d.close(); act(); } }, label); found.hidden = false; found.classList.toggle('warn', n > 0);
+    found.replaceChildren(icon(n ? 'triangle-alert' : gaps.length ? 'info' : 'shield-check', 'i sm'), h('span', {}, n || gaps.length ? [n && `Possible personal details: ${all.slice(0, 4).join(', ')}${n > 4 ? ` and ${n - 4} more` : ''}.`, ...gaps.map(g => g.why)].filter(Boolean).join(' ') : read ? 'No personal details found in the text Attention could read. It can miss things.' : 'There was no text to check.'), ...n || gaps.length ? [go] : []);
+  }
   function show(i) {
-    release(); index = i; const { blob, name, type, text, inside } = parts[i], movie = type.startsWith('video/');
+    release(); index = i; const { blob, name, type, text, inside, note } = parts[i], movie = type.startsWith('video/');
     status.textContent = movie ? (o.original ? 'This is the original recording. Cuts, blur and other editor changes are excluded. To share an edited video, use Export in the editor.' : 'This is the finished video, exactly as it will be shared. Play it through.') : text != null ? 'Every word someone could read in this file, including picture descriptions and links.' : 'Inspect the final image, including the edges of any crops and masks.' + (parts.length > 1 ? ' Preview every file to enable sharing.' : '');
     info.textContent = (inside ? inside + ' › ' : '') + name; count.textContent = (i + 1) + ' / ' + parts.length; view.classList.remove('actual'); zoom.hidden = movie || text != null; zoom.textContent = 'Actual pixels'; zoom.setAttribute('aria-pressed', 'false'); prev.disabled = !i; next.disabled = i === parts.length - 1; done.disabled = seen.size !== parts.length; found.hidden = true;
     if (text != null) { const hits = findIn(text); found.hidden = !hits.length; if (hits.length) found.replaceChildren(icon('triangle-alert', 'i sm'), h('span', {}, 'Still in this file: ' + [...new Set(hits.map(f => `${KINDS[f.kind].toLowerCase()} ${mask(f.kind, text.slice(f.at, f.at + f.len))}`))].slice(0, 4).join(', '))); view.append(h('pre', { class: 'review-text', tabindex: 0 }, text)); return tick(i); }
+    if (note) told(note);
     const media = h(movie ? 'video' : 'img', movie ? { controls: true, preload: 'metadata' } : { alt: name });
     media[movie ? 'onloadedmetadata' : 'onload'] = () => { if (media.isConnected && index === i) tick(i); }; media.onerror = () => { if (media.isConnected) { seen.delete(i); done.disabled = true; status.textContent = 'Cannot preview this file. Review it in the editor before sharing.'; } };
     view.append(media); media.src = url = URL.createObjectURL(blob);

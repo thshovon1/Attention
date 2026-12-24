@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Attention",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "description": "Capture, record and polish your screen in seconds.",
   "permissions": [
     "activeTab",

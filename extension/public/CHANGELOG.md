@@ -1,3 +1,11 @@
+# Attention 5.0.1
+
+- Share in Studio and in the Library now lists possible personal details, such as email addresses and card numbers, before a picture or video leaves. It also says when the text in a file could not be read. One click takes you to where you can cover them.
+- A microphone that is still waking up when a recording begins is now placed where it was heard. In 5.0.0 it could be up to about 40 ms out of step. Recordings made with 5.0.0 stay as they are.
+- Cancel during Update from the page counts until the review opens. In 5.0.0 a cancel in the last moment was ignored.
+
+Coming from 5.0.0, nothing in the local database changes.
+
 # Attention 5.0.0
 
 ## Stories, versions and branches
