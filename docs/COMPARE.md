@@ -54,6 +54,7 @@ The [measurements](PERFORMANCE.md) say how these numbers came about.
 
 - **Check before sharing** can miss things. In Studio it is part of the **Cover** tool. The **Share** button shows the finished picture, without that list.
 - A microphone that only starts to deliver sound after the recording has begun can be up to about 40 ms out of step. 4.0 mixed both sounds while recording, so it didn't have this fault.
+- **Cancel** in the last moment of *Update from the page* comes too late, and the review opens anyway. Nothing has been replaced by then, so you can discard it.
 - Backups contain the originals, hidden parts included, and aren't encrypted.
 - Captions need Chrome's own language pack.
 
