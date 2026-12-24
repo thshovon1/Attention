@@ -1,0 +1,23 @@
+.kitHead,.kitRow{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.kitHead .btn{font-size:11.5px;gap:4px;padding-inline:6px;color:var(--acc-text)}
+.kitSamples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px 5px;margin-top:6px}
+.kitSample{display:grid;grid-template-rows:34px auto;align-items:center;gap:4px;position:relative;border:0;background:none;padding:0;font-size:10.5px;color:var(--soft);min-width:0}
+.kitSample span{grid-row:2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.kitSample canvas,.kitSample.transparent::before{grid-row:1;display:block;width:100%;height:34px;border:1px solid var(--line);border-radius:7px;box-shadow:var(--sh-1)}
+.kitSample.transparent::before{content:"";background:repeating-conic-gradient(var(--checker) 0 25%,var(--panel) 0 50%) 0 0/9px 9px}
+.kitSample::after{content:"";position:absolute;inset:7px 18% auto;height:20px;background:linear-gradient(160deg,#fefefe,#dce5eb);border:1px solid #ffffffa0;box-shadow:0 4px 7px -2px #0005;border-radius:4px;transition:transform var(--d-2) var(--ease-out)}
+.kitSample:hover::after{transform:translateY(-2px) scale(1.06)}
+.kitSample:hover{color:var(--acc-text)}
+.kitRow{margin-top:5px;background:var(--raise);border:1px solid var(--line);border-radius:var(--r)}
+.kitRow>button:first-child{min-width:0;flex:1;justify-content:start}
+.kitRow>button span{overflow:hidden;text-overflow:ellipsis}
+.kitbox{display:grid;gap:10px}
+.kitbox>label{display:grid;grid-template-columns:100px 1fr;align-items:center;gap:6px}
+.kitbox label>.field{width:100%;min-width:0}
+.kitbox input[type=color]{padding:0;border:none;width:54px;height:25px;background:transparent;cursor:pointer}
+.kitdialog[open]{display:flex;flex-direction:column}
+.kitdialog section{min-height:0}
+#capture-style .kitPicker{padding:10px 18px 14px;border-bottom:1px solid var(--line)}
+#capture-style .kitSamples{grid-template-columns:repeat(7,1fr)}
+#capture-style .savedKits{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:0 8px}
+@media(max-width:680px){#capture-style .kitSamples{grid-template-columns:repeat(4,1fr)}}

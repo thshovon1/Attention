@@ -1,0 +1,128 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Settings · Attention</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="doc.css"><link rel="stylesheet" href="options.css"></head><body>
+<header class="topbar">
+  <span class="mark"><img src="/icons/48.png" alt=""></span><h1>Settings</h1>
+  <span class="saved" id="saved" role="status" aria-live="polite"><svg class="i sm"><use href="/icons.svg#check"/></svg>Saved</span>
+  <span class="grow"></span><span class="ver tnum" id="ver"></span><span id="end"></span>
+</header>
+<div class="page">
+<nav class="toc" aria-label="Sections">
+  <a href="#appearance"><svg class="i"><use href="/icons.svg#palette"/></svg>Appearance</a>
+  <a href="#capture"><svg class="i"><use href="/icons.svg#camera"/></svg>Capture</a>
+  <a href="#capture-style"><svg class="i"><use href="/icons.svg#squircle"/></svg>Capture style</a>
+  <a href="#saving"><svg class="i"><use href="/icons.svg#folder-open"/></svg>Saving</a>
+  <a href="#shortcuts"><svg class="i"><use href="/icons.svg#keyboard"/></svg>Shortcuts</a>
+  <a href="#ai"><svg class="i"><use href="/icons.svg#sparkles"/></svg>On-device AI</a>
+  <a href="#captions"><svg class="i"><use href="/icons.svg#captions"/></svg>Captions</a>
+  <a href="#storage"><svg class="i"><use href="/icons.svg#hard-drive"/></svg>Storage</a>
+  <a href="#privacy"><svg class="i"><use href="/icons.svg#shield-check"/></svg>Privacy</a>
+</nav>
+<main>
+<section id="appearance">
+  <header><h2>Appearance</h2><p>Applies to every Attention page at once.</p></header>
+  <div class="card look">
+    <div class="mini" aria-hidden="true">
+      <div class="mh"><i class="mk"></i><b></b><span class="grow"></span><i></i><i></i></div>
+      <div class="mseg"><i class="on"></i><i></i></div>
+      <div class="mtiles"><i></i><i></i><i></i></div>
+      <div class="mrow"><b></b><span class="grow"></span><i class="mchip"></i></div>
+      <div class="mrow"><b></b><span class="grow"></span><i class="msw"></i></div>
+    </div>
+    <div class="lookc">
+      <div class="lbl">Theme</div>
+      <div id="theme" role="group" aria-label="Theme">
+        <button data-v="auto"><i aria-hidden="true"></i>System</button>
+        <button data-v="light"><i aria-hidden="true"></i>Porcelain</button>
+        <button data-v="dark"><i aria-hidden="true"></i>Obsidian</button>
+        <button data-v="midnight"><i aria-hidden="true"></i>Midnight</button>
+      </div>
+      <div class="lbl">Accent</div>
+      <div class="accents" id="accents" role="group" aria-label="Accent colour"></div>
+      <label class="row density"><span class="grow lbl">Compact popup<small>Use smaller capture buttons and tighter spacing.</small></span><span class="toggle"><input id="compact" type="checkbox"><i></i></span></label>
+    </div>
+  </div>
+</section>
+
+<section id="capture">
+  <header><h2>Capture</h2><p>Every screenshot is copied to your clipboard and shown on a small card on the page.</p></header>
+  <div class="card">
+    <div class="row"><span class="grow lbl">Download format<small>For Save on the card and in Studio. The clipboard always gets PNG.</small></span>
+      <select id="fmt" class="field w-sel" aria-label="Download format"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select></div>
+    <div class="row"><span class="grow lbl">Delay<small>Wait before capturing, to open a menu or hover something first.</small></span>
+      <div class="chips" id="delay" role="group" aria-label="Delay"><button class="chip" data-d="0">Off</button><button class="chip" data-d="3">3s</button><button class="chip" data-d="5">5s</button><button class="chip" data-d="10">10s</button></div></div>
+  </div>
+</section>
+
+<section id="capture-style">
+  <header><h2>Capture style</h2><p>Every new capture gets this look on the clipboard, the card and saved files. Change one shot in Studio; “Use as my capture style” there saves it here.</p></header>
+  <div class="card">
+    <div class="block cs-prev"><canvas id="capPreview" aria-label="Preview of the capture style"></canvas></div>
+    <label class="row"><span class="grow lbl">Original pixels<small>Copy captures exactly as they are: square corners, nothing around them.</small></span>
+      <span class="toggle"><input type="checkbox" id="capOriginal"><i></i></span></label>
+    <div class="block ctls" id="capCtls">
+      <label class="ctl"><span class="lbl">Corners</span><input type="range" id="capRadius" min="0" max="32" step="1"><output class="tnum"></output></label>
+      <label class="ctl"><span class="lbl">Padding</span><input type="range" id="capPad" min="0" max="160" step="4"><output class="tnum"></output></label>
+      <label class="ctl" id="capShadowRow"><span class="lbl">Shadow</span><input type="range" id="capShadow" min="0" max="80" step="1"><output class="tnum"></output></label>
+    </div>
+    <div class="row" id="capBgRow" hidden><span class="grow lbl">Background<small>Fills the padding.</small></span><div class="bgs" id="capBg" role="group" aria-label="Background"></div></div>
+  </div>
+</section>
+
+<section id="saving">
+  <header><h2>Saving</h2><p>Names and places for everything you download from Attention.</p></header>
+  <div class="card">
+    <div class="block"><label class="lbl" for="pat">File name</label><input type="text" id="pat" class="field" spellcheck="false" placeholder="{site} {date} {time}">
+      <p class="hint">Use {site}, {title}, {date}, {time} and {kind}. Example: <code id="patx"></code></p></div>
+    <div class="block"><label class="lbl" for="fold">Folder inside Downloads</label><input type="text" id="fold" class="field" spellcheck="false" placeholder="Optional, for example Attention"></div>
+    <label class="row"><span class="grow lbl">Ask where to save each file<small>Opens Chrome’s Save dialog for every download.</small></span><span class="toggle"><input type="checkbox" id="ask"><i></i></span></label>
+  </div>
+</section>
+
+<section id="shortcuts">
+  <header><h2>Shortcuts</h2><p>Chrome assigns the keys. One can be missing when another extension already uses it.</p></header>
+  <div class="card"><div id="keys"></div>
+    <div class="row"><span class="grow muted" id="keysNote"></span><button id="keyset" class="btn"><svg class="i"><use href="/icons.svg#external-link"/></svg>Change in Chrome</button></div></div>
+</section>
+
+<section id="ai">
+  <header><h2>On-device AI</h2><p>Names captures, tidies recorded steps and reads text in images with Chrome’s built-in model. It runs on this computer; nothing is uploaded.</p></header>
+  <div class="card">
+    <div class="row"><span class="grow lbl">Model<small id="aiNote"></small></span><span class="badge" id="aiState"></span><button class="btn sm" id="aiGet" hidden><svg class="i sm"><use href="/icons.svg#download"/></svg>Download</button></div>
+    <div class="block" id="aiProg" hidden><progress class="bar" id="aiBar" max="1" value="0"></progress></div>
+    <label class="row"><span class="grow lbl">Use on-device AI<small>Smart names and steps. The plain name is kept when the model can’t help.</small></span><span class="toggle"><input type="checkbox" id="aiOn"><i></i></span></label>
+  </div>
+</section>
+
+<section id="captions">
+  <header><h2>Captions</h2><p>Live captions while you record, from Chrome’s on-device speech recognition. Nothing is sent to a server.</p></header>
+  <div class="card">
+    <div class="row"><span class="grow lbl">Speech recognition<small id="srNote"></small></span><span class="badge" id="srState"></span><button class="btn sm" id="srGet" hidden><svg class="i sm"><use href="/icons.svg#download"/></svg>Install</button></div>
+    <label class="row"><span class="grow lbl">Caption recordings<small>Makes a transcript you can edit and export.</small></span><span class="toggle"><input type="checkbox" id="capsOn"><i></i></span></label>
+  </div>
+</section>
+
+<section id="storage">
+  <header><h2>Storage</h2><p>Automatic cleanup skips pinned captures and project assets. Your work stays in this browser. <a href="projects.html">Back up a project</a> before clearing your data or uninstalling Attention.</p></header>
+  <div class="card">
+    <div class="row"><span class="grow lbl">Screenshots</span>
+      <select id="ik" class="field w-sel" aria-label="Clear screenshots"><option value="day">Clear after 24 hours</option><option value="close">Clear when Studio closes</option><option value="week">Clear after 7 days</option></select></div>
+    <div class="row"><span class="grow lbl">Recordings</span>
+      <select id="rk" class="field w-sel" aria-label="Clear recordings"><option value="day">Clear after 24 hours</option><option value="week">Clear after 7 days</option><option value="never">Keep until I delete them</option></select></div>
+    <div class="row"><span class="grow lbl">In use<small id="use"></small><progress class="bar" id="storageGauge" aria-label="Local storage used" max="1" hidden></progress><small id="storageWarning" role="status" hidden></small></span>
+      <button id="clr" class="btn danger"><svg class="i"><use href="/icons.svg#trash-2"/></svg>Clear everything</button></div>
+  </div>
+</section>
+
+<section id="privacy">
+  <header><h2>Privacy</h2><p>Each time Attention used a power a web page doesn’t have: Chrome’s debugger for full-size rendering and device emulation, or recording the tab, screen, microphone or camera. Kept only in this browser.</p></header>
+  <div class="card">
+    <label class="row"><span class="grow lbl">Keep a permission log<small>The newest 300 entries.</small></span><span class="toggle"><input type="checkbox" id="ledgerOn"><i></i></span></label>
+    <div class="block"><table id="ledger"></table></div>
+    <div class="row"><span class="grow muted tnum" id="ledgerN"></span><button id="ledgerClr" class="btn">Clear the log</button></div>
+  </div>
+</section>
+</main>
+</div>
+<script type="module" src="options.js"></script>
+</body></html>

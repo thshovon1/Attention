@@ -1,0 +1,25 @@
+{
+  "name": "attention",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Capture, record and polish your screen in seconds.",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build --watch --mode development",
+    "test": "npm run build && bash tests/all.sh dist",
+    "perf": "npm run build && bash tests/perf.sh dist",
+    "zip": "npm run build && cd dist && zip -qr ../attention.zip .",
+    "bench": "npm run build && bash tests/bench.sh dist",
+    "icons": "node scripts/icons.mjs",
+    "app-icon": "node scripts/app-icon.mjs",
+    "build:offline": "node scripts/offline.mjs"
+  },
+  "devDependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
+    "@resvg/resvg-js": "2.6.2",
+    "lucide-static": "0.468.0",
+    "mediabunny": "1.65.2",
+    "vite": "7.3.8"
+  }
+}

@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Attention video editor</title>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="editor-header.css"></head><body>
+<header class="topbar">
+  <a class="mark" href="library.html#recordings" aria-label="Library"><img src="/icons/48.png" alt=""></a>
+  <a class="btn ghost sm back" href="library.html#recordings"><svg class="i sm"><use href="/icons.svg#chevron-left"/></svg>Library</a>
+  <span class="vr"></span>
+  <input id="name" class="doc-name" spellcheck="false" placeholder="Untitled" aria-label="Recording name">
+  <span id="saved" class="saved" role="status" aria-live="polite"></span>
+  <span class="grow"></span>
+  <div id="edit">
+    <button id="undo" class="btn ghost icon" aria-label="Undo" data-tip="Undo" disabled><svg class="i"><use href="/icons.svg#undo-2"/></svg></button>
+    <button id="redo" class="btn ghost icon" aria-label="Redo" data-tip="Redo" disabled><svg class="i"><use href="/icons.svg#redo-2"/></svg></button>
+    <span class="vr"></span>
+  <button id="editor-more" type="button" class="btn ghost icon" aria-label="More actions" data-tip="More actions" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="/icons.svg#ellipsis"/></svg></button>
+    <button id="exp" class="btn primary" disabled>Export</button>
+  </div>
+</header>
+<main id="app" inert>
+  <section id="work">
+    <div id="stage" class="stage">
+      <div id="picture">
+        <canvas id="before" aria-label="Unedited screen" hidden></canvas>
+        <canvas id="cv" aria-label="Edited preview"></canvas>
+      </div><div id="load" class="skel" role="status" aria-label="Loading the recording"></div>
+      <div id="views" class="hud" role="group" aria-label="Preview" hidden></div>
+      <div id="hud" class="hud" role="status" hidden></div>
+      <span id="info" class="info tnum"></span>
+      <span id="viewhint" class="tnum" hidden></span>
+    </div>
+    <div id="tbar">
+      <div id="resize" role="separator" aria-label="Timeline height" aria-controls="lanes" aria-orientation="horizontal" tabindex="0" data-tip="Drag to resize · Double-click to reset"></div>
+      <span id="time" class="tnum"><b>0:00.00</b><span>0:00.00</span></span>
+      <div id="transport"></div>
+      <div id="tools"></div>
+    </div>
+    <div id="lanes">
+      <div id="labs"></div>
+      <div id="scroll"><div id="inner">
+        <div id="ruler"><canvas class="strip"></canvas></div>
+        <div id="tv" class="lane video"><canvas class="strip"></canvas></div>
+        <div id="tc" class="lane"></div><div id="tz" class="lane"></div><div id="tt" class="lane"></div><div id="tm" class="lane"></div><div id="tu" class="lane"></div>
+        <div id="ph"><i class="grab"></i></div><div id="snap" hidden></div>
+      </div></div>
+    </div>
+  </section>
+  <aside id="panel" class="inspector" aria-live="polite">
+    <div class="skels" aria-hidden="true"><i class="skel" style="width:46%"></i><i class="skel" style="width:78%;height:10px"></i><i class="skel tall"></i><i class="skel"></i><i class="skel" style="width:62%"></i></div>
+  </aside>
+  <nav id="rail" class="rail" role="tablist" aria-label="Panels" aria-orientation="vertical"></nav>
+</main>
+<section id="empty" class="empty" hidden>
+  <div class="art"><svg class="i"><use href="/icons.svg#video-off"/></svg></div>
+  <h3>This recording isn’t here</h3>
+  <p>It may have been deleted, or the link comes from another browser. Everything you have recorded is in the Library.</p>
+  <a class="btn primary" href="library.html#recordings"><svg class="i sm"><use href="/icons.svg#library-big"/></svg>Open the Library</a>
+</section>
+<script type="module" src="editor.js"></script>
+<script type="module" src="editor-header.js"></script>
+</body></html>

@@ -1,0 +1,197 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Help · Attention</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="doc.css"></head><body>
+<header class="topbar">
+  <span class="mark"><img src="/icons/48.png" alt=""></span><h1>Help</h1><span class="grow"></span>
+  <a class="btn ghost sm" href="library.html"><svg class="i sm"><use href="/icons.svg#library-big"/></svg>Library</a>
+  <a class="btn ghost sm" href="options.html" id="end"><svg class="i sm"><use href="/icons.svg#settings-2"/></svg>Settings</a>
+</header>
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <label class="filter"><svg class="i sm"><use href="/icons.svg#search"/></svg><input id="filter" class="field" type="search" placeholder="Filter help" autocomplete="off" spellcheck="false" aria-label="Filter help"></label>
+  <a href="#whats-new"><svg class="i"><use href="/icons.svg#gift"/></svg>What’s new</a>
+  <a href="#workspaces"><svg class="i"><use href="/icons.svg#layers"/></svg>Projects</a>
+  <a href="#shots"><svg class="i"><use href="/icons.svg#camera"/></svg>Screenshots</a>
+  <a href="#library"><svg class="i"><use href="/icons.svg#library-big"/></svg>Library</a>
+  <a href="#studio"><svg class="i"><use href="/icons.svg#pencil"/></svg>Studio</a>
+  <a href="#rec"><svg class="i"><use href="/icons.svg#video"/></svg>Recording</a>
+  <a href="#editor"><svg class="i"><use href="/icons.svg#clapperboard"/></svg>Video editor</a>
+  <a href="#ai"><svg class="i"><use href="/icons.svg#sparkles"/></svg>On-device AI</a>
+  <a href="#save"><svg class="i"><use href="/icons.svg#hard-drive"/></svg>Saving and storage</a>
+  <a href="#cmdk"><svg class="i"><use href="/icons.svg#command"/></svg>Command palette</a>
+  <a href="#look"><svg class="i"><use href="/icons.svg#palette"/></svg>Appearance</a>
+</nav>
+<main>
+<section id="whats-new">
+  <header><div class="release"><span class="badge acc">4.0</span><span class="eyebrow">Release notes</span></div>
+    <h2>What’s new in Attention 4</h2><p>Build a project, style a capture and prepare it for different screens.</p></header>
+  <div class="card tiles">
+    <div class="tile lead"><svg class="i"><use href="/icons.svg#layers"/></svg><b>Projects</b><p>Collect screenshots, reference images, video and notes. Set a shared brand kit and format, then choose Use project style in the editor.</p></div>
+    <div class="tile lead"><svg class="i"><use href="/icons.svg#sparkles"/></svg><b>Smart composition</b><p>Studio samples your image for suggested looks. Try a title, group layers and choose Formats and framing for different output sizes.</p></div>
+    <div class="tile"><svg class="i"><use href="/icons.svg#library-big"/></svg><b>Search and preview</b><p>Press Q on a search result. Jump to matching lines in a screenshot when text positions are available, or to a phrase in a recording.</p></div>
+    <div class="tile"><svg class="i"><use href="/icons.svg#clapperboard"/></svg><b>Video framing</b><p>Preview alternate crops, move the camera between poses and check for overlapping captions and titles. Save a framing choice for each format.</p></div>
+    <div class="tile"><svg class="i"><use href="/icons.svg#history"/></svg><b>Export recovery</b><p>If the export tab closes unexpectedly, open Export recovery in the Library. Eligible jobs can restart from the beginning for up to 24 hours with the original media.</p></div>
+    <div class="tile"><svg class="i"><use href="/icons.svg#moon"/></svg><b>Midnight and compact mode</b><p>Choose a theme in Settings or use the density control in the popup for a smaller footprint.</p></div>
+    <div class="tile"><svg class="i"><use href="/icons.svg#scan"/></svg><b>Tall screenshots</b><p>Long native captures use image strips where possible. Review any privacy masks after refreshing a page whose layout may have changed.</p></div>
+    <div class="tile"><svg class="i"><use href="/icons.svg#shield-check"/></svg><b>Check before sharing</b><p>Inspect the actual files in the share dialog. Library video sharing uses the original screen track. Export from the editor for the finished edit.</p></div>
+  </div>
+</section>
+
+<section id="workspaces">
+  <header><h2>Projects</h2><p><a href="projects.html">Open Projects</a> to start or restore a workspace.</p></header>
+  <div class="card prose">
+    <div class="sub"><h3>Collect and style</h3><ul>
+      <li>Choose <b>New project</b> and give it a name. Add captures from the Library or import PNG, JPEG and WebP references from the project menu.</li>
+      <li>Choose <b>Set project style</b> to save a copy of a brand kit and select the preferred aspect ratio. Add notes in the same dialog. Use the project menu to edit these choices later.</li>
+      <li>Open a linked capture and choose <b>Use project style</b>. If it belongs to multiple styled projects, the last project you opened takes priority.</li>
+      <li>Deleting a project removes its notes and links. The original captures remain subject to your cleanup settings. A missing item indicates that its original was removed.</li>
+    </ul></div>
+    <div class="sub"><h3>Back up and restore</h3><ul>
+      <li><b>Back up</b> saves a private .attention file containing original media, linked artboard assets, text, notes and edits. Crops and blurs are reversible in this file. Keep it private and share finished exports instead.</li>
+      <li><b>Restore</b> checks the file for damage and imports a separate project with new copies. Only open trusted archives. Refresh links to original websites are disconnected in restored copies.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="shots">
+  <header><h2>Screenshots</h2><p>Every capture is copied to the clipboard at once and shown on a small card on the page.</p></header>
+  <div class="card prose">
+    <div class="sub"><h3>Ways to capture</h3><ul>
+      <li><b>Visible area</b> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>V</kbd>, <b>Full page</b> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>F</kbd> and <b>Select an area</b> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd> are Chrome’s default keys. Element, Responsive, All tabs and Same area again are in the popup and the command palette; give them keys in Chrome’s shortcut settings.</li>
+      <li><b>Select an area:</b> drag a box. Before you press, the element under the pointer is outlined; a click without dragging takes exactly that element. While you hold the mouse, roll the wheel or move to the top or bottom edge and the box keeps growing past the screen. <kbd>Esc</kbd> cancels.</li>
+      <li><b>Same area again</b> captures the last area you chose on that tab, so a before and after line up exactly.</li>
+      <li><b>Element:</b> hover and click any part of a page. <kbd>↑</kbd> takes the parent, <kbd>↓</kbd> goes back in, <kbd>↵</kbd> takes the highlighted one.</li>
+      <li><b>Full page</b> loads the page within a time limit and restores your scroll position. Moving or delayed content can change during capture. Chrome briefly shows “Attention started debugging this browser” while it renders.</li>
+      <li><b>Responsive</b> shows the page on a phone, a tablet and a desktop, each on its own and all three side by side.</li>
+      <li><b>Hide private info</b> covers emails, card numbers, API keys and password fields before the shot is taken.</li>
+    </ul></div>
+    <div class="sub"><h3>Your capture style</h3><ul>
+      <li>New screenshots copy with your saved corners and padding: rounded, with no padding, unless you change it. Set it in Settings, or make a picture’s look your style with <b>Use as my capture style</b> in Studio.</li>
+      <li>The picture in the Library and in Studio stays exactly as captured, so you can always style it differently later.</li>
+    </ul></div>
+    <div class="sub"><h3>The capture card</h3><ul>
+      <li><b>Quick Edit</b> opens the small editor. <b>Studio</b> opens the full editor, <b>Copy text</b> copies the words that were on the page, <b>Save</b> downloads the file and <b>Pin</b> keeps it in the Library. The ⋯ menu has Same area again and Delete.</li>
+      <li>Drag the thumbnail into another app or site to drop the picture there.</li>
+      <li>Several captures stack, newest in front; hovering pauses them. If a page blocks the clipboard, the card says so and offers Copy instead of pretending it worked.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="library">
+  <header><h2>Library</h2><p>Everything you capture, in one place on this computer.</p></header>
+  <div class="card prose">
+    <div class="sub"><ul>
+      <li>Choose <b>All captures</b>, <b>Screenshots</b>, <b>Recordings</b> or <b>Pinned</b> on the left, or a site to see only what came from it. Sort by newest, oldest, size or name, as a grid or a list.</li>
+      <li><b>Search</b> (<kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>F</kbd>) looks in names, page titles and addresses, the text in screenshots and what was said in recordings, and shows where it matched.</li>
+      <li>Hover a recording to scrub. Quick Look previews the original screen track. Use the editor to preview the complete composition, including a separately recorded camera.</li>
+      <li>Projects protect their captures from automatic cleanup. Ordinary folders only organise captures. <b>Pin</b> a screenshot or a recording to keep it until you delete it.</li>
+      <li><b>New capture</b> captures the page you were last on in this window; its menu has the other modes, recording and import.</li>
+    </ul></div>
+    <div class="sub"><h3>Selecting and the keyboard</h3><ul>
+      <li>Click the circle on a picture, or hold <kbd>Ctrl</kbd> or <kbd>Shift</kbd> and click, to select. The bar at the bottom copies, downloads (several as one ZIP), pins, shares or deletes; Delete can be undone.</li>
+      <li>Arrow keys move, <kbd>↵</kbd> opens, <kbd>Space</kbd> selects, <kbd>Ctrl</kbd> <kbd>A</kbd> selects all, <kbd>P</kbd> pins, <kbd>F2</kbd> renames, <kbd>Delete</kbd> deletes and <kbd>Esc</kbd> clears the selection.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="studio">
+  <header><h2>Studio</h2><p>The screenshot editor: annotate, style and export.</p></header>
+  <div class="card prose">
+    <div class="sub"><h3>Tools</h3><ul>
+      <li>The tool dock under the picture shows each tool with its key. <kbd>Esc</kbd> goes back to Select. Callout, Pixelate and Emoji join arrows, boxes, highlights, text, steps, blur, spotlight and magnify.</li>
+      <li>Select a mark to see its handles and a small toolbar for colour, size, duplicate (<kbd>Ctrl</kbd> <kbd>D</kbd>), order and delete.</li>
+      <li>Marks snap to the picture’s edges and centre and to each other. <kbd>Shift</kbd> keeps angles and squares, <kbd>Alt</kbd>-drag duplicates, arrow keys nudge by 1 pixel and <kbd>Shift</kbd> with an arrow key by 10.</li>
+      <li><b>Layers</b> lists marks top to bottom: drag to reorder, hide (hidden marks are not exported) or lock.</li>
+    </ul></div>
+    <div class="sub"><h3>Style, text and more</h3><ul>
+      <li><b>Style</b> previews every look on your own picture: backdrop, layout, shadow, border, frame and watermark. <b>Use as my capture style</b> makes a look the one every new capture starts with; its menu resets a picture to that style.</li>
+      <li><b>Text</b> lists the words on the page when it was captured; drag over the picture to select lines and copy them.</li>
+      <li>Select several screenshots in the sidebar and <b>Combine</b> them into a collage.</li>
+      <li><b>Compare with…</b> marks what changed between two screenshots; <b>Update from the page</b> captures a live screenshot again and keeps the old one as a version.</li>
+      <li><kbd>Ctrl</kbd> <kbd>C</kbd> copies the finished picture, <kbd>Ctrl</kbd> <kbd>S</kbd> downloads it as PNG, JPEG or WebP. Exports are always full resolution.</li>
+      <li><kbd>Ctrl</kbd> + scroll or a pinch zooms; <kbd>Ctrl</kbd> <kbd>0</kbd> fits, <kbd>Ctrl</kbd> <kbd>1</kbd> shows actual pixels. Hold <kbd>Space</kbd> and drag to move around.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="rec">
+  <header><h2>Recording</h2><p>Record a tab, an area or your whole screen, with your voice and camera if you like.</p></header>
+  <div class="card prose">
+    <div class="sub"><ul>
+      <li><b>Tab</b> and <b>Area</b> start from the popup with a short countdown on the page. <b>Screen</b> opens the recorder so Chrome can ask which screen or window.</li>
+      <li><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>Q</kbd> starts or stops recording the current tab. The floating controls pause, stop, mute the microphone, turn the camera off and change its layout.</li>
+      <li>Enable <b>Editable camera</b> in Bubble mode before recording for a separate camera track. Existing recordings with a merged camera cannot be separated.</li>
+      <li>The camera can sit in a bubble, side by side with the screen, or on its own, and its background can be blurred or replaced. This runs on this computer.</li>
+      <li><b>Hide private info</b> works on supported tabs only. Check the result before sharing. Screen and window recordings include everything you share.</li>
+      <li>With <b>Captions</b> on and the microphone in use, what you say is turned into text on this computer while you record.</li>
+      <li>On the page while recording: <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>A</kbd> pen, <kbd>C</kbd> ellipse, <kbd>X</kbd> rectangle, <kbd>S</kbd> auto-scroll, <kbd>B</kbd> then a click to hide anything.</li>
+      <li>Attention saves recording chunks locally. After a crash, the Library tries to assemble the available chunks into a recovered recording.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="editor">
+  <header><h2>Video editor</h2><p>Trim, zoom, caption and export your recordings.</p></header>
+  <div class="card prose">
+    <div class="sub"><ul>
+      <li><b>Clip:</b> split <kbd>S</kbd>, trim by dragging edges, change speed, mute, add title cards, and <b>Remove pauses</b> to cut silences.</li>
+      <li><b>Zoom</b> follows your clicks automatically; add your own at the playhead. <b>Marks</b> and <b>Text</b> sit over the video for a few seconds each.</li>
+      <li><b>Captions:</b> generate them on this computer, edit the words, and delete a phrase to cut that moment from the video. Burn them in or export .srt and .vtt.</li>
+      <li><kbd>Space</kbd> plays, <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> shuttle, <kbd>,</kbd> and <kbd>.</kbd> step a frame. Blocks snap to the playhead and each other.</li>
+    </ul></div>
+    <div class="sub"><h3>Export</h3><ul>
+      <li>Leave the export tab open until the download finishes. To restart an interrupted job, use <b>Library → Export recovery</b>. Keep the original recording and music unchanged.</li>
+      <li>MP4, WebM, GIF, a <b>vertical 9:16</b> version that follows the action, an <b>interactive page</b> with chapters, a <b>step-by-step guide</b>, captions, or a still of the frame under the playhead.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="ai">
+  <header><h2>On-device AI</h2><p>Optional help from the model built into Chrome. It runs on this computer; nothing is sent anywhere.</p></header>
+  <div class="card prose">
+    <div class="sub"><ul>
+      <li>Turn it on in <b>Settings → On-device AI</b>. Chrome downloads the model once; Attention shows the progress.</li>
+      <li>It improves the names of captures you haven’t renamed, rewords the steps of a guide, and reads the text in imported pictures.</li>
+      <li>When your computer or Chrome can’t run it, these extras stay hidden and everything else works as usual.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="save">
+  <header><h2>Saving and storage</h2><p>Where files go, and how long captures are kept.</p></header>
+  <div class="card prose">
+    <div class="sub"><ul>
+      <li>In Settings choose a <b>file name pattern</b> using {site}, {title}, {date}, {time} and {kind}, an optional <b>folder inside Downloads</b>, and whether to <b>ask where to save</b> each file.</li>
+      <li>Captures are cleared after the time you choose in Settings. Pinned items and project assets are protected from automatic cleanup.</li>
+      <li>Everything stays in Chrome on this computer. Uninstalling Attention or clearing browsing data removes it, so download anything important.</li>
+    </ul></div>
+    <div class="sub"><h3>Permission log</h3><ul>
+      <li>Settings lists each time Attention used Chrome’s debugger or recorded, with the reason and the site.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="cmdk">
+  <header><h2>Command palette</h2><p>Every action, a few keystrokes away.</p></header>
+  <div class="card prose">
+    <div class="sub"><ul>
+      <li>Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) on any Attention page. Type a few letters: <b>full</b> finds Capture full page, <b>arw</b> finds the Arrow tool.</li>
+      <li>It knows the page you are on, lists your latest captures, opens the Library’s views, and has Pause and Stop while a recording runs.</li>
+      <li><kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>↵</kbd> runs, <kbd>Esc</kbd> closes. Commands you use often appear first under Recent.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="look">
+  <header><h2>Appearance</h2><p>Select a theme, accent and popup density.</p></header>
+  <div class="card prose">
+    <div class="sub"><ul>
+      <li>Choose Porcelain, Obsidian, Midnight or Auto (follows your system) and an accent colour in <b>Settings → Appearance</b>, or from the command palette. Every open Attention page changes at once.</li>
+    </ul></div>
+  </div>
+</section>
+<div class="empty" id="none" hidden><div class="art"><svg class="i"><use href="/icons.svg#text-search"/></svg></div><h3>Nothing in Help matches</h3><p>Try a single word, like “zoom”, “captions” or “pin”.</p></div>
+</main>
+</div>
+<script type="module" src="help.js"></script>
+</body></html>

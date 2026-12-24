@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Library · Attention</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="library.css"></head><body>
+<aside class="side" aria-label="Library">
+  <div class="brand"><img class="appmark" src="/icons/48.png" alt=""><b>Attention</b><span class="grow" id="brand-end"></span></div>
+  <nav id="shows" aria-label="Show">
+    <button class="it" type="button" data-show="all"><svg class="i"><use href="/icons.svg#layout-grid"/></svg><span class="lbl">All captures</span><span class="n tnum"></span></button>
+    <button class="it" type="button" data-show="shots"><svg class="i"><use href="/icons.svg#image"/></svg><span class="lbl">Screenshots</span><span class="n tnum"></span></button>
+    <button class="it" type="button" data-show="recordings"><svg class="i"><use href="/icons.svg#video"/></svg><span class="lbl">Recordings</span><span class="n tnum"></span></button>
+    <button class="it" type="button" data-show="pinned" data-tip="Pinned screenshots and recordings stay until you delete them"><svg class="i"><use href="/icons.svg#pin"/></svg><span class="lbl">Pinned</span><span class="n tnum"></span></button>
+  </nav>
+  <nav aria-label="Workspaces">
+    <a class="it" href="projects.html"><svg class="i"><use href="/icons.svg#layers"/></svg>Projects</a>
+    <button class="it" type="button" id="recover-exports"><svg class="i"><use href="/icons.svg#history"/></svg>Export recovery</button>
+  </nav>
+  <div class="eyebrow" id="smart-h">Smart collections</div>
+  <nav id="smart" aria-labelledby="smart-h"></nav>
+  <div class="folder-head"><span class="eyebrow" id="projects-h">Folders</span>
+    <button class="btn ghost icon sm" id="create-folder" aria-label="New folder" data-tip="New folder"><svg class="i sm"><use href="/icons.svg#plus"/></svg></button>
+  </div>
+  <nav id="projects" aria-labelledby="projects-h"></nav>
+  <div class="eyebrow" id="sites-h" hidden>Sites</div>
+  <nav id="sites" aria-labelledby="sites-h"></nav>
+  <button class="store" id="store" type="button" hidden><span class="sl"><span>Storage</span><span class="tnum" id="used"></span></span>
+    <progress class="bar" id="quota" max="1" value="0"></progress><small>On this device. Nothing is uploaded.</small></button>
+  <a class="it set" href="options.html"><svg class="i"><use href="/icons.svg#settings-2"/></svg><span class="lbl">Settings</span></a>
+</aside>
+<main>
+  <div class="toolbar">
+    <h1 id="title">All captures</h1><span class="count tnum" id="count"></span>
+    <span class="grow"></span>
+    <label class="search"><svg class="i sm"><use href="/icons.svg#search"/></svg>
+      <input id="q" class="field" type="search" placeholder="Search names, sites and text" autocomplete="off" spellcheck="false" aria-label="Search the library"><kbd>/</kbd></label>
+    <button class="btn ghost sort" id="sort" type="button" aria-haspopup="menu"><svg class="i sm"><use href="/icons.svg#arrow-down-up"/></svg><span>Newest</span></button>
+    <button class="btn ghost icon" id="density" type="button" aria-label="Thumbnail size" data-tip="Thumbnail size" aria-haspopup="menu"><svg class="i"><use href="/icons.svg#sliders-horizontal"/></svg></button>
+    <div class="seg view" id="layout" role="group" aria-label="Layout">
+      <button type="button" data-layout="grid" aria-label="Grid" data-tip="Grid"><svg class="i sm"><use href="/icons.svg#layout-grid"/></svg></button>
+      <button type="button" data-layout="list" aria-label="List" data-tip="List"><svg class="i sm"><use href="/icons.svg#layout-list"/></svg></button>
+    </div>
+    <div class="split">
+      <button class="btn primary" id="new" type="button" data-tip="Capture the page you were last on"><svg class="i sm"><use href="/icons.svg#plus"/></svg>New capture</button>
+      <button class="btn primary" id="new-more" type="button" aria-label="More ways to capture" aria-haspopup="menu" data-tip="More ways to capture"><svg class="i sm"><use href="/icons.svg#chevron-down"/></svg></button>
+    </div>
+  </div>
+  <div id="collection-note" hidden role="status"></div>
+  <div class="scroll" id="grid" aria-label="Screenshots and recordings" aria-busy="true">
+    <section><h2 class="grp"><span class="skel" style="display:block;width:64px;height:12px"></span></h2><div class="cards">
+      <div class="item"><div class="thumb skel"></div><div class="meta"><span class="skel"></span><span class="skel"></span></div></div>
+      <div class="item"><div class="thumb skel"></div><div class="meta"><span class="skel"></span><span class="skel"></span></div></div>
+      <div class="item"><div class="thumb skel"></div><div class="meta"><span class="skel"></span><span class="skel"></span></div></div>
+      <div class="item"><div class="thumb skel"></div><div class="meta"><span class="skel"></span><span class="skel"></span></div></div>
+    </div></section>
+  </div>
+  <div class="selbar glass" id="selbar" role="toolbar" aria-label="Selection" hidden></div>
+</main>
+<script type="module" src="library.js"></script><script type="module" src="recovery-link.js"></script>
+</body></html>

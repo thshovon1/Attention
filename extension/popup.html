@@ -1,0 +1,122 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Attention</title>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="popup.css"></head><body>
+<header class="head">
+  <img class="mark" src="/icons/48.png" alt="">
+  <b>Attention</b>
+  <span class="new" id="new" hidden><button type="button" id="newOpen" aria-label="What’s new" data-tip="What’s new"><svg class="i sm"><use href="/icons.svg#gift"/></svg>New</button><button type="button" id="newX" aria-label="Dismiss"><svg class="i sm"><use href="/icons.svg#x"/></svg></button></span>
+  <span class="grow"></span>
+  <div class="tools">
+  <button class="btn ghost icon sm" id="projects" aria-label="Projects" data-tip="Projects"><svg class="i"><use href="/icons.svg#folder-open"/></svg></button>
+  <button class="btn ghost icon sm" id="lib" aria-label="Library" data-tip="Library"><svg class="i"><use href="/icons.svg#images"/></svg></button>
+  <button class="btn ghost icon sm" id="set" aria-label="Settings" data-tip="Settings"><svg class="i"><use href="/icons.svg#settings-2"/></svg></button>
+  </div>
+</header>
+
+<div class="live" id="live" hidden>
+  <i class="pulse"></i><b class="tnum" id="ltm">0:00</b><span id="lst" role="status">Recording</span><span class="grow"></span><span id="wave" role="meter" aria-label="Recording audio level" aria-valuemin="0" aria-valuemax="100" hidden></span>
+  <button class="btn sm" id="lpz"><svg class="i sm"><use href="/icons.svg#pause"/></svg><span>Pause</span></button>
+  <button class="btn sm rec" id="lstop"><svg class="i sm"><use href="/icons.svg#square"/></svg>Stop</button>
+</div>
+
+<main>
+  <div class="seg block mode" id="mode" role="group" aria-label="Mode">
+    <button data-tab="shot"><svg class="i sm"><use href="/icons.svg#camera"/></svg>Capture</button>
+    <button data-tab="rec"><svg class="i sm"><use href="/icons.svg#video"/></svg>Record</button>
+  </div>
+
+  <section id="shot" class="view">
+    <div class="note" id="note" hidden><svg class="i"><use href="/icons.svg#circle-alert"/></svg><span class="grow">Your last screenshot was saved, but that page didn’t allow copying it.</span><button class="btn sm" id="noteOpen">Open</button></div>
+    <svg class="art-defs" width="0" height="0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x2=".35" y2="1"><stop stop-color="var(--acc-line)"/><stop offset="1" stop-color="var(--panel)"/></linearGradient>
+        <linearGradient id="shore" x2="1" y2=".7"><stop stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc-text)"/></linearGradient>
+        <g id="landscape">
+          <rect width="52" height="22" rx="2" fill="url(#sky)"/>
+          <circle cx="36" cy="6" r="3" fill="var(--ink)" opacity=".9"/>
+          <path d="M0 15 9 7 14 11 22 4 36 17 46 11 52 15V20H0Z" fill="var(--acc)" opacity=".45"/>
+          <path d="M0 18Q10 20 21 15T42 13L52 9V20Q52 22 50 22H2Q0 22 0 20Z" fill="url(#shore)"/>
+        </g>
+        <g id="aperture">
+          <rect width="60" height="34" rx="4" fill="var(--panel)" stroke="var(--edge-art)"/>
+          <path d="M4 4h.1M7 4h.1M10 4h.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          <path d="M23 4h14" stroke="currentColor" stroke-opacity=".23" stroke-width="2" stroke-linecap="round"/>
+          <use href="#landscape" x="4" y="8"/>
+        </g>
+      </defs>
+    </svg>
+    <div class="tiles">
+      <button class="tile" data-m="visible">
+        <svg class="diagram monitor" viewBox="0 0 88 62" aria-hidden="true">
+          <use class="art-sheet" href="#aperture" x="14" y="14"/>
+          <path class="corners" d="M18 9H12Q9 9 9 12V18M70 9H76Q79 9 79 12V18M9 44V50Q9 53 12 53H18M70 53H76Q79 53 79 50V44" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+        <b>Visible area</b><span class="keys" data-c="capture-visible"></span>
+      </button>
+      <button class="tile" data-m="full">
+        <svg class="diagram scrollpage" viewBox="0 0 88 62" aria-hidden="true">
+          <g class="art-sheet">
+            <rect x="17" y="4" width="42" height="54" rx="4" fill="var(--panel)" stroke="var(--edge-art)"/>
+            <path d="M21 8h.1M24 8h.1M27 8h.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <use href="#landscape" transform="translate(20 11) scale(.69 .72)"/>
+            <path d="M21 31H40M21 35H53M21 38H49M21 41H42" stroke-linecap="round" stroke="currentColor" stroke-opacity=".5" stroke-width="1.3"/>
+            <g fill="var(--acc-line)"><rect x="20" y="45" width="16" height="9" rx="1.5"/><rect x="39" y="45" width="17" height="9" rx="1.5"/></g>
+          </g>
+          <path class="arrows" d="M65 12 69 8 73 12M69 8V54M65 50 69 54 73 50" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        <b>Full page</b><span class="keys" data-c="capture-full"></span>
+      </button>
+      <button class="tile" data-m="region">
+        <svg class="diagram selection" viewBox="0 0 88 62" aria-hidden="true">
+          <use href="#aperture" x="12" y="12" opacity=".48"/>
+          <g class="select-box">
+            <path d="M29 22H66V43H29Z" fill="var(--acc-lo)" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/>
+            <path d="M27 20h4v4h-4ZM64 20h4v4h-4ZM27 41h4v4h-4Z" fill="currentColor"/>
+          </g>
+          <path class="cursor" d="m61 37 16 7-7 2 5 7-4 2-4-7-4 5Z" fill="var(--ink)" stroke="var(--panel)" stroke-width="1.7" stroke-linejoin="round"/>
+        </svg>
+        <b>Select area</b><span class="keys" data-c="capture-region"></span>
+      </button>
+    </div>
+    <div class="more">
+      <button class="btn sm" data-m="element" data-tip="Pick a part of the page"><svg class="i sm"><use href="/icons.svg#square-dashed-mouse-pointer"/></svg>Element</button>
+      <button class="btn sm" data-m="responsive" data-tip="Phone, tablet and desktop"><svg class="i sm"><use href="/icons.svg#monitor-smartphone"/></svg>Responsive</button>
+      <button class="btn sm" data-m="tabs" data-tip="Every tab in this window"><svg class="i sm"><use href="/icons.svg#square-stack"/></svg>All tabs</button>
+      <button class="btn sm again" data-m="again" id="again" hidden><svg class="i sm"><use href="/icons.svg#history"/></svg>Same area again<small class="tnum" id="againSize"></small></button>
+    </div>
+    <div class="opts">
+      <div class="row"><svg class="i lead"><use href="/icons.svg#timer"/></svg><span class="grow">Delay</span>
+        <span class="chips" id="delay" role="group" aria-label="Delay"><button class="chip" data-d="0">Off</button><button class="chip" data-d="3">3s</button><button class="chip" data-d="5">5s</button><button class="chip" data-d="10">10s</button></span></div>
+      <label class="row"><svg class="i lead"><use href="/icons.svg#eye-off"/></svg><span class="grow">Hide private info<small>Covers detected emails, cards and keys</small></span>
+        <span class="toggle"><input type="checkbox" class="priv"><i></i></span></label>
+    </div>
+    <section class="recent" id="recentBox">
+      <div class="rh"><span id="recentTitle">Recent</span><a href="library.html" id="all">See all<svg class="i sm"><use href="/icons.svg#chevron-right"/></svg></a></div>
+      <div class="strip" id="recent"></div>
+      <aside id="peek" class="glass" hidden aria-hidden="true"></aside>
+    </section>
+  </section>
+
+  <section id="rec" class="view" hidden>
+    <div class="src" id="source" role="group" aria-label="Record from">
+      <button data-s="tab"><svg class="i"><use href="/icons.svg#app-window"/></svg><b>Tab</b><small>With its sound</small></button>
+      <button data-s="screen"><svg class="i"><use href="/icons.svg#monitor"/></svg><b>Screen</b><small>Or a window</small></button>
+      <button data-s="area"><svg class="i"><use href="/icons.svg#square-dashed"/></svg><b>Area</b><small>Part of a tab</small></button>
+    </div>
+    <div class="opts">
+      <label class="row"><svg class="i lead"><use href="/icons.svg#volume-2"/></svg><span class="grow">Sound</span><span class="toggle"><input type="checkbox" id="audio"><i></i></span></label>
+      <label class="row"><svg class="i lead"><use href="/icons.svg#mic"/></svg><span class="grow">Microphone</span><span class="toggle"><input type="checkbox" id="mic"><i></i></span></label>
+      <label class="row"><svg class="i lead"><use href="/icons.svg#video"/></svg><span class="grow">Camera<small>Set your layout in the recorder</small></span><span class="toggle"><input type="checkbox" id="cam"><i></i></span></label>
+      <label class="row"><svg class="i lead"><use href="/icons.svg#eye-off"/></svg><span class="grow">Hide private info<small id="maskHint">Covers detected details on the tab</small></span><span class="toggle"><input type="checkbox" class="priv"><i></i></span></label>
+    </div>
+    <button class="btn rec lg block" id="go"><i class="dot"></i>Start recording<small>3-second countdown</small></button>
+    <p class="err" id="err" role="alert"></p>
+    <button class="link" id="setup">Recorder settings and preview</button>
+  </section>
+</main>
+
+<footer class="foot">
+  <svg class="i sm"><use href="/icons.svg#lock-keyhole"/></svg><span class="grow">Saved on this device</span>
+  <span class="tnum" id="count"></span><a href="help.html" id="help">Help</a><button class="btn ghost icon sm" id="density" aria-label="Compact popup" data-tip="Compact popup" aria-pressed="false"><svg class="i sm"><use href="/icons.svg#unfold-vertical"/></svg></button>
+</footer>
+<script type="module" src="popup.js"></script>
+</body></html>

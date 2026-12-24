@@ -1,0 +1,45 @@
+/* Command palette (cmdk.js): a glass sheet in the top layer (native <dialog>), entering and leaving with @starting-style. */
+.cmdk{position:fixed;inset:min(14vh,120px) 0 auto;margin:0 auto;width:min(640px,calc(100vw - 24px));max-height:min(540px,calc(100vh - 24px));
+  padding:0;border:0;background:none;color:var(--text);overflow:visible;
+  opacity:0;translate:0 -6px;scale:.985;
+  transition:opacity var(--d-1),translate var(--d-3) var(--spring),scale var(--d-3) var(--spring),overlay var(--d-2) allow-discrete,display var(--d-2) allow-discrete}
+.cmdk[open]{opacity:1;translate:0;scale:1}
+@starting-style{.cmdk[open]{opacity:0;translate:0 -6px;scale:.985}}
+.cmdk::backdrop{background:var(--scrim);backdrop-filter:blur(4px);opacity:0;transition:opacity var(--d-2),overlay var(--d-2) allow-discrete,display var(--d-2) allow-discrete}
+.cmdk[open]::backdrop{opacity:1}
+@starting-style{.cmdk[open]::backdrop{opacity:0}}
+body:has(> .cmdk[open]){overflow:hidden}
+
+.cmdk-box{display:flex;flex-direction:column;max-height:inherit;overflow:hidden;border-radius:var(--r-xl);
+  background:var(--glass-sheen),var(--glass);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);box-shadow:var(--glass-spec),var(--sh-3)}
+.cmdk-in{flex:none;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);color:var(--mute);cursor:text}
+.cmdk-in input{flex:1;min-width:0;height:54px;border:0;outline:0;background:none;color:var(--text);font:400 15.5px/1 var(--font);letter-spacing:-.006em}
+.cmdk-in input::placeholder{color:var(--faint)}
+
+.cmdk-list{flex:1;overflow:auto;overscroll-behavior:contain;padding:6px;scroll-padding:6px}
+.cmdk-g{padding:12px 10px 6px;font-size:10.5px}
+.cmdk-it{display:flex;align-items:center;gap:12px;min-height:42px;padding:6px 10px;border-radius:var(--r-md);cursor:pointer;color:var(--soft);
+  transition:background-color var(--d-1),color var(--d-1)}
+.cmdk-it[aria-selected=true]{background:var(--hi);color:var(--text)}
+.cmdk-ic{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:var(--r);background:var(--raise);color:var(--mute);
+  box-shadow:inset 0 0 0 1px var(--line);transition:color var(--d-1),background-color var(--d-1),box-shadow var(--d-1)}
+.cmdk-it[aria-selected=true] .cmdk-ic:not(.thumb,.sw){background:var(--acc-lo);color:var(--acc-text);box-shadow:inset 0 0 0 1px var(--acc-line)}
+.cmdk-ic.thumb{width:40px;overflow:hidden}.cmdk-ic.thumb img{width:100%;height:100%;object-fit:cover;object-position:top}
+.cmdk-ic.sw i{width:14px;height:14px;border-radius:50%;background:light-dark(oklch(54% var(--sw-c) var(--sw-h)),oklch(64% var(--sw-c) var(--sw-h)));box-shadow:inset 0 0 0 1px oklch(0% 0 0 / .15)}
+.cmdk-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.cmdk-t b{font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmdk-t small{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmdk-t mark{background:none;color:var(--acc-text);font-weight:640}
+.cmdk-tag{font-size:12px;color:var(--mute);white-space:nowrap}
+.cmdk-keys{display:flex;gap:3px}
+.cmdk-empty{display:grid;gap:4px;padding:36px 16px;text-align:center}.cmdk-empty b{font-weight:550}.cmdk-empty small{color:var(--mute);font-size:12.5px}
+
+.cmdk-foot{flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 12px 0 14px;border-top:1px solid var(--line);color:var(--mute);font-size:12px}
+.cmdk-foot img{width:16px;height:16px;border-radius:4px;box-shadow:0 0 0 1px var(--line-hi)}.cmdk-foot b{font-weight:550;color:var(--soft)}
+.cmdk-foot span:not(.grow){display:flex;align-items:center;gap:4px;margin-left:8px}
+
+/* small screens and the popup */
+@media (max-width:420px){
+  .cmdk{inset-block-start:8px;width:calc(100vw - 16px);max-height:calc(100vh - 16px)}
+  .cmdk-foot,.cmdk-tag{display:none}.cmdk-in input{height:46px;font-size:14.5px}
+}

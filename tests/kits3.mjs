@@ -1,0 +1,35 @@
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+import {LOOK} from '../extension/look.js';
+import {WALL} from '../extension/wallpapers.js';
+import {signatures,makeKit,resolveKit,paintBrand,blankBrand} from '../extension/kit-model.js';
+const {createCanvas} = createRequire(import.meta.url)('@napi-rs/canvas');
+globalThis.OffscreenCanvas = function(w,h) {return createCanvas(w,h)};
+const src = createCanvas(640,360), dest = createCanvas(1,1), crop = {x:20,y:10,w:600,h:340};
+src.getContext('2d').fillRect(0,0,640,360);
+const brand = {...blankBrand(), text:'Example', font:'mono', colour:'#eeeeee'};
+const base = {...LOOK.DEF(), crop};
+assert.equal(signatures.length,7);
+for (const kit of signatures) {
+  const settings = resolveKit(kit,base);
+  assert.deepEqual(settings.crop,crop);
+  if (settings.bg.type === 'wall') assert(WALL.list().some(w => w.id === settings.bg.wall),kit.name);
+  const f = {settings,annotations:[]};
+  LOOK.render(f,dest,src);
+  assert.deepEqual({W:dest.width,H:dest.height},LOOK.size(f,src));
+  const saved = makeKit(kit.name, settings, false, brand);
+  assert(!('crop' in saved.shot));
+  const video = resolveKit(saved,{ratio:'16:9'},true);
+  assert.deepEqual(video.brand,brand);
+  assert(Number.isFinite(video.pad));
+  const ctx=dest.getContext('2d'), before=dest.toBuffer('image/png');
+  paintBrand(ctx,video.brand,dest.width,dest.height);
+  assert(!before.equals(dest.toBuffer('image/png')));
+  const back = resolveKit(makeKit(kit.name,video,true,video.brand),base);
+  assert.deepEqual(back.brand,brand);
+  assert.deepEqual(back.crop,crop);
+  LOOK.render({settings:back,annotations:[]},dest,src);
+}
+assert.throws(()=>makeKit('   ', base, false, brand));
+assert.throws(()=>makeKit('Image', {...base,bg:{type:'image'}}, false, brand));
+console.log('All seven kits rendered. Screenshot/video conversion, crop preservation and branding passed.');

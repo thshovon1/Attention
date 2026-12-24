@@ -1,0 +1,2 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Live</title><style>body{margin:0;font:20px sans-serif;background:#eef}#card{position:absolute;left:120px;top:100px;width:320px;height:140px;border-radius:16px;display:grid;place-items:center}</style></head>
+<body><script>const v = localStorage.v || 'one'; document.body.innerHTML = v === 'gone' ? '<p>No card here now</p>' : `<div id="card" style="background:${v === 'one' ? '#fff' : '#ffe08a'}"><b>Version ${v}</b></div><input id="typed">`; window.loadedAt = Date.now();</script></body></html>

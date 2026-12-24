@@ -1,0 +1,137 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>New recording · Attention</title>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="recorder.css"></head><body>
+<header class="topbar">
+  <a class="mark" href="library.html#recordings" aria-label="Library"><img src="/icons/48.png" alt=""></a>
+  <a class="back" href="library.html#recordings"><svg class="i sm"><use href="/icons.svg#chevron-left"/></svg>Library</a>
+  <span class="sep" aria-hidden="true"></span>
+  <h1>New recording</h1>
+  <span class="grow"></span>
+  <button id="help" class="btn ghost icon" aria-label="Keyboard shortcuts" data-tip="Keyboard shortcuts"><svg class="i"><use href="/icons.svg#keyboard"/></svg></button>
+</header>
+
+<main>
+  <section class="stage" id="stage">
+    <div class="stage-head">
+      <span id="signal" role="status"><i></i><span id="signalText">Preview</span></span>
+      <p id="spec" class="tnum" hidden></p>
+    </div>
+    <div id="frame">
+      <div id="scr"><video id="pv" muted playsinline></video></div>
+      <div id="cam" tabindex="0" role="group" aria-label="Camera bubble. Drag or use the arrow keys to move." hidden><video id="cv" muted playsinline></video></div>
+      <div id="note" hidden></div>
+      <div id="count" hidden>
+        <div class="dial glass" role="timer" aria-live="polite"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56"/><circle class="arc" cx="60" cy="60" r="56"/></svg><b id="num" class="tnum">3</b><small>Starting</small></div>
+        <div class="acts hud"><button id="skip" class="btn ghost sm">Start now <kbd>Space</kbd></button><button id="cancel" class="btn ghost sm">Cancel <kbd>Esc</kbd></button></div>
+      </div>
+    </div>
+    <div id="pill" class="hud" role="toolbar" aria-label="Recording" hidden>
+      <span class="clock"><i></i><b id="tm" class="tnum">0:00</b></span>
+      <canvas id="wave" data-mic width="112" height="44" aria-hidden="true"></canvas>
+      <span class="vr"></span>
+      <button id="pz" class="btn ghost icon" aria-label="Pause" data-tip="Pause" data-keys="Alt Shift P"><svg class="i"><use href="/icons.svg#pause"/></svg></button>
+      <div id="pillMore"><div class="more-inner"><button id="pmic" class="btn ghost icon" data-mic aria-label="Mute microphone" data-tip="Mute microphone" data-keys="Alt Shift M"><svg class="i"><use href="/icons.svg#mic"/></svg></button>
+      <button id="pcam" class="btn ghost icon" data-cam aria-label="Hide camera" data-tip="Hide camera" data-keys="Alt Shift H"><svg class="i"><use href="/icons.svg#video"/></svg></button>
+      <div id="play" class="seg" data-cam role="group" aria-label="Camera layout"></div>
+        <button id="pop" class="btn ghost icon" data-tip="Float controls over other windows" aria-label="Float controls over other windows" hidden><svg class="i"><use href="/icons.svg#external-link"/></svg></button>
+      </div></div>
+      <span class="vr"></span>
+      <button id="st" class="btn stop" aria-label="Stop recording" data-tip="Stop recording"><i></i>Stop</button>
+    </div>
+    <div id="storage" class="storage tnum"><svg class="i sm"><use href="/icons.svg#hard-drive"/></svg><span id="freeSpace">Saved on this device</span></div>
+  </section>
+
+  <aside class="inspector setup">
+    <div id="opts" class="opts">
+      <section class="sec">
+        <div class="eyebrow">Source</div>
+        <div id="mode" class="seg block" role="group" aria-label="Source">
+          <button data-v="tab"><svg class="i"><use href="/icons.svg#app-window"/></svg>Tab</button>
+          <button data-v="screen"><svg class="i"><use href="/icons.svg#monitor"/></svg>Screen</button>
+          <button data-v="area"><svg class="i"><use href="/icons.svg#scan"/></svg>Area</button>
+        </div>
+        <p class="msg" id="screenNote" hidden>Private information is visible in screen recordings. Choose Tab or Area to hide it.</p>
+        <div id="src" class="src">
+          <span class="ico"><img id="fav" alt="" hidden><svg class="i"><use href="/icons.svg#app-window"/></svg></span>
+          <span class="grow"><b id="stitle"></b><small id="ssub"></small></span>
+          <button id="retab" class="btn sm ghost icon" aria-label="Choose another tab" data-tip="Choose another tab" hidden><svg class="i"><use href="/icons.svg#app-window"/></svg></button>
+          <button id="change" class="btn sm">Change</button>
+        </div>
+      </section>
+
+      <section class="sec dev" id="micSec">
+        <label class="row head"><svg class="i"><use href="/icons.svg#mic"/></svg><span class="grow">Microphone<small id="micSub" hidden></small></span><span class="toggle"><input type="checkbox" id="micOn"><i></i></span></label>
+        <div class="more">
+          <select id="micDev" class="field" aria-label="Microphone"></select>
+          <div class="levels">
+            <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
+            <output id="db" class="tnum">−∞ dB</output>
+          </div>
+        </div>
+        <p class="msg" id="micMsg" hidden></p>
+      </section>
+
+      <section class="sec dev" id="camSec">
+        <label class="row head"><svg class="i"><use href="/icons.svg#video"/></svg><span class="grow">Camera<small id="camSub" hidden></small></span><span class="toggle"><input type="checkbox" id="camOn"><i></i></span></label>
+        <div class="more">
+          <div class="camdev"><span class="thumb"><video id="ct" muted playsinline></video><span class="spin" hidden></span></span><select id="camDev" class="field" aria-label="Camera"></select></div>
+          <div class="lab"><span>Layout</span><div id="size" class="seg sz" role="group" aria-label="Bubble size"><button data-v="s">S</button><button data-v="m">M</button><button data-v="l">L</button></div></div>
+          <div id="layout" class="seg block lay" role="group" aria-label="Camera layout"></div>
+          <label id="editableRow" class="row editable"><span class="grow">Editable camera<small>Saves the camera separately so you can move or remove it later. Uses extra space.</small></span><span class="toggle"><input type="checkbox" id="editable"><i></i></span></label>
+          <div class="lab"><span>Background</span></div>
+          <div id="bg" class="seg block" role="group" aria-label="Camera background">
+            <button data-v="none">None</button>
+            <button data-v="blur"><svg class="i"><use href="/icons.svg#droplet"/></svg>Blur</button>
+            <button data-v="image"><svg class="i"><use href="/icons.svg#image"/></svg>Image</button>
+          </div>
+          <div id="walls" class="walls" hidden></div>
+        </div>
+        <p class="msg" id="camMsg" hidden></p>
+      </section>
+
+      <section class="sec">
+        <label class="row"><svg class="i"><use href="/icons.svg#volume-2"/></svg><span class="grow" id="sndLab">Tab sound</span><span class="toggle"><input type="checkbox" id="sound"><i></i></span></label>
+        <label class="row" id="capRow" hidden><svg class="i"><use href="/icons.svg#captions"/></svg><span class="grow">Captions<small id="capHint"></small></span><span class="toggle"><input type="checkbox" id="caps"><i></i></span></label>
+      </section>
+
+      <details class="sec adv" id="adv">
+        <summary class="row"><svg class="i"><use href="/icons.svg#sliders-horizontal"/></svg><span class="grow">Advanced</span><svg class="i chev"><use href="/icons.svg#chevron-down"/></svg></summary>
+        <div class="lab"><span>Quality</span></div>
+        <div id="quality" class="seg block" role="group" aria-label="Quality"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="balanced">Balanced</button><button data-v="high">High</button></div>
+        <div class="row"><span class="grow">Frame rate</span><select id="fps" class="field" aria-label="Frame rate"></select></div>
+        <div class="lab"><span>Auto-scroll</span><span class="keys" data-k="S"></span></div>
+        <div id="speed" class="seg block" role="group" aria-label="Auto-scroll speed"><button data-v="off">Off</button><button data-v="slow">Slow</button><button data-v="medium">Medium</button><button data-v="fast">Fast</button></div>
+        <div class="lab"><span>Drawing</span><span class="keys" data-k="A"></span></div>
+        <div class="ink"><div id="colors" class="swatches" role="group" aria-label="Drawing colour"></div><div id="pens" class="pens" role="group" aria-label="Stroke"></div></div>
+        <label class="row"><span class="grow">Show the Attention window<small>Screen recordings only</small></span><span class="toggle"><input type="checkbox" id="self"><i></i></span></label>
+        <label class="row"><span class="grow">Hide private info<small id="privHint">Covers detected private information on the tab</small></span><span class="toggle"><input type="checkbox" id="priv"><i></i></span></label>
+        <p id="hw" class="hw"></p>
+      </details>
+    </div>
+    <div id="session" hidden>
+      <section class="sec">
+        <div class="eyebrow">Session</div>
+        <h2 id="sessionName"></h2>
+        <div id="elapsed" class="tnum">0:00</div>
+        <p id="healthMsg" role="status"></p>
+      </section>
+      <section class="sec">
+        <div class="row"><svg class="i"><use href="/icons.svg#gauge"/></svg><span class="grow">Frame rate</span><b id="rate" class="tnum">Measuring…</b></div>
+        <div class="row"><svg class="i"><use href="/icons.svg#hard-drive"/></svg><span class="grow">Saved locally</span><b id="written" class="tnum">Waiting…</b></div>
+        <div class="row" data-channel="mic"><svg class="i"><use href="/icons.svg#mic"/></svg><span class="grow">Microphone</span><b id="liveMic" class="tnum"></b></div>
+        <div class="row" data-channel="cam"><svg class="i"><use href="/icons.svg#video"/></svg><span class="grow">Camera</span><b id="liveCam"></b></div>
+      </section>
+      <section class="sec shortcuts">
+        <div class="eyebrow">Shortcuts on the tab</div>
+        <div class="row"><span class="grow">Pause or resume</span><span class="keys" data-k="P"></span></div>
+        <div class="row"><span class="grow">Draw</span><span class="keys" data-k="A"></span></div>
+        <div class="row"><span class="grow">Blur an area</span><span class="keys" data-k="B"></span></div>
+        <div class="row" data-channel="mic"><span class="grow">Mute or unmute</span><span class="keys" data-k="M"></span></div>
+        <div class="row" data-channel="cam"><span class="grow">Hide or show camera</span><span class="keys" data-k="H"></span></div>
+      </section>
+    </div>
+    <footer><button id="rec" class="btn rec lg block"><i class="dot"></i><span id="recLab">Record</span><span id="recKeys" class="rk"></span></button></footer>
+  </aside>
+</main>
+<input type="file" id="file" accept="image/*" hidden>
+<script type="module" src="recorder.js"></script>
+</body></html>

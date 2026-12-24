@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="/boot.js"></script><title>Welcome to Attention</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="welcome.css"></head><body>
+<aside class="pin glass" id="pin">
+  <span class="ic"><svg class="i"><use href="/icons.svg#puzzle"/></svg></span>
+  <span><b>Pin Attention to your toolbar</b><small>Click <svg class="i sm"><use href="/icons.svg#puzzle"/></svg> in Chrome’s toolbar, then <svg class="i sm"><use href="/icons.svg#pin"/></svg> next to Attention.</small></span>
+  <button class="btn ghost icon sm" type="button" id="pin-x" aria-label="Dismiss" data-tip="Dismiss"><svg class="i sm"><use href="/icons.svg#x"/></svg></button>
+</aside>
+<main>
+  <header class="hero">
+    <img class="app" src="/icons/128.png" alt="" width="88" height="88">
+    <p class="eyebrow">Welcome to Attention 4</p>
+    <h1>From screen to finished story.</h1>
+    <p class="lead">Capture a page, mark it up or record a walkthrough. Save your work in a <a href="projects.html">project</a> on this device.</p>
+    <div class="go"><button class="btn primary lg done" type="button">Start capturing</button><a class="btn ghost lg" href="library.html">Open the Library</a></div>
+  </header>
+
+  <ol class="steps">
+    <li class="card">
+      <div class="ill cap" aria-hidden="true"><div class="win"><i class="dots"></i><i class="ln w70"></i><i class="ln w45"></i><div class="row2"><i></i><i></i><i></i></div><i class="ln w60"></i></div>
+        <div class="sel"><b>1280 × 720</b></div></div>
+      <div class="txt"><span class="n">1</span><h2>Capture</h2><p>Press <span id="k-visible"></span> for the visible area, or open Attention for a full page, an area or a single element. Quick Edit lets you crop or draw right on the page.</p></div>
+    </li>
+    <li class="card">
+      <div class="ill pol" aria-hidden="true"><div class="win"><i class="dots"></i><i class="ln w55"></i><div class="row2"><i></i><i></i></div><i class="ln w70"></i><i class="ln w40"></i></div>
+        <svg class="arrow" viewBox="0 0 120 70"><path d="M8 62 C 40 58, 80 40, 104 14"/><path d="M90 12 L106 12 L104 28"/></svg><span class="step">1</span></div>
+      <div class="txt"><span class="n">2</span><h2>Polish in Studio</h2><p>Place screenshots on an artboard, compare versions and save a look to use again.</p></div>
+    </li>
+    <li class="card">
+      <div class="ill rec" aria-hidden="true"><div class="win"><i class="dots"></i><i class="ln w65"></i><i class="ln w50"></i><div class="row2"><i></i><i></i><i></i></div></div>
+        <span class="pill"><i class="dot"></i><b>0:42</b><svg class="i sm"><use href="/icons.svg#pause"/></svg><svg class="i sm"><use href="/icons.svg#square"/></svg></span><span class="cam"></span></div>
+      <div class="txt"><span class="n">3</span><h2>Record</h2><p>Set up a separate camera track to move the bubble later. Trim, zoom and caption your recording.</p></div>
+    </li>
+  </ol>
+
+  <div class="duo">
+    <section class="card">
+      <header><h2>Shortcuts</h2><p>Chrome’s keys for Attention. Change them in <a href="#" id="keys-link">Chrome’s shortcut settings</a>.</p></header>
+      <dl id="keys"></dl>
+    </section>
+    <section class="card">
+      <header><h2>Make it yours</h2><p>Every Attention page follows your choice at once.</p></header>
+      <div class="pick"><span class="lbl">Theme</span>
+        <div class="seg" id="theme" role="group" aria-label="Theme"><button type="button" data-v="auto"><svg class="i sm"><use href="/icons.svg#sun-moon"/></svg>Auto</button><button type="button" data-v="light"><svg class="i sm"><use href="/icons.svg#sun"/></svg>Porcelain</button><button type="button" data-v="dark"><svg class="i sm"><use href="/icons.svg#moon"/></svg>Obsidian</button><button type="button" data-v="midnight">Midnight</button></div></div>
+      <div class="pick"><span class="lbl">Accent <small id="acc-name"></small></span><div class="swatches" id="accents" role="group" aria-label="Accent colour"></div></div>
+    </section>
+  </div>
+
+  <footer class="end"><p>You’re all set. Attention is one click or one shortcut away.</p><button class="btn primary done" type="button">Start capturing</button></footer>
+</main>
+<script type="module" src="welcome.js"></script>
+</body></html>

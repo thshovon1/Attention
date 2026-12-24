@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script src="/boot.js"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Projects · Attention</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="projects.css">
+</head>
+<body>
+  <header class="mast">
+    <a href="library.html" class="home"><img src="/icons/48.png" width="22" height="22" alt="">Attention</a>
+    <a class="btn ghost" href="library.html"><svg class="i"><use href="/icons.svg#library-big"/></svg>Library</a>
+    <span class="grow"></span>
+    <button class="btn ghost" id="recover-exports"><svg class="i"><use href="/icons.svg#history"/></svg>Export recovery</button>
+    <button class="btn" id="restore"><svg class="i"><use href="/icons.svg#upload"/></svg>Restore</button>
+    <input type="file" id="source" accept=".attention" hidden>
+    <button class="btn primary" id="new"><svg class="i"><use href="/icons.svg#plus"/></svg>New project</button>
+  </header>
+  <div class="workspace">
+    <aside>
+      <div class="projects-title"><h1>Projects</h1><span id="total" class="tnum"></span></div>
+      <nav id="projects" aria-label="Projects"></nav>
+      <section class="retention"><svg class="i"><use href="/icons.svg#shield-check"/></svg><div><strong>Protected on this device</strong><p>Automatic cleanup skips project assets. Back up important work before uninstalling.</p></div></section>
+    </aside>
+    <main><div id="content"><span role="status">Opening projects…</span></div></main>
+  </div>
+  <dialog class="dialog" id="operation" aria-labelledby="jobtitle"><header><h2 id="jobtitle">Checking archive</h2><p id="jobstatus" role="status"></p></header><section><progress class="bar" id="progress" max="1"></progress></section><footer><button class="btn" id="cancel">Cancel</button></footer></dialog>
+  <script type="module" src="project-page.js"></script>
+  <script type="module" src="recovery-link.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { LOOK } from '../extension/look.js';
+import { protectedThumb, finishedPreview } from '../extension/library-preview.js';
+import { safeLines } from '../extension/library-privacy.js';
+const {createCanvas, loadImage}=createRequire(import.meta.url)('@napi-rs/canvas');
+globalThis.OffscreenCanvas=function(w,h){return createCanvas(w,h);};
+globalThis.createImageBitmap=async b=>loadImage(Buffer.from(await b.arrayBuffer()));
+const c=createCanvas(360,320),g=c.getContext('2d');
+g.fillStyle='#f00';g.fillRect(0,0,360,320);
+g.fillStyle='#00f';g.fillRect(30,30,180,200);
+const f={id:'fixture', w:360,h:320, src:await c.convertToBlob({type:'image/png'}), annotations:[],
+  text:[{s:'Line one',x:36,y:60,w:70,h:20},{s:'Line two',x:1,y:4,w:110,h:14},
+    {s:'Imported text',x:0,y:0,w:0,h:0}]};
+const plain=await finishedPreview(f,['line'],LOOK);
+assert.equal(plain.blob,f.src);
+assert.equal(plain.lines.length,2);
+assert.equal(plain.lines[0].x,1/360);
+assert.equal((await finishedPreview(f,['imported'],LOOK)).lines.length,0);
+assert.equal(safeLines(f).length,3);
+f.settings={...LOOK.DEF(), crop:{x:30,y:30,w:180,h:200}};
+const thumb=await createImageBitmap(await protectedThumb(f,LOOK));
+assert.equal(thumb.width,180);
+assert.equal(thumb.height,200);
+g.drawImage(thumb,0,0);
+assert.deepEqual([...g.getImageData(15,15,1,1).data],[0,0,255,255]);
+f.settings.pad=[10,10,10,10]; f.settings.mockup='window-dark';
+const edited=await finishedPreview(f,['line'],LOOK);
+assert.deepEqual(edited.lines,[{x:16/200,y:76/256,w:70/200,h:20/256}]);
+f.annotations=[{t:'pixelate', x1:40,y1:55,x2:60,y2:68,w:6}];
+const masked=await finishedPreview(f,['line'],LOOK);
+assert.equal(masked.lines.length,0);
+assert.equal(safeLines(f).length,0);
+console.log('PASS Library Quick Look: original and edited lines, unpositioned text, masked thumbnail pixels and redaction.');
