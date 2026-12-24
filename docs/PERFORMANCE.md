@@ -21,7 +21,9 @@ Both versions were driven by the same script with real mouse and keyboard input,
 
 ## Picture and sound
 
-A page that shows its own sound clock was recorded for one hour, with sound, a microphone and two pauses. The picture was never more than 18 ms away from the sound. One frame lasts 33 ms. In 359 checks over the hour the distance moved by 20 ms in all, nearly all of it in the first two and a half minutes. The microphone stayed within 2 ms of the tab's sound.
+A page that shows its own sound clock was recorded for one hour, with sound, a microphone and two pauses. The picture was at most 18 ms away from the sound with 5.0.0, and at most 24 ms with 5.0.1. One frame lasts 33 ms. Over the hour the distance moved by about 20 ms in all. In the hour with 5.0.0 the microphone stayed within 2 ms of the tab's sound.
+
+**The start differs from recording to recording.** In 14 short recordings with 5.0.1 the picture lay between 1 ms before and 50 ms after the sound, so up to one and a half frames. Chrome's own recorder does the same without Attention (26 to 52 ms in 5 recordings), and so did 4.0 (13 to 53 ms in 4). Attention doesn't correct this yet.
 
 This used Chrome's synthetic microphone, which was on before the recording began. A real one adds a delay of its own.
 

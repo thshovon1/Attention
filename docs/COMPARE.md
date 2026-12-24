@@ -55,6 +55,7 @@ The [measurements](PERFORMANCE.md) say how these numbers came about.
 ## What to know before you rely on it
 
 - **Check before sharing** can miss things, so look at the finished file too.
+- In a recorded tab the picture can come up to about 50 ms after the sound. That was the same in 4.0, and Chrome's own recorder does it too.
 - Backups contain the originals, hidden parts included, and aren't encrypted.
 - Captions need Chrome's own language pack.
 
