@@ -41,53 +41,59 @@
   <nav><a href="index.html"><span class="logo"><span></span></span>Attention</a></nav>
 
   <h1>Privacy Policy</h1>
-  <p class="date">Effective date: 20 November 2026 &nbsp;·&nbsp; Applies to Attention version 1.0.0 and later</p>
+  <p class="date">Effective date: 25 December 2026 &nbsp;·&nbsp; Applies to Attention version 5.0.0 and later</p>
 
   <div class="summary">
-    <p><strong>In short:</strong> Attention does not collect, store on any server, sell or share your personal data. Screenshots and recordings are created and kept on your own device. The extension has no account system, no analytics and no tracking.</p>
+    <p><strong>In short:</strong> Attention does not send us your personal data, and it does not sell or share it. Your screenshots and recordings are made and kept on your own device. The extension has no account system, no analytics and no tracking.</p>
   </div>
 
   <h2>1. Who we are</h2>
-  <p>Attention is a Chrome extension for taking screenshots and screen recordings. It is developed and maintained by S M Tanvir Hassan Shovon ("we", "us"). This policy explains what information the extension handles and how.</p>
+  <p>Attention is a Chrome extension for taking screenshots and screen recordings and for editing them. It is developed and maintained by S M Tanvir Hassan Shovon ("we", "us"). This policy explains what information the extension handles and how.</p>
 
-  <h2>2. Information we collect</h2>
-  <p>We do not collect any personal information. Attention does not send data to us or to any third party. Specifically, the extension does not collect:</p>
+  <h2>2. What Attention handles on your device</h2>
+  <p>We do not receive any of this. Attention works with it in your browser, and only for captures and recordings that you start:</p>
   <ul>
-    <li>your name, email address or any account details;</li>
-    <li>your browsing history or the web addresses you visit;</li>
-    <li>the content of web pages, except as part of a capture you start yourself;</li>
-    <li>usage statistics, crash reports or analytics;</li>
-    <li>location, device identifiers or advertising IDs.</li>
+    <li><strong>Screenshots:</strong> the picture, the title and address of the page, and the text visible in it, so that you can search for it.</li>
+    <li><strong>Recordings:</strong> the picture, the sound of the tab, and your microphone and camera if you turn them on.</li>
+    <li><strong>What happens in a recorded tab:</strong> where the pointer moves and clicks, the names of the buttons and fields you click, what you choose in a list, shortcuts and keys such as Enter, and the titles and addresses of the pages you open in that tab. Attention uses this for zooms, guides and chapters. It notes that you are typing, but never what you type.</li>
+    <li><strong>What you add yourself:</strong> marks, texts, names, projects, styles, pictures and music.</li>
   </ul>
+  <p>Attention does not collect usage statistics, crash reports, your location or advertising IDs. It does not take screenshots or recordings unless you ask it to.</p>
 
-  <h2>3. How your captures are handled</h2>
-  <p>When you take a screenshot or recording, Attention processes it locally in your browser:</p>
+  <h2>3. Where your captures are kept, and for how long</h2>
   <ul>
-    <li><strong>Screenshots</strong> are copied to your clipboard and, if you choose, opened in the extension's built-in editor.</li>
-    <li><strong>Recordings and saved images</strong> are written to your computer through Chrome's normal download feature, in the folder you choose.</li>
-    <li>Captures are not uploaded anywhere. Once you close the editor, the extension does not keep a copy beyond what is needed for that editing session.</li>
+    <li><strong>The Library</strong> keeps your captures and edits in your Chrome profile, also after you close an editor.</li>
+    <li><strong>Automatic cleanup</strong> deletes captures after 24 hours. You can choose another time in Settings. Pinned captures and captures in a project stay until you delete them.</li>
+    <li><strong>Projects, versions and branches</strong> keep earlier pictures and edits. An earlier version can still show something that you covered later.</li>
+    <li><strong>Interrupted work:</strong> Attention saves recordings and exports while they run, so that you can continue after a crash. An interrupted export is kept for up to 24 hours.</li>
+    <li><strong>Working copies</strong>, such as previews and the search index, make large files quick to use. They stay in your Chrome profile too.</li>
+    <li><strong>The clipboard:</strong> screenshots are copied to it, and other programs can read it from there.</li>
+    <li><strong>Downloads and project backups</strong> are separate files on your computer. Deleting a capture in the Library does not delete them. Backups are not encrypted and contain the originals, including parts that you covered.</li>
   </ul>
-  <p>Attention only captures a page or your screen when you ask it to. It does not take screenshots or recordings in the background.</p>
+  <p>Captions, text recognition, smart names and the check before sharing run on your device. For captions and smart names, Chrome may first download a language model from Google when you ask for it. Your captures are not sent with that request. The check can miss personal details, so look at the finished file before you share it.</p>
 
   <h2>4. Settings stored on your device</h2>
-  <p>Attention may save your preferences (for example, your preferred capture mode) using Chrome's extension storage. These settings stay in your browser. If you have Chrome Sync turned on, Chrome may sync them between your own devices; this is handled by Google under Google's privacy policy, not by us.</p>
+  <p>Attention saves your preferences and styles in Chrome's extension storage, only on this device. It also keeps a permission log with the newest 300 times it used the debugger or recorded something: when, why and on which site. You can turn the log off or clear it in Settings.</p>
 
   <h2>5. Browser permissions</h2>
-  <p>Chrome asks you to approve certain permissions when you install Attention. They are used only for the features described below.</p>
+  <p>Chrome shows what Attention can access when you install it. The permissions are used only for the features described below.</p>
   <table>
     <tr><th>Permission</th><th>Why it is needed</th></tr>
     <tr><td><code>activeTab</code></td><td>To capture the tab you are viewing when you click the extension.</td></tr>
-    <tr><td><code>scripting</code></td><td>To scroll the page during a full-page capture and stitch the parts into one image.</td></tr>
-    <tr><td><code>tabs</code></td><td>To open the built-in editor in a new tab and to know which tab to capture.</td></tr>
-    <tr><td><code>clipboardWrite</code></td><td>To copy your screenshot to the clipboard automatically.</td></tr>
-    <tr><td><code>downloads</code></td><td>To save images and recordings to your computer when you choose to.</td></tr>
+    <tr><td><code>scripting</code></td><td>To show the selection, capture and drawing tools on the page you are capturing.</td></tr>
+    <tr><td><code>tabs</code></td><td>To open the Library and the editors, and to know which tab to capture.</td></tr>
+    <tr><td><code>clipboardWrite</code></td><td>To copy your screenshot to the clipboard.</td></tr>
+    <tr><td><code>downloads</code></td><td>To save files to your computer when you choose to.</td></tr>
     <tr><td><code>storage</code></td><td>To remember your settings.</td></tr>
-    <tr><td><code>tabCapture</code> / <code>desktopCapture</code> / <code>offscreen</code></td><td>To record a tab or your screen when you start a recording. Chrome shows its own prompt asking what to share.</td></tr>
+    <tr><td><code>tabCapture</code> / <code>offscreen</code></td><td>To record a tab and to process sound and video while recording.</td></tr>
+    <tr><td><code>debugger</code></td><td>To capture long pages in one piece and to show a page as it looks on a phone or tablet. Chrome shows a notice while this is in use.</td></tr>
+    <tr><td><code>alarms</code></td><td>To run the automatic cleanup.</td></tr>
+    <tr><td><code>&lt;all_urls&gt;</code></td><td>To make the capture tools work on any website you choose to capture.</td></tr>
   </table>
-  <p>None of these permissions are used to read, collect or transmit your data.</p>
+  <p>Chrome asks you separately before Attention can use your microphone or camera, or record a window or your screen.</p>
 
   <h2>6. Sharing and selling data</h2>
-  <p>We do not sell, rent, trade or share any user data. Because we do not collect data, there is nothing for us to share. Attention contains no advertising and no third-party tracking code.</p>
+  <p>We do not sell, rent, trade or share any user data. We do not receive your data, so there is nothing for us to share. A file leaves your computer only when you send it somewhere yourself. Attention contains no advertising and no third-party tracking code.</p>
 
   <h2>7. Chrome Web Store user data policy</h2>
   <p>The use of information by Attention complies with the <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use" rel="noopener">Chrome Web Store User Data Policy</a>, including the Limited Use requirements.</p>
@@ -96,7 +102,7 @@
   <p>Attention is a general-purpose tool and is not directed at children. We do not knowingly collect information from anyone, including children under 13.</p>
 
   <h2>9. Your control</h2>
-  <p>You can remove all data related to Attention at any time by uninstalling the extension from <code>chrome://extensions</code>. Images and videos you have already saved to your computer remain in your files until you delete them.</p>
+  <p>You can delete single captures in the Library, or everything at once under Settings, Storage. Removing the extension from <code>chrome://extensions</code> deletes all the data it keeps in Chrome. Files you have saved to your computer, including project backups, remain until you delete them.</p>
 
   <h2>10. Changes to this policy</h2>
   <p>If this policy changes, the updated version will be posted on this page with a new effective date. If a future version of Attention ever needs to handle data differently, the policy will be updated before that version is released.</p>

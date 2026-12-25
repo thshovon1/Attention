@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Attention — Screenshot &amp; Screen Recorder for Chrome</title>
-<meta name="description" content="Attention is a Chrome extension for quick screenshots, full-page captures and screen recordings. Everything stays on your device.">
+<meta name="description" content="Attention takes screenshots, records your screen and turns both into finished videos, guides and pictures. Everything stays on your device.">
 <style>
   :root{
     --pink:#EF476F; --yellow:#FFD166; --green:#06D6A0; --blue:#118AB2; --navy:#073B4C;
@@ -36,6 +36,17 @@
   ol li{margin-bottom:8px}
   .note{background:#fff;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:8px;padding:16px 18px;font-size:15.5px}
   footer{padding:28px 0 48px;font-size:14px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+  .get{display:inline-block;background:var(--navy);color:#fff;text-decoration:none;font-weight:600;border-radius:8px;padding:11px 20px;margin:0 0 22px}
+  .get:hover{background:#0b5068}
+  a:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:4px}
+  .shot{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+  header .shot{margin-top:34px}
+  .under{font-size:14px;color:var(--muted);margin:10px 0 0}
+  .text{max-width:640px;margin:0 0 22px}
+  .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:26px}
+  .pair h3{margin:16px 0 4px;font-size:17px;color:var(--navy)}
+  .pair p{margin:0;font-size:15.5px;color:var(--muted)}
+  kbd{font:inherit;font-size:14px;background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 7px}
   @media (max-width:560px){h1{font-size:31px}.lead{font-size:17px}header{padding-top:40px}}
 </style>
 </head>
@@ -45,35 +56,56 @@
 <div class="wrap">
   <header>
     <div class="brand"><div class="logo"><span></span></div><b>Attention</b></div>
-    <h1>Capture what's on your screen, without the extra steps.</h1>
-    <p class="lead">Attention is a Chrome extension for screenshots, full-page captures and screen recordings. Captures go straight to your clipboard, and you can open them in the built-in editor when you need to mark something up.</p>
-    <div class="meta"><span>Version 1.0.0</span><span>Google Chrome</span><span>Free</span></div>
+    <h1>Capture it once. Tell it six ways.</h1>
+    <p class="lead">Attention is a Chrome extension that takes screenshots, records your screen and polishes both. Put your captures in order, say what matters, and get a video, a vertical clip, a guide, a walkthrough, pictures and a cover.</p>
+    <a class="get" href="https://github.com/thshovon1/Attention#try-it">Get it on GitHub</a>
+    <div class="meta"><span>Version 5.0.1, release candidate</span><span>Chrome 135 or newer</span><span>Free</span></div>
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/library.webp">
+      <img class="shot" src="docs/images/demo.webp" width="1316" height="580" alt="The same story as a wide video and as a vertical video, playing next to each other. A pointer opens the export menu and sends a report.">
+    </picture>
+    <p class="under">Two files from one export. Every company and person in these pictures is made up.</p>
   </header>
 
   <section>
     <h2>What it does</h2>
     <ul class="features">
-      <li style="--c:var(--pink)"><h3>Visible area</h3><p>Capture exactly what you see in the current tab, with no borders or padding added.</p></li>
-      <li style="--c:var(--yellow)"><h3>Full page</h3><p>Capture an entire web page from top to bottom as a single image.</p></li>
-      <li style="--c:var(--green)"><h3>Copied automatically</h3><p>Every capture is copied to the clipboard, ready to paste into a chat, email or document.</p></li>
-      <li style="--c:var(--blue)"><h3>Built-in editor</h3><p>A small prompt lets you open the capture in the editor to crop, highlight or annotate it.</p></li>
-      <li style="--c:var(--navy)"><h3>Screen recording</h3><p>Record a tab or your screen and save the video to your computer.</p></li>
+      <li style="--c:var(--pink)"><h3>Screenshots</h3><p>What you see, a selected area or the whole page. Copied to the clipboard, ready to paste.</p></li>
+      <li style="--c:var(--yellow)"><h3>Recordings</h3><p>Record a tab or your screen, with your microphone and camera if you want them.</p></li>
+      <li style="--c:var(--green)"><h3>Library</h3><p>Find any capture by its name or by the words in it. Collect what belongs together in a project.</p></li>
+      <li style="--c:var(--blue)"><h3>Studio and video editor</h3><p>Add arrows, text and covers, a backdrop, zooms, title cards and music.</p></li>
+      <li style="--c:var(--navy)"><h3>Versions</h3><p>Save a version, try something else, and compare the two side by side.</p></li>
+      <li style="--c:var(--pink)"><h3>Works offline</h3><p>Everything happens on your computer. No account, no upload and no tracking.</p></li>
     </ul>
+  </section>
+
+  <section>
+    <h2>One story, six files</h2>
+    <p class="text">Stop the video for a moment, circle what matters and write one sentence. That sentence appears in the video, the guide and the walkthrough. If you change it later, Attention tells you which files are out of date.</p>
+    <img class="shot" loading="lazy" src="docs/images/one-story-six-files.webp" width="2400" height="1611" alt="Six finished files from one story: tutorial video, vertical demo, illustrated guide, interactive walkthrough, promotional screenshots and a cover.">
+  </section>
+
+  <section>
+    <h2>Also new in version 5</h2>
+    <div class="pair">
+      <div><img class="shot" loading="lazy" src="docs/images/review-an-update.webp" width="2400" height="1431" alt="The review window with changed areas outlined, and a list of marks that moved or need a decision."><h3>Screenshots that follow the page</h3><p>Update a screenshot from its page. Attention moves your arrows, boxes and covers, and asks about any it can't place for certain.</p></div>
+      <div><img class="shot" loading="lazy" src="docs/images/check-before-sharing.webp" width="2400" height="1119" alt="A list with an email address and a card number that were found in a picture."><h3>Check before sharing</h3><p>Lists email addresses, card numbers and other details it could read, and covers them for good. It can miss things, so look at the finished file too.</p></div>
+    </div>
   </section>
 
   <section>
     <h2>How to use it</h2>
     <ol>
-      <li>Click the Attention icon in the Chrome toolbar.</li>
-      <li>Choose a capture type: visible area, full page, or screen recording.</li>
-      <li>Paste the screenshot wherever you need it, or click <em>Open in Editor</em> to edit it first.</li>
-      <li>Save edited images or recordings to your computer from the editor.</li>
+      <li>Click the Attention icon in the Chrome toolbar, or press <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>V</kbd> to capture what you see.</li>
+      <li>Paste the screenshot wherever you need it, or open it in Studio to edit it first.</li>
+      <li>Choose <em>Record</em> for a video. It opens in the video editor when you stop.</li>
+      <li>Open a project and choose <em>Story</em> to turn several captures into one piece.</li>
     </ol>
   </section>
 
   <section>
     <h2>Privacy</h2>
-    <p class="note">Attention works entirely on your device. It has no account, no analytics and no servers. Your screenshots and recordings are never uploaded or shared. Read the full <a href="privacy.html">privacy policy</a>.</p>
+    <p class="note">Attention works on your device. It has no account, no analytics and no servers, and it never uploads your captures. It keeps them in your browser, by default for 24 hours, and longer if you pin them or add them to a project. Read the full <a href="privacy.html">privacy policy</a>.</p>
   </section>
 
   <footer>
